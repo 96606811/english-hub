@@ -227,6 +227,7 @@ details[open] summary{margin-bottom:10px}
     <button data-tab="summary"><span class="ic">📝</span><span>总结</span></button>
     <button data-tab="dashboard"><span class="ic">📊</span><span>数据</span></button>
     <button data-tab="points"><span class="ic">🏆</span><span>积分</span></button>
+    <button data-tab="vocab"><span class="ic">🎯</span><span>词汇</span></button>
   </nav>
 
   <main id="main"></main>
@@ -580,8 +581,15 @@ const SUMMARY=[
 
 /* ======================= 状态管理 ======================= */
 const KEY='engHub_v1';
-const DATA_FIELDS=['points','totalEarned','totalSeconds','daily','badges','redeemed','streak','longestStreak','lastCheckDate','totalCheckins','totalCorrect','totalQuestions','practiceByType','readArticles','perfect','createdAt'];
-function defState(){return{points:0,totalEarned:0,totalSeconds:0,daily:{},badges:[],redeemed:[],streak:0,longestStreak:0,lastCheckDate:null,totalCheckins:0,totalCorrect:0,totalQuestions:0,practiceByType:{grammar:0,cloze:0,reading:0},readArticles:[],perfect:false,createdAt:new Date().toISOString(),identity:null,roster:{},teacherPin:'1234'}}
+const DATA_FIELDS=['points','totalEarned','totalSeconds','daily','badges','redeemed','streak','longestStreak','lastCheckDate','totalCheckins','totalCorrect','totalQuestions','practiceByType','readArticles','perfect','createdAt','vocab'];
+function defState(){return{points:0,totalEarned:0,totalSeconds:0,daily:{},badges:[],redeemed:[],streak:0,longestStreak:0,lastCheckDate:null,totalCheckins:0,totalCorrect:0,totalQuestions:0,practiceByType:{grammar:0,cloze:0,reading:0},readArticles:[],perfect:false,createdAt:new Date().toISOString(),identity:null,roster:{},teacherPin:'1234',vocab:{basic:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false},adv:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false}}}}
+function vocabAgg(sv){ // 词汇双版本聚合（兼容旧扁平结构）
+  const b=(sv&&sv.basic)||sv||{},a=(sv&&sv.adv)||{};
+  const best=Object.assign({},b.best||{},a.best||{});
+  const mistakes=Object.assign({},b.mistakes||{},a.mistakes||{});
+  return{best:best,mistakes:mistakes,merit:(b.merit||0)+(a.merit||0)};
+}
+function vocabTotal(){let n=0;if(typeof UNITS!=='undefined')n+=Object.keys(UNITS).length;if(typeof UNITS_ADV!=='undefined')n+=Object.keys(UNITS_ADV).length;return n}
 function load(){try{const r=localStorage.getItem(KEY);const s=r?Object.assign(defState(),JSON.parse(r)):defState();if(!s.roster||typeof s.roster!=='object')s.roster={};if(!s.teacherPin)s.teacherPin='1234';return s}catch(e){return defState()}}
 /* 每次保存时把当前学生的学习数据快照写入班级花名册 */
 function syncRoster(){
@@ -688,6 +696,7 @@ function render(){
   else if(activeTab==='summary')m.innerHTML=viewSummary();
   else if(activeTab==='dashboard')m.innerHTML=viewDashboard();
   else if(activeTab==='teacher')m.innerHTML=viewTeacher();
+  else if(activeTab==='vocab')m.innerHTML=viewVocab();
   else m.innerHTML=viewPoints();
 }
 
@@ -961,7 +970,10 @@ function rosterRows(){
     const tc=((s.daily[ts]&&s.daily[ts].checked)||[]).length;
     const acc=s.totalQuestions?Math.round(s.totalCorrect/s.totalQuestions*100):0;
     const mine=assignArticles(id.sid||'',ts),first=mine[0];
-    h+='<div class="stu-row" data-student="'+esc(id.sid||'')+'"><div class="row"><div><b>'+esc(id.name||'未命名')+'</b> <span class="muted" style="font-size:11px">'+esc(id.sid||'')+'</span></div><span class="badge '+(tc?'g':'')+'">'+(tc?'今日已打卡 '+tc+' 篇':'今日未打卡')+'</span></div><div class="stu-meta"><span>打卡 '+cd+' 天</span><span>正确率 '+acc+'%</span><span>'+fmtTime(s.totalSeconds||0)+'</span><span>'+(s.points||0)+'⭐</span></div>'+(first?'<div class="hint" style="font-size:11px;margin-top:4px">今日专属题：'+esc(first.title)+'</div>':'')+'</div>';
+    const vb=vocabAgg(s.vocab),vTotal=vocabTotal();
+    const vCleared=Object.keys(vb.best||{}).filter(k=>vb.best[k]).length;
+    const vMk=Object.entries(vb.mistakes||{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]).join('、');
+    h+='<div class="stu-row" data-student="'+esc(id.sid||'')+'"><div class="row"><div><b>'+esc(id.name||'未命名')+'</b> <span class="muted" style="font-size:11px">'+esc(id.sid||'')+'</span></div><span class="badge '+(tc?'g':'')+'">'+(tc?'今日已打卡 '+tc+' 篇':'今日未打卡')+'</span></div><div class="stu-meta"><span>打卡 '+cd+' 天</span><span>正确率 '+acc+'%</span><span>'+fmtTime(s.totalSeconds||0)+'</span><span>'+(s.points||0)+'⭐</span><span>🎯词汇 '+vCleared+'/'+vTotal+' · '+Math.round(vb.merit||0)+'战功</span>'+(vMk?'<span>常错:'+esc(vMk)+'</span>':'')+'</div>'+(first?'<div class="hint" style="font-size:11px;margin-top:4px">今日专属题：'+esc(first.title)+'</div>':'')+'</div>';
   });
   return h;
 }
@@ -991,6 +1003,10 @@ function openStudentDetail(sid){
   let h='<div class="sheet"><div class="sheet-head"><h3>'+esc(id.name||'学生')+' · '+esc(id.sid||'')+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
   h+='<div class="grid3"><div class="card stat-card"><div class="stat-num">'+(s.points||0)+'</div><div class="stat-unit">积分</div></div><div class="card stat-card"><div class="stat-num">'+(s.totalQuestions?Math.round(s.totalCorrect/s.totalQuestions*100):0)+'%</div><div class="stat-unit">正确率</div></div><div class="card stat-card"><div class="stat-num">'+days.filter(k=>(s.daily[k].checked||[]).length).length+'</div><div class="stat-unit">打卡天数</div></div></div>';
   h+='<div class="card"><div class="section-title">🏅 已获勋章</div><div class="hint">'+((s.badges||[]).map(x=>{const b=BADGES.find(y=>y.id===x);return b?b.ic+' '+b.n:''}).filter(Boolean).join('、')||'暂无')+'</div></div>';
+  const vb=vocabAgg(s.vocab);
+  const vSectors=Object.entries(vb.best||{}).map(([k,r])=>'<span class="badge" style="margin:3px 5px 3px 0">'+esc(k.toUpperCase())+' '+esc(r)+'</span>').join('');
+  const vMs=Object.entries(vb.mistakes||{}).sort((a,b)=>b[1]-a[1]).slice(0,20).map(([w,c])=>'<span>'+esc(w)+' <b>×'+c+'</b></span>').join('');
+  h+='<div class="card"><div class="section-title">🎯 词汇训练 <span class="tag">'+Math.round(vb.merit||0)+' 战功 · 基础+进阶</span></div><div class="hint" style="margin-bottom:6px">已通关 '+vSectors.length+'/'+vocabTotal()+' 个区域'+(vSectors?' · '+vSectors:'')+'</div>'+(vMs?'<div class="hint" style="margin-bottom:4px">错词/错题本</div><div class="v-mistakes">'+vMs+'</div>':'<div class="hint">暂无错词记录</div>')+'</div>';
   const mine=assignArticles(id.sid||'',today());
   h+='<div class="card"><div class="section-title">🎯 今日专属题 <span class="tag">每天更换</span></div>'+(mine.length?mine.map((a,i)=>'<div class="hint" style="padding:4px 0;font-size:12px">'+(i+1)+'. '+esc(a.title)+' <span class="muted">· '+a.topic+'</span></div>').join(''):'<div class="hint">暂无资料库文章</div>')+'</div>';
   h+='<div class="card"><div class="section-title">📝 练习记录</div>';
@@ -1077,6 +1093,8 @@ function doCheckin(id){
 /* ======================= 事件绑定 ======================= */
 $('#tabbar').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;activeTab=b.dataset.tab;render();window.scrollTo(0,0)});
 $('#main').addEventListener('click',e=>{
+  const vact=e.target.closest('[data-vact]');
+  if(vact){vocabAction(vact);return}
   const ident=e.target.closest('[data-act="identity"]');
   if(ident){openIdentityModal();return}
   const stu=e.target.closest('[data-student]');
@@ -1151,5 +1169,8 @@ window.addEventListener('beforeunload',save);
 
 render();
 </script>
+<script src="vocab-data.js"></script>
+<script src="vocab-data-adv.js"></script>
+<script src="vocab-module.js"></script>
 </body>
 </html>
