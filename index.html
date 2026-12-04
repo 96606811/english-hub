@@ -190,6 +190,24 @@ details[open] summary{margin-bottom:10px}
   /* 长文章/表格在小屏可横向滑动，不截断内容 */
   .passage,.sum-table{overflow-wrap:break-word}
 }
+/* ===== 手机横屏适配：导航移到左侧竖排，顶栏压缩，内容区最大化 ===== */
+@media (orientation:landscape) and (max-height:500px) and (max-width:1024px){
+  .topbar{padding:7px 16px calc(7px + env(safe-area-inset-top,0px))}
+  .logo{width:30px;height:30px;font-size:16px;border-radius:9px}
+  .title{font-size:14px}
+  .sub{display:none}
+  .point-pill{padding:4px 10px;font-size:12px}
+  .point-pill b{font-size:14px}
+  .tabbar{position:fixed;left:0;right:auto;top:0;bottom:0;width:62px;max-width:none;margin:0;flex-direction:column;border-top:0;border-right:1px solid var(--line);padding:8px 5px calc(8px + env(safe-area-inset-bottom,0px));box-shadow:2px 0 14px rgba(31,41,55,.06)}
+  .tabbar button{flex:none;gap:2px;padding:7px 0;font-size:10px}
+  .tabbar button .ic{font-size:17px}
+  main{padding:12px 16px 24px calc(74px + env(safe-area-inset-left,0px))}
+  .card{padding:13px;margin-bottom:11px}
+  .sheet{max-height:94vh}
+  /* 横屏下阅读题选项排两列，减少纵向滚动 */
+  .q-item{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .q-item .q-text{grid-column:1/-1}
+}
 </style>
 </head>
 <body>
