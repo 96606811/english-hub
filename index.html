@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script>
+(function(){
+  function warn(){
+    var d=document.createElement('div');
+    d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99999;background:#b91c1c;color:#fff;padding:16px 18px;font:15px/1.7 sans-serif;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.3)';
+    d.innerHTML='<b style="font-size:17px">⚠ 浏览器版本过旧</b><br>本平台需要较新的浏览器。请用 <b>Chrome</b> 或 <b>Edge</b> 打开本文件（右键→打开方式→选择 Chrome/Edge）。';
+    var p=document.body||document.documentElement;
+    if(p)p.insertBefore(d,p.firstChild);
+  }
+  var ok=false;
+  try{ ok=new Function('return ((a)=>a+1)(1)===2')(); }catch(e){ ok=false; }
+  if(!ok)warn();
+})();
+</script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4f46e5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="英语学习台">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
+<title>英语学习台 · 高考英语每日进阶</title>
+<!-- 每日自动更新的文章（由 daily_update.py 生成）；文件不存在时静默忽略，自动回退内置文章 -->
+<script src="daily-content.js" onerror="window.DAILY_ARTICLES=[]"></script>
+<style>
+:root{
+  --bg:#f4f6fb; --card:#ffffff; --ink:#1f2937; --sub:#6b7280; --muted:#9ca3af;
+  --primary:#4f46e5; --primary2:#6366f1; --soft:#eef2ff; --accent:#f59e0b;
+  --line:#e8eaf1; --ok:#10b981; --bad:#ef4444; --radius:14px;
+  --shadow:0 2px 12px rgba(31,41,55,.06);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;background:var(--bg);color:var(--ink);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+.app{max-width:860px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:30;background:linear-gradient(135deg,#4f46e5,#6d63f3);color:#fff;padding:14px 18px calc(14px + env(safe-area-inset-top,0px));display:flex;align-items:center;justify-content:space-between;box-shadow:0 4px 16px rgba(79,70,229,.25)}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:38px;height:38px;border-radius:11px;background:rgba(255,255,255,.18);display:grid;place-items:center;font-weight:800;font-size:20px;letter-spacing:-1px}
+.title{font-size:17px;font-weight:700;line-height:1.2}
+.sub{font-size:11px;opacity:.82;margin-top:2px}
+.point-pill{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.22);padding:6px 12px;border-radius:999px;font-size:14px}
+.point-pill b{font-size:16px}
+main{flex:1;padding:18px 16px calc(96px + env(safe-area-inset-bottom,0px))}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;background:#fff;border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -2px 14px rgba(31,41,55,.06)}
+.tabbar button{flex:1;border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 0;font-size:11px;cursor:pointer;border-radius:10px;transition:.18s}
+.tabbar button .ic{font-size:19px;line-height:1}
+.tabbar button.active{color:var(--primary);font-weight:700;background:var(--soft)}
+@media(min-width:768px){
+  .app{padding-bottom:0}
+  .tabbar{position:sticky;top:66px;bottom:auto;max-width:860px;margin:0 auto;border-top:0;border-bottom:1px solid var(--line);padding:6px 16px}
+  .tabbar button{flex-direction:row;gap:7px;font-size:13px;padding:8px 12px}
+  main{padding-bottom:40px}
+}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:14px;border:1px solid rgba(232,234,241,.7)}
+.section-title{font-size:15px;font-weight:700;margin:2px 0 12px;display:flex;align-items:center;gap:8px}
+.section-title .tag{font-size:11px;font-weight:600;color:var(--primary);background:var(--soft);padding:2px 9px;border-radius:999px}
+.hint{font-size:12px;color:var(--sub);line-height:1.7}
+.muted{color:var(--muted)}
+.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--primary);font-weight:600}
+.badge.g{background:#ecfdf5;color:#047857}
+.badge.o{background:#fffbeb;color:#b45309}
+.btn{border:0;border-radius:10px;padding:9px 15px;font-size:13px;font-weight:600;cursor:pointer;transition:.18s;font-family:inherit}
+.btn.primary{background:var(--primary);color:#fff}
+.btn.primary:active{transform:scale(.97)}
+.btn.ghost{background:var(--soft);color:var(--primary)}
+.btn.sm{padding:6px 11px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media(max-width:520px){.grid3{grid-template-columns:repeat(3,1fr);gap:6px}}
+/* course */
+.res-group{margin-bottom:18px}
+.res-group h3{font-size:14px;margin-bottom:10px;display:flex;align-items:center;gap:7px}
+.res-card{display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid var(--line);border-radius:11px;margin-bottom:8px;text-decoration:none;color:inherit;background:#fff;transition:.18s}
+.res-card:active{transform:scale(.99);background:#fafbff}
+.res-ic{width:36px;height:36px;border-radius:9px;background:var(--soft);display:grid;place-items:center;font-size:17px;flex:0 0 auto}
+.res-name{font-size:13px;font-weight:700}
+.res-desc{font-size:11px;color:var(--sub);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.res-arrow{color:var(--muted);font-size:16px;margin-left:auto}
+/* checkin */
+.article-card{border:1px solid var(--line);border-radius:12px;padding:13px;margin-bottom:10px;background:#fff}
+.article-top{display:flex;gap:10px;align-items:flex-start}
+.article-title{font-size:14px;font-weight:700;line-height:1.4}
+.article-meta{font-size:11px;color:var(--sub);margin-top:5px;display:flex;flex-wrap:wrap;gap:8px}
+.article-actions{display:flex;gap:8px;margin-top:11px}
+.progress-wrap{margin-top:10px}
+.progress{height:8px;background:#eef0f6;border-radius:99px;overflow:hidden}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--primary),#818cf8);border-radius:99px;transition:width .4s}
+/* practice */
+.seg{display:flex;background:#eef0f6;border-radius:10px;padding:3px;margin-bottom:14px}
+.seg button{flex:1;border:0;background:transparent;padding:8px 4px;border-radius:8px;font-size:13px;color:var(--sub);cursor:pointer;font-family:inherit}
+.seg button.active{background:#fff;color:var(--primary);font-weight:700;box-shadow:0 1px 5px rgba(0,0,0,.06)}
+.passage{font-family:Georgia,"Times New Roman",serif;font-size:15px;line-height:2;color:#243044}
+.passage p{margin-bottom:12px}
+.blank-input{border:0;border-bottom:2px solid var(--primary);background:#f5f7ff;border-radius:5px 5px 0 0;padding:2px 6px;font-family:inherit;font-size:14px;width:96px;text-align:center;color:var(--primary);margin:0 2px}
+.blank-input.right{border-color:var(--ok);background:#ecfdf5;color:#047857}
+.blank-input.wrong{border-color:var(--bad);background:#fef2f2;color:#b91c1c}
+.blank-sel{border:0;border-bottom:2px solid var(--primary);background:#f5f7ff;border-radius:5px 5px 0 0;padding:3px 4px;font-family:inherit;font-size:13px;max-width:150px;color:var(--primary);margin:0 2px}
+.ans-note{display:inline-block;font-size:11px;color:var(--ok);margin:0 4px}
+.q-item{padding:12px 0;border-bottom:1px dashed var(--line)}
+.q-item:last-child{border-bottom:0}
+.q-text{font-size:14px;font-weight:600;margin-bottom:8px;line-height:1.6}
+.opt{display:flex;align-items:flex-start;gap:9px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;margin-bottom:6px;font-size:13px;cursor:pointer;transition:.15s;line-height:1.5}
+.opt input{margin-top:3px;accent-color:var(--primary);flex:0 0 auto}
+.opt.right{background:#ecfdf5;border-color:var(--ok)}
+.opt.wrong{background:#fef2f2;border-color:var(--bad)}
+.opt-label{font-weight:700;color:var(--primary);margin-right:2px}
+.explain{font-size:12px;color:var(--sub);background:#f8fafc;border-left:3px solid var(--primary);padding:7px 10px;margin-top:6px;border-radius:0 6px 6px 0}
+.result-box{background:linear-gradient(135deg,#eef2ff,#f5f3ff);border:1px solid #ddd6fe;border-radius:12px;padding:16px;text-align:center;margin-bottom:14px}
+.result-score{font-size:32px;font-weight:800;color:var(--primary);line-height:1.2}
+/* dashboard */
+.stat-card{text-align:center;padding:14px 8px}
+.stat-num{font-size:24px;font-weight:800;color:var(--primary);line-height:1.2}
+.stat-unit{font-size:11px;color:var(--sub);margin-top:3px}
+.chart{display:flex;align-items:flex-end;gap:6px;height:110px;padding-top:8px}
+.chart-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%}
+.chart-bar{width:100%;max-width:26px;background:linear-gradient(180deg,#818cf8,#4f46e5);border-radius:5px 5px 0 0;min-height:3px;position:relative;transition:height .4s}
+.chart-bar span{position:absolute;top:-17px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--sub)}
+.chart-label{font-size:10px;color:var(--muted)}
+/* points */
+.hero-points{background:linear-gradient(135deg,#f59e0b,#fbbf24);color:#fff;border-radius:14px;padding:20px;text-align:center;box-shadow:0 6px 18px rgba(245,158,11,.28)}
+.hero-points .n{font-size:40px;font-weight:800;line-height:1.1}
+.badge-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+@media(max-width:380px){.badge-grid{grid-template-columns:repeat(3,1fr)}}
+.badge-item{text-align:center;padding:10px 4px;border-radius:11px;border:1px solid var(--line);background:#fff}
+.badge-item.locked{filter:grayscale(1);opacity:.45}
+.badge-ic{font-size:26px;line-height:1.2}
+.badge-nm{font-size:11px;font-weight:700;margin-top:4px;line-height:1.3}
+.reward{display:flex;align-items:center;gap:11px;padding:11px;border:1px solid var(--line);border-radius:11px;margin-bottom:8px}
+.reward-ic{font-size:24px;width:38px;text-align:center}
+.reward-info{flex:1}
+.reward-nm{font-size:13px;font-weight:700}
+.reward-desc{font-size:11px;color:var(--sub)}
+/* modal & toast */
+.modal{position:fixed;inset:0;z-index:50;background:rgba(17,24,39,.55);display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
+.modal.hidden,.toast.hidden{display:none}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.sheet{background:#fff;width:100%;max-width:860px;max-height:92vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;animation:up .25s}
+@keyframes up{from{transform:translateY(30px)}to{transform:translateY(0)}}
+.sheet-head{padding:15px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#fff;border-radius:18px 18px 0 0;z-index:2}
+.sheet-head h3{font-size:15px;flex:1;padding-right:10px}
+.close-x{border:0;background:#f1f3f9;width:30px;height:30px;border-radius:50%;font-size:18px;color:var(--sub);cursor:pointer}
+.sheet-body{padding:16px 18px calc(24px + env(safe-area-inset-bottom,0px));overflow-y:auto}
+.toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);z-index:80;background:#1f2937;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.25);white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis}
+details summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--primary);list-style:none}
+details summary::-webkit-details-marker{display:none}
+details[open] summary{margin-bottom:10px}
+.kv{font-size:12px;color:var(--sub);line-height:1.9}
+.kv b{color:var(--ink)}
+.id-card{border-color:#fcd34d;background:#fffbeb}
+.id-card b{font-size:14px}
+.stu-row{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#fff;cursor:pointer}
+.stu-row:active{background:#fafbff}
+.stu-meta{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--sub);margin-top:6px}
+.sort-btn{border:0;background:transparent;color:var(--primary);font-size:11px;cursor:pointer;font-family:inherit;padding:2px 4px}
+.import-area{width:100%;min-height:120px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px;font-family:monospace;resize:vertical}
+.exp-row{padding:10px 0;border-bottom:1px dashed var(--line)}
+.exp-row:last-child{border-bottom:0}
+.exp-head{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:4px;flex-wrap:wrap}
+.exp-no{width:22px;height:22px;border-radius:6px;background:var(--soft);color:var(--primary);display:grid;place-items:center;font-size:11px;font-weight:700;flex:0 0 auto}
+.exp-q{font-size:12px;font-weight:600;flex:1;min-width:0}
+.exp-text{font-size:12px;color:var(--sub);line-height:1.7;padding-left:30px}
+.sum-table{width:100%;border-collapse:collapse;font-size:12px;margin:6px 0 2px}
+.sum-table th{text-align:left;color:var(--muted);font-weight:600;padding:6px 4px;border-bottom:1px solid var(--line)}
+.sum-table td{padding:7px 4px;border-bottom:1px dashed var(--line);vertical-align:top}
+.sum-en{font-family:Georgia,serif;color:var(--primary);font-weight:600}
+.hide-cn{filter:blur(5px);cursor:pointer}
+.hide-cn:active{filter:none}
+/* ===== 手机端体验增强 ===== */
+@media(max-width:767px){
+  /* 防止 iOS Safari 聚焦输入框时自动放大页面（字体需 ≥16px） */
+  input,select,textarea{font-size:16px!important;-webkit-tap-highlight-color:transparent}
+  .blank-input{min-width:80px;width:auto;max-width:44vw;font-size:16px!important}
+  .blank-sel{max-width:60vw;font-size:16px!important}
+  /* 触摸目标放大，符合手指点击 */
+  .opt{padding:12px 12px;font-size:14px}
+  .tabbar button{padding:8px 0;font-size:12px}
+  .tabbar button .ic{font-size:21px}
+  .btn{min-height:44px}
+  .btn.sm{min-height:36px}
+  .close-x{width:36px;height:36px}
+  .sheet{max-height:94vh}
+  /* 长文章/表格在小屏可横向滑动，不截断内容 */
+  .passage,.sum-table{overflow-wrap:break-word}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">E</div>
+      <div><div class="title">英语学习台</div><div class="sub" id="headerSub">高考英语 · 每日进阶</div></div>
+    </div>
+    <div class="point-pill"><span>⭐</span><b id="headerPoints">0</b></div>
+  </header>
+
+  <nav class="tabbar" id="tabbar">
+    <button data-tab="course" class="active"><span class="ic">📚</span><span>课程</span></button>
+    <button data-tab="checkin"><span class="ic">✅</span><span>打卡</span></button>
+    <button data-tab="practice"><span class="ic">✍️</span><span>练习</span></button>
+    <button data-tab="summary"><span class="ic">📝</span><span>总结</span></button>
+    <button data-tab="dashboard"><span class="ic">📊</span><span>数据</span></button>
+    <button data-tab="points"><span class="ic">🏆</span><span>积分</span></button>
+  </nav>
+
+  <main id="main"></main>
+</div>
+
+<div id="modal" class="modal hidden"></div>
+<div id="toast" class="toast hidden"></div>
+
+<script>
+/* ======================= 内容数据 ======================= */
+const RESOURCES = [
+  {group:'国内优质平台', icon:'🇨🇳', items:[
+    {ic:'📰',name:'China Daily 中国日报',desc:'权威英文日报，高考阅读题高频来源',url:'https://www.chinadaily.com.cn'},
+    {ic:'🗞️',name:'21世纪英文报',desc:'面向中学生的双语时事报，难度贴近高考',url:'https://www.i21st.cn'},
+    {ic:'📖',name:'Beijing Review 北京周报',desc:'中国视角的深度报道与评论',url:'https://www.beijingreview.com.cn'},
+    {ic:'🎧',name:'可可英语',desc:'分级听力、双语阅读、词汇练习',url:'https://www.kekeenglish.com'},
+    {ic:'🌐',name:'沪江英语',desc:'学习资讯、外刊精读与课程资源',url:'https://www.hujiang.com'}
+  ]},
+  {group:'国外学习网站', icon:'🌍', items:[
+    {ic:'🎓',name:'BBC Learning English',desc:'地道英式发音、语法与新闻英语',url:'https://www.bbc.co.uk/learningenglish'},
+    {ic:'📻',name:'VOA Learning English',desc:'慢速英语，适合进阶听力训练',url:'https://learningenglish.voanews.com'},
+    {ic:'✂️',name:'Breaking News English',desc:'同一新闻多级难度，可作泛读材料',url:'https://breakingnewsenglish.com'},
+    {ic:'📝',name:'NYT Learning Network',desc:'纽约时报官方教学板块，含读写活动',url:'https://www.nytimes.com/section/learning'},
+    {ic:'💡',name:'TED-Ed',desc:'动画短视频，拓展科普与人文话题',url:'https://ed.ted.com'},
+    {ic:'📗',name:'Simple English Wikipedia',desc:'简易英语百科，适合平行阅读',url:'https://simple.wikipedia.org'}
+  ]},
+  {group:'外刊与期刊', icon:'📚', items:[
+    {ic:'🌏',name:'National Geographic',desc:'地理、科学与自然类阅读的经典素材',url:'https://www.nationalgeographic.com'},
+    {ic:'🦁',name:"Reader's Digest",desc:'人物故事与生活类短文，语言地道',url:'https://www.readersdigest.com'},
+    {ic:'🔬',name:'New Scientist',desc:'科技前沿报道，适合科普类阅读',url:'https://www.newscientist.com'},
+    {ic:'🏛️',name:'Smithsonian Magazine',desc:'历史文化与美国社会深度文章',url:'https://www.smithsonianmag.com'},
+    {ic:'🇬🇧',name:'The Guardian',desc:'多元观点评论，训练思辨阅读',url:'https://www.theguardian.com'}
+  ]}
+];
+
+const BUILTIN_ARTICLES = [
+  {
+    id:'birds', topic:'科普科技', source:'改编自 National Geographic', level:3, words:252,
+    title:'The Secret Lives of Urban Birds',
+    passage:`Every morning, before the city wakes, a different kind of resident is already active. On the rooftops and in the parks, birds such as sparrows, pigeons and robins have learned to live alongside humans. But they are not merely surviving — they are changing.
+
+Scientists have discovered that urban birds behave differently from their countryside relatives. In one study, researchers compared great tits living in Berlin with those in nearby forests. The city birds sang louder and at a higher pitch, because low-frequency sounds are easily drowned out by traffic noise. They also started singing earlier in the morning to avoid the rush hour.
+
+These changes are not just interesting; they matter. A bird's song is its way of claiming territory and attracting a mate. If noise pollution forces birds to change their songs, it may affect how successfully they reproduce. Yet some species seem to benefit. Pigeons, for example, have thrived in cities for centuries, feeding on the scraps that humans leave behind.
+
+The key to success, it appears, is flexibility. Birds that can adjust their behaviour — what scientists call "behavioural plasticity" — are more likely to do well in urban environments. Those that are set in their ways struggle.
+
+This research offers a wider lesson. As cities continue to grow, wild animals must adapt or disappear. By studying how some species cope, we may learn how to design greener, friendlier cities. Planting more trees, creating small wetlands and reducing noise could all help. The birds, it seems, are telling us something important about the future of urban life.`,
+    grammar:{passage:`Every morning, before the city wakes, a different kind of resident [1] (be) already active. Birds such as sparrows and robins have learned [2] (live) alongside humans, and they are not merely surviving — they are changing.
+
+Scientists have discovered that urban birds behave [3] (different) from their countryside relatives. In one study, researchers compared great tits living in Berlin [4] those in nearby forests. The city birds sang louder and at a [5] (high) pitch, because low-frequency sounds are easily drowned out by traffic noise. They also started singing earlier in the morning [6] (avoid) the rush hour.
+
+These changes are not just interesting; they matter. A bird's song is [7] way of claiming territory and attracting a mate. If noise pollution forces birds [8] (change) their songs, it may affect how [9] (success) they reproduce. Yet some species seem [10] (benefit). Pigeons, for example, have thrived in cities for centuries.
+
+The key to success, it appears, is flexibility. Birds that can adjust their behaviour are more likely to do well in urban environments.`,
+      a:[['is'],['to live'],['differently'],['with','to'],['higher'],['to avoid'],['a','its'],['to change'],['successfully'],['to benefit']],
+      exp:['主语 a different kind of resident 是单数，全文为一般现在时，故用 is。','learn to do sth. 为固定搭配，用不定式作宾语。','修饰动词 behave 需用副词，different 变为 differently。','compare A with/to B 表示“把 A 与 B 比较”。','与 louder 并列，且隐含与乡村鸟对比，用比较级 higher。','不定式作目的状语：早起唱歌“为了避开”交通高峰。','a way of doing sth. 表示“一种……的方式”，首次提及用 a。','force sb. to do sth. 为固定搭配，用不定式作宾补。','修饰动词 reproduce 需用副词，successful 变为 successfully。','seem to do sth. 结构，表示“似乎受益”。']},
+    cloze:{passage:`Every morning, before the city wakes, birds are already active. Scientists have found that urban birds behave quite [1] from their countryside relatives. In one study, researchers [2] great tits in Berlin with those in nearby forests. The city birds sang louder [3] at a higher pitch, because traffic noise easily drowns out low sounds.
+
+These changes matter. A bird's song is its way of [4] territory and attracting a mate. If noise forces birds to change their songs, it may affect how successfully they [5]. Yet some species seem to [6] from city life. Pigeons, for example, have [7] in cities for centuries, feeding on scraps that humans leave [8].
+
+The key to success is [9]. Birds that can [10] their behaviour are more likely to do well in cities. Those that are set in their ways [11].
+
+This research offers a wider [12]. As cities grow, wild animals must adapt or [13]. By studying how some species cope, we may learn how to design [14] cities. Planting trees and reducing noise could all [15]. The birds are telling us something important about the future of urban life.`,
+      options:[
+        ['similarly','differently','freely','quietly'],
+        ['compared','connected','covered','filled'],
+        ['but','so','and','or'],
+        ['protecting','claiming','building','finding'],
+        ['survive','reproduce','migrate','rest'],
+        ['suffer','learn','benefit','escape'],
+        ['failed','thrived','hidden','wandered'],
+        ['behind','out','off','alone'],
+        ['strength','speed','flexibility','size'],
+        ['adjust','keep','record','repeat'],
+        ['succeed','struggle','leave','return'],
+        ['problem','lesson','question','method'],
+        ['stay','grow','disappear','change'],
+        ['greener','bigger','busier','taller'],
+        ['fail','help','end','begin']
+      ], a:[1,0,2,1,1,2,1,0,2,0,1,1,2,0,1],
+      exp:['研究发现城市鸟与乡村鸟行为“不同”，呼应全文主题。','compare A with B：把柏林的山雀与附近森林的同类对比。','sang louder 与 at a higher pitch 是并列关系，用 and。','claim territory 意为“宣示领地”，是鸟鸣的功能之一。','歌声影响繁殖成功率，reproduce 与上文 mate 呼应。','benefit from“从……受益”，与 Yet 转折语气一致。','thrive“兴旺、繁衍”，指鸽子在城市繁衍生息。','leave behind“留下”，指人类丢弃的食物残渣。','flexibility“灵活性”，是下文 adjust behaviour 的主题词。','adjust one\u2019s behaviour“调整行为”，呼应 behavioural plasticity。','set in their ways 指一成不变，这类鸟难以适应，故 struggle。','offer a lesson“给出启示”，引出对城市设计的思考。','adapt or disappear：动物要么适应，要么消失。','greener cities 与下文植树、降噪的倡议相呼应。','这些举措都能“有帮助”，help 符合语义。']},
+    reading:{q:[
+      {q:'Why do city birds sing at a higher pitch?',o:['To attract more mates.','Because traffic noise covers low sounds.','Because they are smaller.','To warn other species.'],a:1,exp:'第二段明确指出：低频声容易被交通噪音淹没，因此城市鸟类提高音调。'},
+      {q:'What does "behavioural plasticity" most probably mean?',o:['Living in forests.','Changing one\u2019s behaviour.','Singing loudly.','Building nests.'],a:1,exp:'该词前的行为动词是 adjust（调整），故指"改变自身行为的能力"。'},
+      {q:'Which birds have done especially well in cities?',o:['Great tits.','Robins.','Pigeons.','Eagles.'],a:2,exp:'第三段以鸽子为例，说明它们在城市繁衍了数百年。'},
+      {q:'What does the author suggest at the end?',o:['Birds should leave cities.','Traffic should be increased.','Cities should be designed to help wildlife.','Forests should be cut down.'],a:2,exp:'末段建议通过植树、减少噪音等方式设计更友好的城市。'}
+    ]}
+  },
+  {
+    id:'plastic', topic:'环境保护', source:'改编自 New Scientist', level:3, words:268,
+    title:"The Ocean's Plastic Problem — and a Floating Solution",
+    passage:`Every year, millions of tonnes of plastic waste enter the ocean. It is estimated that by 2050, there could be more plastic in the sea than fish. The problem seems overwhelming, but a number of young inventors are fighting back with creative solutions.
+
+One of the most promising ideas comes from a Dutch organization called The Ocean Cleanup. They have developed huge floating barriers that use ocean currents to collect plastic. The system does not chase the waste; instead, it lets the waste come to it. Since plastic does not sink, much of it floats near the surface, where the barriers can catch it.
+
+However, collecting plastic is only half the battle. What happens to it afterwards matters just as much. Some companies are turning ocean plastic into everyday products, such as sunglasses, shoes and even furniture. This creates a market for the recovered material and gives the cleanup effort an economic engine.
+
+Critics point out that cleaning the ocean is not enough. Unless we reduce plastic production at source, the waste will keep arriving. They argue that governments should introduce stricter rules on single-use plastics and that companies must take responsibility for their packaging.
+
+There is also a human dimension. Many coastal communities depend on fishing and tourism, both of which suffer when the sea is polluted. Cleaner oceans mean healthier ecosystems and better livelihoods.
+
+The fight against ocean plastic is far from over, but the progress made so far shows that determination, combined with smart design, can make a real difference. The sea is vast, but every piece of plastic removed is a step in the right direction.`,
+    grammar:{passage:`Every year, millions of tonnes of plastic waste [1] (enter) the ocean. It is estimated that by 2050, there could [2] (be) more plastic in the sea than fish. The problem seems overwhelming, [3] a number of young inventors are fighting back with creative solutions.
+
+One of the most promising ideas [4] (come) from a Dutch organization. They have developed huge floating barriers [5] use ocean currents to collect plastic. The system does not chase the waste; instead, it lets the waste [6] (come) to it. [7] plastic does not sink, much of it floats near the surface, where the barriers can catch it.
+
+However, collecting plastic is only half [8] battle. Some companies are turning ocean plastic [9] everyday products, such as sunglasses and shoes. This creates a market for the recovered material and gives the cleanup effort [10] economic engine.`,
+      a:[['enter'],['be'],['but'],['comes'],['that','which'],['come'],['because','as','since'],['the'],['into'],['an']],
+      exp:['主语 plastic waste 不可数，陈述一般性事实用一般现在时 enter。','情态动词 could 后接动词原形，故用 be。','前后为转折关系：问题严峻，但年轻人正在积极应对。','主语 idea 为单数，陈述现在事实用 comes。','定语从句修饰 barriers，从句缺主语，用关系代词 that/which。','let sb./sth. do sth. 为固定结构，用动词原形 come。','引导原因状语从句：“因为”塑料不下沉，所以漂在水面。','half the battle 为固定表达，意为“只完成了一半”。','turn A into B 表示“把 A 变成 B”。','economic engine 首次提及且 economic 以元音音素开头，用 an。']},
+    cloze:{passage:`Every year, millions of tonnes of plastic waste enter the ocean. It is [1] that by 2050 there could be more plastic than fish in the sea. The problem seems overwhelming, [2] some young inventors are fighting back.
+
+A Dutch organization has developed huge floating [3] that use ocean currents to collect plastic. The system does not [4] the waste; it lets the waste come to it. Since plastic does not [5], much of it floats near the surface.
+
+Collecting plastic, however, is only half the [6]. Some companies turn ocean plastic into everyday [7] such as sunglasses and shoes. This creates a [8] for the material and gives the effort an economic engine.
+
+Critics say cleaning the ocean is not [9]. Unless we reduce plastic production at source, waste will keep [10]. They argue governments should introduce [11] rules on single-use plastics.
+
+There is also a human [12]. Many coastal communities depend on fishing and tourism, both of which [13] when the sea is polluted. Cleaner oceans mean healthier ecosystems and better [14].
+
+The fight is far from over, but every piece of plastic [15] is a step in the right direction.`,
+      options:[
+        ['estimated','decided','hoped','reported'],
+        ['so','but','because','unless'],
+        ['walls','barriers','boats','nets'],
+        ['chase','clean','collect','remove'],
+        ['float','sink','move','break'],
+        ['problem','battle','work','answer'],
+        ['products','tools','machines','materials'],
+        ['market','price','name','future'],
+        ['enough','easy','useful','possible'],
+        ['arriving','leaving','growing','changing'],
+        ['stricter','weaker','simpler','newer'],
+        ['problem','story','dimension','side'],
+        ['improve','suffer','grow','change'],
+        ['livelihoods','education','health','housing'],
+        ['produced','removed','sold','found']
+      ], a:[0,1,1,0,1,1,0,0,0,0,0,2,1,0,1],
+      exp:['It is estimated that 为固定表达，意为“据估计”。','前后为转折：问题严峻，但年轻发明家正在行动。','floating barriers“浮动屏障”，是该系统核心装置。','does not chase the waste：系统不追逐垃圾，而是让垃圾漂过来。','plastic does not sink：塑料不下沉，所以浮在水面。','half the battle 为固定表达，意为“只完成一半”。','turn ... into products：把海洋塑料做成太阳镜、鞋等产品。','create a market“创造市场”，为回收材料提供经济动力。','not enough：批评者认为清理海洋还不够。','keep arriving：不从源头减产，垃圾就会不断到来。','stricter rules：政府应出台更严格的限塑规定。','human dimension“人的层面”，引出对沿海社区的影响。','suffer：海洋污染使渔业和旅游业受损。','livelihoods“生计”，与 cleaner oceans 形成因果。','removed“被清除”，每清除一块塑料都是进步。']},
+    reading:{q:[
+      {q:'How does The Ocean Cleanup system work?',o:['It chases plastic with boats.','It uses currents to bring plastic to barriers.','It sinks the plastic.','It burns plastic at sea.'],a:1,exp:'第二段：系统不追逐垃圾，而是利用洋流让垃圾漂到屏障处。'},
+      {q:'What do critics say is necessary?',o:['More floating barriers.','Reducing plastic at source.','Producing more sunglasses.','Building bigger oceans.'],a:1,exp:'第四段：如果不从源头减少塑料生产，垃圾就会不断到来。'},
+      {q:'What is a "human dimension"?',o:['The effect on coastal communities.','The number of fish species.','The speed of ocean currents.','Plastic production costs.'],a:0,exp:'第五段讲述沿海社区的生计受影响，即"人的层面"。'},
+      {q:'What is the author\u2019s attitude towards the fight?',o:['Hopeless.','Angry.','Optimistic but realistic.','Indifferent.'],a:2,exp:'末段承认任务远未结束，但肯定进展，态度乐观而务实。'}
+    ]}
+  },
+  {
+    id:'maria', topic:'人物故事', source:"改编自 Reader's Digest", level:2, words:276,
+    title:'A Second Chance at Sixty',
+    passage:`When Maria Gonzalez was fifty-eight, she lost her job. For the first time in decades, she found herself at home with nothing to do. Friends suggested she take it easy, but Maria had other plans.
+
+She had always loved cooking. As a young girl, she watched her grandmother prepare meals in a small village kitchen, and those flavours had never left her. So Maria started cooking for her neighbours — first for one elderly man who could not leave his house, then for a dozen people in her building.
+
+Within a year, Maria was running a small catering business from her own kitchen. She hired two young assistants and began supplying lunches to local offices. Her secret, she says, is simple: "I cook the way my grandmother taught me, with patience and with love."
+
+Maria's story is not unusual in one respect. Many people lose their jobs in their fifties and sixties, and many feel that their working lives are over. What makes Maria different is her refusal to see age as a limit. She points out that older workers often have qualities that younger ones lack: reliability, experience and a strong work ethic.
+
+Research supports her view. Studies have shown that workers over fifty are often more loyal and less likely to leave a company. They also bring decades of accumulated knowledge. Yet age discrimination remains a problem in many workplaces.
+
+Maria now teaches cooking classes at a community centre. "It's never too late to start something new," she says. "The only thing that can stop you is yourself." Her customers would agree. They say her food tastes like home.`,
+    grammar:{passage:`When Maria Gonzalez was fifty-eight, she [1] (lose) her job. For the first time in decades, she found [2] at home with nothing to do. Friends suggested she [3] (take) it easy, but Maria had other plans.
+
+She had always loved cooking. As a young girl, she [4] (watch) her grandmother prepare meals, and those flavours had never left her. So Maria started [5] (cook) for her neighbours — first for one elderly man [6] could not leave his house.
+
+Within a year, Maria was running a small catering business [7] her own kitchen. She hired two young assistants and began supplying lunches to local offices. Her secret, she says, [8] (be) simple: "I cook the way my grandmother taught me."
+
+Many people lose their jobs in their fifties and sixties, and many feel that their working lives [9] (be) over. What makes Maria different is her refusal to see age [10] a limit.`,
+      a:[['lost'],['herself'],['take','should take'],['watched'],['cooking'],['who'],['from','in'],['is'],['are'],['as']],
+      exp:['时间状语 when she was fifty-eight 指过去，用一般过去时 lost。','find oneself at home 表示“发现自己独自在家”，用反身代词。','suggest (that) sb. (should) do sth. 为虚拟语气，用动词原形。','as a young girl 指过去，用一般过去时 watched。','start doing sth. 表示“开始做某事”，用动名词作宾语。','定语从句修饰 one elderly man，指人且在从句中作主语，用 who。','表示“从自家厨房（经营）”，用介词 from。','主语 Her secret 为单数，陈述现在事实用 is。','主语 their working lives 为复数，用 are。','see A as B 表示“把 A 视为 B”。']},
+    cloze:{passage:`When Maria Gonzalez was fifty-eight, she lost her job. She found herself at home with nothing [1]. Friends suggested she take it easy, but Maria had other [2].
+
+She had always loved [3]. As a girl, she watched her grandmother prepare meals, and those flavours had never [4] her. So Maria started cooking for her [5] — first for an elderly man who could not leave his house.
+
+Within a year, Maria was [6] a small catering business from her own kitchen. She [7] two young assistants and began supplying lunches to local offices. Her secret is simple: "I cook the way my grandmother taught me, [8] patience and love."
+
+Many people lose their jobs in their fifties and feel their working lives are [9]. What makes Maria [10] is her refusal to see age as a limit. Older workers often have [11] that younger ones lack: reliability and experience.
+
+Research [12] her view. Workers over fifty are often more loyal and less likely to [13] a company. Yet age discrimination remains a [14].
+
+Maria now teaches cooking classes. "It's never too late to start something new," she says. Her customers say her food tastes like [15].`,
+      options:[
+        ['do','doing','to do','done'],
+        ['plans','ideas','jobs','friends'],
+        ['singing','cooking','reading','gardening'],
+        ['left','found','changed','taken'],
+        ['family','neighbours','colleagues','customers'],
+        ['running','closing','starting','selling'],
+        ['fired','hired','helped','paid'],
+        ['without','with','for','from'],
+        ['beginning','over','busy','short'],
+        ['different','famous','angry','worried'],
+        ['weaknesses','qualities','problems','habits'],
+        ['supports','denies','questions','ignores'],
+        ['join','leave','build','visit'],
+        ['solution','problem','question','answer'],
+        ['restaurant','home','school','childhood']
+      ], a:[2,0,1,0,1,0,1,1,1,0,1,0,1,1,1],
+      exp:['nothing to do：不定式作后置定语，表示“无事可做”。','had other plans“另有打算”，与朋友劝她休息形成对比。','全文主题是 cooking，与 grandmother prepare meals 呼应。','flavours had never left her：那些味道从未离开过她。','为 neighbours（邻居）做饭，下文举例 elderly man。','run a business“经营生意”，指在家开办小型餐饮。','hired two assistants“雇了两名助手”，与 running a business 对应。','with patience and love“带着耐心和爱”，呼应她的秘诀。','working lives are over：感觉职业生涯已经结束。','makes Maria different：使她与众不同的是拒绝把年龄当限制。','qualities“品质”，后文 reliability、experience 即具体例子。','Research supports her view：研究支持她的观点。','less likely to leave a company：更忠诚、更不容易离职。','age discrimination remains a problem：年龄歧视仍是问题。','tastes like home：顾客说她的食物有“家的味道”。']},
+    reading:{q:[
+      {q:'Why did Maria start cooking for her neighbours?',o:['She had lost her job and had free time.','She wanted to open a big restaurant.','Her grandmother asked her to.','She needed money urgently.'],a:0,exp:'第一、二段：失业在家后她开始为邻居做饭。'},
+      {q:'Which qualities do older workers have according to the text?',o:['Speed and creativity.','Reliability and experience.','Youth and energy.','Luck and charm.'],a:1,exp:'第四段列举 reliability, experience and a strong work ethic。'},
+      {q:'What does "age discrimination" mean?',o:['Hiring older workers.','Treating people unfairly because of age.','Teaching cooking classes.','Losing a job.'],a:1,exp:'由 Yet 转折可知：尽管研究支持年长员工，职场中仍存在年龄歧视。'},
+      {q:'What is the main message of the passage?',o:['Cooking is easy to learn.','It is never too late to start.','Young people work better.','Neighbours are always helpful.'],a:1,exp:'全文讲述 Maria 58岁重新出发，末段点题"It\u2019s never too late"。'}
+    ]}
+  },
+  {
+    id:'paper', topic:'文化传统', source:'改编自 Smithsonian Magazine', level:3, words:265,
+    title:'The Art of Chinese Paper Cutting',
+    passage:`Paper cutting is one of China's oldest traditional arts. Using only a pair of scissors or a knife, skilled craftspeople turn a simple sheet of red paper into intricate designs of flowers, animals and characters. The art form dates back more than 1,500 years, and it was once a skill that every young woman in rural China was expected to master.
+
+The themes of paper cutting reflect everyday life and hopes for the future. Red, the most common colour, symbolizes good fortune and joy. During the Spring Festival, paper cuttings are pasted on windows, doors and walls to bring luck and drive away evil spirits. Common patterns include fish, which represent abundance, and the Chinese character "fu", meaning happiness.
+
+Despite its long history, paper cutting faced a decline in the twentieth century. As modern life changed, fewer people practise the craft. In 2009, UNESCO added Chinese paper cutting to its list of Intangible Cultural Heritage, a recognition that helped renew interest in the art.
+
+Today, a new generation of artists is giving paper cutting a fresh look. Some combine traditional techniques with modern subjects, creating works that appear in fashion shows and design exhibitions. Others use electric tools to produce highly detailed pieces. Yet the essential skill remains the same: patience, precision and a steady hand.
+
+Paper cutting is more than decoration. It is a visual language that carries stories, beliefs and values from one generation to the next. When a child watches a grandmother cut a paper fish, something important is passed on — not just a technique, but a connection to the past.`,
+    grammar:{passage:`Paper cutting [1] (be) one of China's oldest traditional arts. Using only a pair of scissors or a knife, skilled craftspeople turn a simple sheet of red paper [2] intricate designs. The art form [3] (date) back more than 1,500 years, and it was once a skill that every young woman in rural China [4] (expect) to master.
+
+Red, the most common colour, [5] (symbolize) good fortune and joy. During the Spring Festival, paper cuttings are pasted on windows and doors [6] (bring) luck. Common patterns include fish, which represent abundance, and the character "fu", [7] (mean) happiness.
+
+In 2009, UNESCO added Chinese paper cutting [8] its list of Intangible Cultural Heritage. Today, a new generation of artists [9] (give) paper cutting a fresh look. Some combine traditional techniques [10] modern subjects.`,
+      a:[['is'],['into'],['dates'],['was expected'],['symbolizes'],['to bring'],['meaning'],['to'],['is giving','are giving'],['with']],
+      exp:['主语 Paper cutting 为单数，陈述事实用 is。','turn A into B 表示“把 A 变成 B”。','date back 无被动语态，主语单数，用 dates。','young woman 与 expect 是被动关系，且指过去，用一般过去时被动 was expected。','主语 Red 为单数，陈述象征意义用 symbolizes。','不定式作目的状语：贴窗花“为了”带来好运。','现在分词作伴随说明，补充说明“福”字寓意幸福。','add A to B 表示“把 A 加入 B”，此处指列入名录。','a new generation of artists 作主语，谓语可用单数或复数，现在进行时用 is/are giving。','combine A with B 表示“把 A 与 B 结合”。']},
+    cloze:{passage:`Paper cutting is one of China's oldest traditional [1]. Using only scissors or a knife, skilled craftspeople turn a simple sheet of red paper into [2] designs of flowers and animals. The art form dates back more than 1,500 years.
+
+Red, the most common colour, [3] good fortune and joy. During the Spring Festival, paper cuttings are [4] on windows and doors to bring luck. Common [5] include fish, which represent abundance.
+
+Despite its long history, paper cutting faced a [6] in the twentieth century. As modern life changed, [7] people practised the craft. In 2009, UNESCO added Chinese paper cutting to its list of Intangible Cultural [8], which helped [9] interest in the art.
+
+Today, a new [10] of artists is giving paper cutting a fresh look. Some [11] traditional techniques with modern subjects. Others use electric tools to produce highly [12] pieces. Yet the essential skill remains the same: patience, [13] and a steady hand.
+
+Paper cutting is more than [14]. It carries stories and values from one generation to the next. When a child watches a grandmother cut a paper fish, a [15] to the past is passed on.`,
+      options:[
+        ['arts','tools','skills','games'],
+        ['simple','intricate','large','empty'],
+        ['means','symbolizes','shows','makes'],
+        ['stuck','pasted','drawn','written'],
+        ['colours','patterns','words','papers'],
+        ['rise','decline','change','growth'],
+        ['more','fewer','many','most'],
+        ['Heritage','History','Nature','World'],
+        ['reduce','renew','keep','lose'],
+        ['generation','group','kind','set'],
+        ['compare','combine','connect','cover'],
+        ['detailed','simple','big','colourful'],
+        ['speed','precision','luck','strength'],
+        ['art','decoration','paper','work'],
+        ['skill','technique','connection','story']
+      ], a:[0,1,1,1,1,1,1,0,1,0,1,0,1,1,2],
+      exp:['traditional arts“传统艺术之一”，与 paper cutting 呼应。','intricate designs“精细复杂的图案”，与 simple sheet of paper 形成对比。','symbolizes good fortune and joy：红色象征好运与喜庆。','be pasted on windows：窗花被贴在窗户上。','common patterns“常见图案”，后文 fish 是例子。','faced a decline“走向衰落”，与下文 fewer people practise 一致。','fewer people：现代生活改变后，练习这门手艺的人更少了。','Intangible Cultural Heritage“非物质文化遗产”， UNESCO 名录。','renew interest“重新唤起兴趣”，说明列入名录的作用。','a new generation of artists“新一代艺术家”。','combine A with B：把传统技法与现代题材结合。','highly detailed pieces：电动工具带来高度精细的作品。','precision“精准”，与 patience、a steady hand 并列。','more than decoration“不只是装饰”，引出文化传承意义。','a connection to the past“与过去的连接”，点明传承的实质。']},
+    reading:{q:[
+      {q:'What does the colour red symbolize in paper cutting?',o:['Sadness.','Good fortune and joy.','Peace.','Wealth only.'],a:1,exp:'第二段：红色象征好运与喜庆。'},
+      {q:'Why was paper cutting added to the UNESCO list?',o:['To sell more paper.','To renew interest and protect the craft.','To teach children art.','To modernize the tools.'],a:1,exp:'第三段：这项认可帮助重新唤起人们对这门艺术的兴趣。'},
+      {q:'What has NOT changed about paper cutting?',o:['The tools.','The subjects.','The essential skill.','The colours.'],a:2,exp:'第四段：核心技艺未变——耐心、精准、手稳。'},
+      {q:'What does the author say is passed on to children?',o:['Only a technique.','A connection to the past.','Money.','Special paper.'],a:1,exp:'末段：传承的不只是技艺，更是与过去的连接。'}
+    ]}
+  }
+];
+/* 每日自动生成的内容优先，内置文章兜底；按 id 去重 */
+const ARTICLES = (()=>{
+  const daily = Array.isArray(window.DAILY_ARTICLES) ? window.DAILY_ARTICLES : [];
+  const ids = new Set(daily.map(a=>a.id));
+  return daily.concat(BUILTIN_ARTICLES.filter(a=>!ids.has(a.id)));
+})();
+
+const BADGES=[
+  {id:'first',n:'启程之芽',ic:'🌱',d:'完成第一次阅读打卡',p:10},
+  {id:'streak3',n:'坚持之星',ic:'⭐',d:'连续打卡 3 天',p:30},
+  {id:'streak7',n:'习惯达人',ic:'🔥',d:'连续打卡 7 天',p:60},
+  {id:'quiz20',n:'答题先锋',ic:'✍️',d:'累计答对 20 题',p:30},
+  {id:'perfect',n:'满分王者',ic:'👑',d:'单次练习全部答对',p:50},
+  {id:'reader10',n:'阅读达人',ic:'📚',d:'累计阅读 10 篇文章',p:40},
+  {id:'alltype',n:'三项全能',ic:'🏅',d:'三种题型各完成一次',p:50},
+  {id:'rich',n:'积分富翁',ic:'💎',d:'累计获得 500 积分',p:100}
+];
+const REWARDS=[
+  {id:'cert',n:'电子学习证书',ic:'📜',d:'解锁专属结业证书',cost:150},
+  {id:'avatar',n:'限定头像框',ic:'🖼️',d:'解锁金色成就头像框',cost:120},
+  {id:'theme',n:'夜读主题皮肤',ic:'🌙',d:'解锁深色阅读模式',cost:200},
+  {id:'coupon',n:'免打卡券',ic:'🎫',d:'可抵消一次未打卡',cost:80}
+];
+
+/* 词性转换与高频短语总结（按文章归纳） */
+const SUMMARY=[
+  {id:'birds',name:'城市鸟类',trans:[
+    ['different','differently','形→副','behave differently from...'],
+    ['success','successfully','形→副','how successfully they reproduce'],
+    ['high','higher','原级→比较级','sang louder and at a higher pitch'],
+    ['flexible','flexibility','形→名','the key to success is flexibility']
+  ],phrases:[
+    ['learn to do sth.','学会做某事'],
+    ['compare A with/to B','把 A 与 B 比较'],
+    ['drown out','淹没（声音）'],
+    ['a way of doing sth.','做某事的方式'],
+    ['force sb. to do sth.','迫使某人做某事'],
+    ['leave behind','留下，丢弃'],
+    ['be likely to do','很可能做某事'],
+    ['set in one\u2019s ways','墨守成规'],
+    ['adapt or disappear','适应或消失']
+  ]},
+  {id:'plastic',name:'海洋塑料',trans:[
+    ['economy','economic','名→形','an economic engine'],
+    ['produce','production','动→名','reduce plastic production'],
+    ['pollute','polluted','动→形','when the sea is polluted']
+  ],phrases:[
+    ['millions of','数百万的'],
+    ['It is estimated that...','据估计……'],
+    ['come from','来自'],
+    ['half the battle','只完成一半'],
+    ['turn A into B','把 A 变成 B'],
+    ['at source','在源头'],
+    ['take responsibility for','对……负责'],
+    ['depend on','依靠'],
+    ['make a difference','产生影响'],
+    ['a step in the right direction','朝正确方向迈出一步']
+  ]},
+  {id:'maria',name:'人物故事',trans:[
+    ['rely','reliability','动→名','reliability and experience'],
+    ['refuse','refusal','动→名','her refusal to see age as a limit'],
+    ['accumulate','accumulated','动→形','decades of accumulated knowledge']
+  ],phrases:[
+    ['take it easy','放轻松，别紧张'],
+    ['have other plans','另有打算'],
+    ['start doing sth.','开始做某事'],
+    ['supply sth. to sb.','向某人提供某物'],
+    ['see A as B','把 A 视为 B'],
+    ['work ethic','职业道德'],
+    ['be likely to do','可能做某事'],
+    ['lose one\u2019s job','失业'],
+    ['pass on','传承']
+  ]},
+  {id:'paper',name:'文化传统',trans:[
+    ['tradition','traditional','名→形','traditional arts'],
+    ['skill','skilled','名→形','skilled craftspeople'],
+    ['precise','precision','形→名','patience, precision and a steady hand'],
+    ['decorate','decoration','动→名','more than decoration'],
+    ['connect','connection','动→名','a connection to the past']
+  ],phrases:[
+    ['date back','追溯到'],
+    ['turn A into B','把 A 变成 B'],
+    ['drive away','驱走'],
+    ['good fortune','好运'],
+    ['Intangible Cultural Heritage','非物质文化遗产'],
+    ['combine A with B','把 A 与 B 结合'],
+    ['a steady hand','稳当的手'],
+    ['pass on','传承'],
+    ['more than','不仅仅是']
+  ]}
+];
+
+/* ======================= 状态管理 ======================= */
+const KEY='engHub_v1';
+const DATA_FIELDS=['points','totalEarned','totalSeconds','daily','badges','redeemed','streak','longestStreak','lastCheckDate','totalCheckins','totalCorrect','totalQuestions','practiceByType','readArticles','perfect','createdAt'];
+function defState(){return{points:0,totalEarned:0,totalSeconds:0,daily:{},badges:[],redeemed:[],streak:0,longestStreak:0,lastCheckDate:null,totalCheckins:0,totalCorrect:0,totalQuestions:0,practiceByType:{grammar:0,cloze:0,reading:0},readArticles:[],perfect:false,createdAt:new Date().toISOString(),identity:null,roster:{},teacherPin:'1234'}}
+function load(){try{const r=localStorage.getItem(KEY);const s=r?Object.assign(defState(),JSON.parse(r)):defState();if(!s.roster||typeof s.roster!=='object')s.roster={};if(!s.teacherPin)s.teacherPin='1234';return s}catch(e){return defState()}}
+/* 每次保存时把当前学生的学习数据快照写入班级花名册 */
+function syncRoster(){
+  const sid=state.identity&&state.identity.sid;
+  if(!sid)return;
+  const snap={};DATA_FIELDS.forEach(k=>snap[k]=state[k]);
+  snap.identity=state.identity;snap.lastActive=new Date().toISOString();
+  state.roster[sid]=snap;
+}
+function save(){syncRoster();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+let state=load();
+let activeTab='course';
+let teacherAuthed=false,teacherQuery='',teacherSort='points';
+let summaryFilter='all',summaryQuiz=false;
+let practiceState={articleId:null,type:'grammar',submitted:false,result:null,user:{}};
+function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function day(k){if(!state.daily[k])state.daily[k]={seconds:0,checked:[],practice:[]};return state.daily[k]}
+function diffDays(a,b){return Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/86400000)}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+/* 危险对象键：作为学号/花名册键会破坏原型链 */
+function badKey(k){return ['__proto__','constructor','prototype'].includes(String(k))}
+function $(s,r=document){return r.querySelector(s)}
+function fmtTime(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h>0?h+'小时'+m+'分':m+'分'+Math.floor(s%60)+'秒'}
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.remove('hidden');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.add('hidden'),2200)}
+function addPoints(n,why){state.points+=n;state.totalEarned+=n;toast('+'+n+' 积分 · '+why)}
+
+/* 每日推荐 3-4 篇：优先当天自动生成的新文章，不足部分用内置文章轮换补足 */
+function todayArticles(){
+  const t=today(),n=Math.abs(Math.floor(new Date(t+'T00:00:00').getTime()/86400000));
+  const count=n%2===0?3:4;
+  // 自动生成文章按日期倒序，优先当天、其次最近
+  const daily=ARTICLES.filter(a=>a.date).sort((x,y)=>(y.date||'').localeCompare(x.date||''));
+  const fresh=daily.slice(0,count);
+  const out=fresh.slice();
+  // 内置文章按日期轮换补足推荐数（有界遍历，避免死循环）
+  const builtin=ARTICLES.filter(a=>!a.date);
+  for(let i=0;i<builtin.length&&out.length<count;i++){
+    const c=builtin[(n+i)%builtin.length];
+    if(c&&!out.some(x=>x.id===c.id))out.push(c);
+  }
+  return out;
+}
+
+/* ======== 资料库 & 按学生分配专属题 ======== */
+/* 资料库 = 每日自动抓取累积的文章 + 内置文章，全部带配套题目 */
+function library(){
+  return ARTICLES.filter(a=>a&&a.grammar&&a.cloze&&a.reading);
+}
+/* 稳定字符串哈希（FNV-1a 变体），保证同一输入恒定结果 */
+function hashStr(s){
+  let h=2166136261;
+  for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}
+  return (h>>>0);
+}
+/* 带种子的伪随机数（mulberry32）：同一 seed 序列恒定 */
+function seededRng(seed){
+  let s=seed>>>0;
+  return function(){
+    s=(s+0x6D2B79F5)>>>0;
+    let t=s;
+    t=Math.imul(t^(t>>>15),t|1);
+    t^=t+Math.imul(t^(t>>>7),t|61);
+    return ((t^(t>>>14))>>>0)/4294967296;
+  };
+}
+/* 按学号 + 日期「随机」分配：种子化洗牌，每人不同、每天更换、同一天稳定可核对 */
+function assignArticles(sid,dateStr){
+  const lib=library().slice();
+  if(!lib.length)return [];
+  const rnd=seededRng(hashStr(String(sid||'guest')+'|'+dateStr));
+  for(let i=lib.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));const t=lib[i];lib[i]=lib[j];lib[j]=t}
+  return lib.slice(0,Math.min(3,lib.length));
+}
+/* 当前学生的专属题（无身份时用 guest，所有人一致，仅作预览） */
+function myAssignment(){
+  const sid=state.identity?state.identity.sid:'guest';
+  return assignArticles(sid,today());
+}
+
+/* 勋章判定 */
+function checkBadges(){
+  const grants=[];
+  const give=id=>{if(!state.badges.includes(id)){state.badges.push(id);const b=BADGES.find(x=>x.id===id);grants.push(b.n);addPoints(b.p,'解锁勋章 · '+b.n)}};
+  if(state.totalCheckins>=1)give('first');
+  if(state.streak>=3)give('streak3');
+  if(state.streak>=7)give('streak7');
+  if(state.totalCorrect>=20)give('quiz20');
+  if(state.perfect)give('perfect');
+  if(state.readArticles.length>=10)give('reader10');
+  if(Object.values(state.practiceByType).every(v=>v>0))give('alltype');
+  if(state.totalEarned>=500)give('rich');
+  if(grants.length)toast('🎉 解锁勋章：'+grants.join('、'));
+}
+
+/* ======================= 各模块渲染 ======================= */
+function render(){
+  $('#headerPoints').textContent=state.points;
+  $('#headerSub').textContent=activeTab==='teacher'?('👩‍🏫 教师模式'):(state.identity?('👤 '+state.identity.name):'高考英语 · 每日进阶');
+  document.querySelectorAll('#tabbar button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
+  const m=$('#main');
+  if(activeTab==='course')m.innerHTML=viewCourse();
+  else if(activeTab==='checkin')m.innerHTML=viewCheckin();
+  else if(activeTab==='practice')m.innerHTML=viewPractice();
+  else if(activeTab==='summary')m.innerHTML=viewSummary();
+  else if(activeTab==='dashboard')m.innerHTML=viewDashboard();
+  else if(activeTab==='teacher')m.innerHTML=viewTeacher();
+  else m.innerHTML=viewPoints();
+}
+
+function viewCourse(){
+  let h='<div class="card"><div class="section-title">📚 课程中心 <span class="tag">权威来源</span></div><div class="hint">精选高考英语常用的国内外网站与期刊，点击即可在新标签页打开。建议每天精读 1 篇、泛读 2 篇。</div></div>';
+  RESOURCES.forEach(g=>{
+    h+='<div class="res-group"><h3>'+g.icon+' '+g.group+'</h3>';
+    g.items.forEach(r=>{
+      h+='<a class="res-card" href="'+r.url+'" target="_blank" rel="noopener"><div class="res-ic">'+r.ic+'</div><div style="min-width:0"><div class="res-name">'+r.name+'</div><div class="res-desc">'+r.desc+'</div></div><span class="res-arrow">›</span></a>';
+    });
+    h+='</div>';
+  });
+  h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是外链导航。<b>打卡</b>页提供内置精选文章，<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-05 · 本地单文件 · 若打开后点击无反应，请确认用 Chrome/Edge 打开最新版文件</div>';
+  return h;
+}
+
+function viewCheckin(){
+  const t=today(),d=day(t),list=todayArticles();
+  const pct=Math.min(100,Math.round(d.checked.length/list.length*100));
+  let h=identityCard()+'<div class="card"><div class="row"><div><div class="section-title">✅ 每日打卡 <span class="tag">'+t+'</span></div><div class="hint">今日推荐 '+list.length+' 篇 · 按高考阅读量优选</div></div><div style="text-align:right"><div style="font-size:22px;font-weight:800;color:var(--primary)">'+d.checked.length+'/'+list.length+'</div><div class="hint">已打卡</div></div></div><div class="progress-wrap"><div class="progress"><i style="width:'+pct+'%"></i></div></div></div>';
+  list.forEach(a=>{
+    const done=d.checked.includes(a.id);
+    h+='<div class="article-card"><div class="article-top"><div style="flex:1"><div class="article-title">'+esc(a.title)+'</div><div class="article-meta"><span class="badge">'+a.topic+'</span><span>🌙 '+a.source+'</span><span>📄 '+a.words+' 词</span><span>⏱ 约 '+Math.max(1,Math.round(a.words/180))+' 分钟</span></div></div>'+(done?'<span class="badge g">已打卡</span>':'<span class="badge o">'+'★'.repeat(a.level)+'</span>')+'</div><div class="article-actions"><button class="btn ghost sm" data-act="read" data-id="'+a.id+'">📖 阅读文章</button><button class="btn primary sm" data-act="check" data-id="'+a.id+'" '+(done?'disabled':'')+'>'+(done?'✓ 已完成':'打卡 +5⭐')+'</button></div></div>';
+  });
+  h+='<div class="card hint">💡 完成今日全部打卡额外奖励 <b>+10 积分</b>；阅读后可在「练习」中做同篇文章的改编题。</div>';
+  return h;
+}
+
+function viewPractice(){
+  let h=identityCard()+'<div class="card"><div class="section-title">✍️ 题库 & 练习 <span class="tag">高考改编</span></div><div class="hint">每篇文章配套：语法填空 ×1、完形填空 ×1、阅读理解 ×1。系统每天从资料库为你分配专属题目，也可在下方自由选题。</div></div>';
+  // 我的专属题：按学号+日期分配，每人不同、每天更换
+  const assign=myAssignment(),isGuest=!state.identity;
+  h+='<div class="card" style="border-left:3px solid var(--primary)"><div class="row" style="margin-bottom:6px"><div class="section-title" style="margin:0">🎯 我的专属题 <span class="tag">每天更换</span></div><span class="muted" style="font-size:11px">'+today()+'</span></div>';
+  h+='<div class="hint" style="margin-bottom:10px">'+(isGuest?'未登录，以下为预览。填写姓名学号后显示你的专属题目。':'根据学号自动分配，同一天固定、与同学不同，明天自动更换。')+'</div>';
+  assign.forEach((a,i)=>{
+    const cur=practiceState.articleId===a.id;
+    h+='<div class="row" style="padding:8px 0;border-bottom:1px dashed var(--line)"><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">'+esc(a.title)+'</div><div class="hint" style="font-size:11px">'+a.topic+' · '+a.words+' 词'+(a.date?' · '+a.date:'')+'</div></div><button class="btn '+(cur?'primary':'ghost')+' sm" data-act="doassign" data-id="'+a.id+'">'+(cur?'✓ 正在做':'去做题')+'</button></div>';
+  });
+  h+='</div>';
+  // 题型选择
+  h+='<div class="card"><div class="seg" id="typeSeg">';
+  [['grammar','语法填空'],['cloze','完形填空'],['reading','阅读理解']].forEach(x=>{h+='<button data-type="'+x[0]+'" class="'+(practiceState.type===x[0]?'active':'')+'">'+x[1]+'</button>'});
+  h+='</div><div class="hint" style="margin:10px 0 8px">📚 资料库自由选题（共 '+library().length+' 篇，每日自动积累）</div><div class="row" style="flex-wrap:wrap;gap:6px">';
+  library().forEach(a=>{h+='<button class="btn sm '+(practiceState.articleId===a.id?'primary':'ghost')+'" data-art="'+a.id+'">'+a.topic+(a.date?' '+a.date.slice(5):'')+'</button>'});
+  h+='</div></div>';
+  if(!practiceState.articleId){
+    h+='<div class="card" style="text-align:center;padding:28px 16px"><div style="font-size:38px">👆</div><div class="hint" style="margin-top:8px">请先选择一篇文章</div></div>';
+    return h;
+  }
+  const a=ARTICLES.find(x=>x.id===practiceState.articleId);
+  const ty=practiceState.type;
+  if(practiceState.submitted){
+    const r=practiceState.result;
+    h+='<div class="result-box"><div class="result-score">'+r.correct+' / '+r.total+'</div><div class="hint">'+ (r.correct===r.total?'🎉 满分！额外 +5 积分':'继续加油，查看下方解析') +'</div></div>';
+  }
+  h+='<div class="card"><div class="row" style="margin-bottom:10px"><div class="section-title" style="margin:0">'+esc(a.title)+'</div><span class="badge">'+a.topic+'</span></div>';
+  if(ty==='grammar')h+=renderGrammar(a);
+  else if(ty==='cloze')h+=renderCloze(a);
+  else h+=renderReading(a);
+  h+='</div>';
+  if(practiceState.submitted)h+=renderExplanations(a,ty);
+  if(!practiceState.submitted)h+='<button class="btn primary" id="submitPractice" style="width:100%;padding:13px">提交答案 · 自动对答案并解析 +10⭐</button>';
+  else h+='<button class="btn ghost" id="resetPractice" style="width:100%;padding:12px">再做一篇 / 换题</button>';
+  return h;
+}
+
+/* 段落渲染：未提供处理函数时默认 HTML 转义，防止文章正文注入标签 */
+function paras(text,fn){return text.trim().split(/\n\s*\n/).map(p=>'<p>'+(fn?fn(p):esc(p))+'</p>').join('')}
+
+function renderGrammar(a){
+  const sub=practiceState.submitted;
+  return '<div class="passage">'+paras(a.grammar.passage,p=>esc(p).replace(/\[(\d+)\]/g,(m,n)=>{
+    const i=+n,ans=a.grammar.a[i-1],u=practiceState.user['g'+i]||'';
+    if(!sub)return '<input class="blank-input" data-g="'+i+'" type="text" placeholder="'+i+'" autocomplete="off" value="'+esc(u)+'">';
+    const ok=ans.some(x=>x.toLowerCase()===u.trim().toLowerCase());
+    return '<input class="blank-input '+(ok?'right':'wrong')+'" value="'+esc(u||'—')+'" disabled><span class="ans-note">'+esc(ans[0])+'</span>';
+  }))+'</div>';
+}
+function renderCloze(a){
+  const sub=practiceState.submitted;
+  return '<div class="passage">'+paras(a.cloze.passage,p=>esc(p).replace(/\[(\d+)\]/g,(m,n)=>{
+    const i=+n,opts=a.cloze.options[i-1],cor=a.cloze.a[i-1],u=practiceState.user['c'+i];
+    if(!sub){
+      return '<select class="blank-sel" data-c="'+i+'"><option value="">'+i+'. 选择</option>'+opts.map((o,j)=>'<option value="'+j+'" '+(u==j?'selected':'')+'>'+'ABCD'[j]+'. '+esc(o)+'</option>').join('')+'</select>';
+    }
+    const ok=(u==cor);
+    return '<select class="blank-sel '+(ok?'right':'wrong')+'" disabled><option>'+(u==null?'—':'ABCD'[u]+'. '+esc(opts[u]))+'</option></select><span class="ans-note">'+'ABCD'[cor]+'. '+esc(opts[cor])+'</span>';
+  }))+'</div>';
+}
+function renderReading(a){
+  const sub=practiceState.submitted;
+  let h='<div class="passage" style="margin-bottom:14px">'+paras(a.passage)+'</div>';
+  a.reading.q.forEach((q,qi)=>{
+    h+='<div class="q-item"><div class="q-text">'+(qi+1)+'. '+esc(q.q)+'</div>';
+    q.o.forEach((o,oi)=>{
+      const chosen=practiceState.user['r'+qi]==oi;
+      let cls='opt';
+      if(sub){if(oi===q.a)cls+=' right';else if(chosen)cls+=' wrong'}
+      h+='<label class="'+cls+'"><input type="radio" name="q'+qi+'" data-r="'+qi+'" value="'+oi+'" '+(chosen?'checked':'')+' '+(sub?'disabled':'')+'><span class="opt-label">'+'ABCD'[oi]+'</span><span>'+esc(o)+'</span></label>';
+    });
+    h+='</div>';
+  });
+  return h;
+}
+
+/* 提交后统一呈现：每题正误、你的答案、正确答案、解析 */
+function renderExplanations(a,ty){
+  const u=practiceState.user,items=[];
+  if(ty==='grammar'){
+    a.grammar.a.forEach((ans,i)=>{
+      const raw=u['g'+(i+1)]||'',val=raw.trim().toLowerCase();
+      items.push({no:i+1,ok:ans.some(x=>x.toLowerCase()===val),user:raw||'（未填）',right:ans[0],exp:a.grammar.exp[i]});
+    });
+  }else if(ty==='cloze'){
+    a.cloze.a.forEach((ans,i)=>{
+      const raw=u['c'+(i+1)],opts=a.cloze.options[i];
+      items.push({no:i+1,ok:raw==ans,user:raw==null?'（未选）':'ABCD'[raw]+'. '+opts[raw],right:'ABCD'[ans]+'. '+opts[ans],exp:a.cloze.exp[i]});
+    });
+  }else{
+    a.reading.q.forEach((q,i)=>{
+      const raw=u['r'+i];
+      items.push({no:i+1,ok:raw==q.a,user:raw==null?'（未选）':'ABCD'[raw]+'. '+q.o[raw],right:'ABCD'[q.a]+'. '+q.o[q.a],exp:q.exp,q:q.q});
+    });
+  }
+  const right=items.filter(x=>x.ok).length;
+  let h='<div class="card" id="answerReview"><div class="section-title">📝 答案与解析 <span class="tag">答对 '+right+'/'+items.length+'</span></div>';
+  items.forEach(x=>{
+    h+='<div class="exp-row"><div class="exp-head"><span class="exp-no">'+x.no+'</span><span class="badge '+(x.ok?'g':'o')+'">'+(x.ok?'正确':'错误')+'</span>'+(x.q?'<span class="exp-q">'+esc(x.q)+'</span>':'')+'</div>';
+    h+='<div class="exp-text">'+(x.ok?'答案：':'你的答案：<b>'+esc(x.user)+'</b>　正确答案：')+'<b style="color:var(--ok)">'+esc(x.right)+'</b></div>';
+    h+='<div class="exp-text">'+esc(x.exp||'')+'</div></div>';
+  });
+  h+='</div>';
+  return h;
+}
+
+function submitPractice(){
+  if(practiceState.submitted)return;
+  if(!state.identity){openIdentityModal();return}
+  const a=ARTICLES.find(x=>x.id===practiceState.articleId),ty=practiceState.type;
+  let total=0,correct=0;
+  if(ty==='grammar'){
+    total=10;
+    a.grammar.a.forEach((ans,i)=>{const u=(practiceState.user['g'+(i+1)]||'').trim().toLowerCase();if(ans.some(x=>x.toLowerCase()===u))correct++});
+  }else if(ty==='cloze'){
+    total=15;
+    a.cloze.a.forEach((ans,i)=>{if(practiceState.user['c'+(i+1)]==ans)correct++});
+  }else{
+    total=a.reading.q.length;
+    a.reading.q.forEach((q,i)=>{if(practiceState.user['r'+i]==q.a)correct++});
+  }
+  state.totalCorrect+=correct;state.totalQuestions+=total;
+  state.practiceByType[ty]++;
+  const d=day(today());d.practice.push({articleId:a.id,type:ty,correct,total});
+  if(correct===total)state.perfect=true;
+  addPoints(10,'完成练习');
+  if(correct===total)addPoints(5,'满分奖励');
+  practiceState.submitted=true;practiceState.result={correct,total};
+  checkBadges();save();render();
+  setTimeout(()=>{const r=$('#answerReview');if(r)r.scrollIntoView({behavior:'smooth',block:'start'});else $('#main').scrollIntoView({behavior:'smooth',block:'start'})},60);
+}
+
+function viewDashboard(){
+  const t=today(),d=day(t);
+  const days=Object.keys(state.daily).sort();
+  const acc=state.totalQuestions?Math.round(state.totalCorrect/state.totalQuestions*100):0;
+  const checkDays=days.filter(k=>state.daily[k].checked.length>0).length;
+  let h='<div class="card"><div class="section-title">📊 学习数据看板 <span class="tag">本地统计</span></div></div>';
+  h+='<div class="grid3">';
+  h+='<div class="card stat-card"><div class="stat-num">'+fmtTime(state.totalSeconds)+'</div><div class="stat-unit">累计学习时长</div></div>';
+  h+='<div class="card stat-card"><div class="stat-num">'+acc+'%</div><div class="stat-unit">练习正确率</div></div>';
+  h+='<div class="card stat-card"><div class="stat-num">'+checkDays+'</div><div class="stat-unit">累计打卡天数</div></div>';
+  h+='</div>';
+  h+='<div class="grid3">';
+  h+='<div class="card stat-card"><div class="stat-num" style="color:var(--accent)">'+state.streak+'</div><div class="stat-unit">当前连续天数</div></div>';
+  h+='<div class="card stat-card"><div class="stat-num" style="color:var(--ok)">'+state.longestStreak+'</div><div class="stat-unit">最长连续天数</div></div>';
+  h+='<div class="card stat-card"><div class="stat-num" style="color:#8b5cf6">'+state.totalCorrect+'</div><div class="stat-unit">累计答对题数</div></div>';
+  h+='</div>';
+  // 近7天打卡柱状图
+  const labels=[],vals=[];
+  for(let i=6;i>=0;i--){const dt=new Date();dt.setDate(dt.getDate()-i);const k=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');labels.push(k.slice(5));vals.push((state.daily[k]&&state.daily[k].checked.length)||0)}
+  const mx=Math.max(1,...vals);
+  h+='<div class="card"><div class="section-title">📅 近 7 天打卡</div><div class="chart">';
+  vals.forEach((v,i)=>{h+='<div class="chart-col"><div class="chart-bar" style="height:'+Math.max(3,v/mx*90)+'px">'+(v?'<span>'+v+'</span>':'')+'</div><div class="chart-label">'+labels[i]+'</div></div>'});
+  h+='</div></div>';
+  h+='<div class="card"><div class="section-title">📝 最近练习</div>';
+  const rec=days.slice().reverse().flatMap(k=>state.daily[k].practice.map(p=>({k,...p}))).slice(0,5);
+  if(!rec.length)h+='<div class="hint">还没有练习记录，去「练习」完成一套题吧。</div>';
+  rec.forEach(r=>{const a=ARTICLES.find(x=>x.id===r.articleId);h+='<div class="row" style="padding:8px 0;border-bottom:1px dashed var(--line)"><div style="font-size:12px"><b>'+esc(a?a.topic:'文章')+'</b> · '+({grammar:'语法填空',cloze:'完形填空',reading:'阅读理解'}[r.type])+'<div class="muted" style="font-size:11px">'+r.k+'</div></div><span class="badge '+(r.correct===r.total?'g':'o')+'">'+r.correct+'/'+r.total+'</span></div>'});
+  h+='</div>';
+  h+='<details class="card"><summary>⚙️ 数据管理</summary><div class="kv">所有数据保存在当前浏览器的 localStorage 中。<br><button class="btn primary sm" id="exportReport">📤 导出学习报告（发给老师）</button> <button class="btn ghost sm" id="exportData">导出 JSON 备份</button> <button class="btn sm" style="background:#fef2f2;color:#b91c1c" id="clearData">清空全部数据</button><div style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)"><button class="btn ghost sm" id="teacherEntry">👩‍🏫 教师后台</button> <span style="font-size:11px;color:var(--muted)">（仅供教师，需密码）</span></div></div></details>';
+  return h;
+}
+
+function viewPoints(){
+  let h='<div class="hero-points"><div style="font-size:13px;opacity:.9">我的积分</div><div class="n">'+state.points+'</div><div style="font-size:12px;opacity:.9">累计获得 '+state.totalEarned+' 积分</div></div>';
+  h+='<div class="card"><div class="section-title">🏅 勋章墙 <span class="tag">'+state.badges.length+'/'+BADGES.length+'</span></div><div class="badge-grid">';
+  BADGES.forEach(b=>{const got=state.badges.includes(b.id);h+='<div class="badge-item '+(got?'':'locked')+'" title="'+b.d+'"><div class="badge-ic">'+b.ic+'</div><div class="badge-nm">'+b.n+'</div><div class="muted" style="font-size:10px">'+(got?'已获得':'+'+b.p+'⭐')+'</div></div>'});
+  h+='</div></div>';
+  h+='<div class="card"><div class="section-title">🎁 积分兑换 <span class="tag">'+state.points+' 可用</span></div>';
+  REWARDS.forEach(r=>{const done=state.redeemed.includes(r.id);h+='<div class="reward"><div class="reward-ic">'+r.ic+'</div><div class="reward-info"><div class="reward-nm">'+r.n+'</div><div class="reward-desc">'+r.d+'</div></div><button class="btn sm '+(done?'ghost':'primary')+'" data-redeem="'+r.id+'" '+(done?'disabled':'')+'>'+(done?'已兑换':r.cost+'⭐')+'</button></div>'});
+  h+='</div>';
+  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡一篇文章：<b>+5</b><br>• 完成今日全部打卡：<b>+10</b><br>• 完成一套练习：<b>+10</b><br>• 练习满分：额外 <b>+5</b><br>• 解锁勋章：按勋章标注积分<br>• 兑换奖励会扣除相应积分</div></div>';
+  if(state.redeemed.length)h+='<div class="card"><div class="section-title">🧾 兑换记录</div>'+state.redeemed.map(id=>{const r=REWARDS.find(x=>x.id===id);return '<div class="hint">'+r.ic+' '+r.n+' · '+r.cost+'⭐</div>'}).join('')+'</div>';
+  return h;
+}
+
+function viewSummary(){
+  let h='<div class="card"><div class="section-title">📝 词性转换与短语总结 <span class="tag">高考高频</span></div><div class="hint">按文章归纳词形变化与固定搭配。开启「自测」后中文释义会被遮住，点击即可显示。</div></div>';
+  h+='<div class="card"><div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn sm '+(summaryFilter==='all'?'primary':'ghost')+'" data-sum="all">全部</button>';
+  SUMMARY.forEach(s=>{h+='<button class="btn sm '+(summaryFilter===s.id?'primary':'ghost')+'" data-sum="'+s.id+'">'+s.name+'</button>'});
+  h+='</div><div class="row" style="margin-top:10px"><span class="hint">共 '+SUMMARY.reduce((n,s)=>n+s.trans.length+s.phrases.length,0)+' 条</span><button class="btn ghost sm" id="sumQuiz">'+(summaryQuiz?'关闭自测':'开启自测（遮住中文）')+'</button></div></div>';
+  SUMMARY.filter(s=>summaryFilter==='all'||s.id===summaryFilter).forEach(s=>{
+    h+='<div class="card"><div class="section-title">'+s.name+' <span class="tag">'+s.trans.length+' 组转换 · '+s.phrases.length+' 个短语</span></div>';
+    h+='<div class="hint" style="font-weight:600;margin-bottom:2px">词性转换</div><table class="sum-table"><tr><th>原词</th><th>转换后</th><th>类型</th><th>例句提示</th></tr>';
+    s.trans.forEach(t=>{h+='<tr><td class="sum-en">'+esc(t[0])+'</td><td class="sum-en">'+esc(t[1])+'</td><td>'+esc(t[2])+'</td><td class="hint">'+esc(t[3])+'</td></tr>'});
+    h+='</table>';
+    h+='<div class="hint" style="font-weight:600;margin:12px 0 2px">高频短语</div><table class="sum-table"><tr><th>英文</th><th>中文</th></tr>';
+    s.phrases.forEach((p,i)=>{h+='<tr><td class="sum-en">'+esc(p[0])+'</td><td class="'+(summaryQuiz?'hide-cn':'')+'" data-cn="'+s.id+'-'+i+'">'+esc(p[1])+'</td></tr>'});
+    h+='</table></div>';
+  });
+  return h;
+}
+
+/* ======================= 学生身份 ======================= */
+function identityCard(){
+  if(!state.identity)return '<div class="card id-card"><div class="row"><div><div style="font-weight:700;font-size:14px">👤 请先填写姓名和学号</div><div class="hint">认证后才能打卡和做题，老师可查看你的进度。</div></div><button class="btn primary sm" data-act="identity">立即填写</button></div></div>';
+  return '<div class="card" style="padding:10px 14px"><div class="row"><div style="font-size:13px">👤 <b>'+esc(state.identity.name)+'</b> <span class="muted">· '+esc(state.identity.sid)+'</span></div><button class="btn ghost sm" data-act="identity">切换学生</button></div></div>';
+}
+function openIdentityModal(){
+  const id=state.identity||{},m=$('#modal');
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>👤 学生身份认证</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:14px">填写后即可开始打卡和练习，学习记录会关联到你的姓名和学号。</div><div style="margin-bottom:10px"><div class="hint" style="margin-bottom:5px">姓名</div><input id="idName" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入姓名" value="'+esc(id.name||'')+'"></div><div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学号</div><input id="idSid" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入学号" value="'+esc(id.sid||'')+'"></div><button class="btn primary" id="saveIdentity" style="width:100%;padding:13px">保存并开始</button></div></div>';
+  m.classList.remove('hidden');
+  $('#closeModal').onclick=closeModal;
+  $('#saveIdentity').onclick=()=>{
+    const name=$('#idName').value.trim(),sid=$('#idSid').value.trim();
+    if(!name||!sid){toast('请填写姓名和学号');return}
+    switchStudent(name,sid);
+  };
+}
+function switchStudent(name,sid){
+  if(badKey(sid)||!String(sid).trim()){toast('学号不合法');return}
+  syncRoster();
+  const s=state.roster[sid],fresh=defState();
+  DATA_FIELDS.forEach(k=>{state[k]=s&&s[k]!==undefined?JSON.parse(JSON.stringify(s[k])):fresh[k]});
+  state.identity={name,sid};
+  // 切换学生后，练习自动切到该学生的专属题（每人不同）
+  const mine=assignArticles(sid,today());
+  practiceState.articleId=mine.length?mine[0].id:null;
+  practiceState.submitted=false;practiceState.user={};practiceState.result=null;
+  save();closeModal();render();
+  toast('已切换为 '+name+(s?'，已恢复之前的记录':'，新学生已创建'));
+}
+
+/* ======================= 教师后台 ======================= */
+function sortVal(s){
+  const days=Object.keys(s.daily||{});
+  if(teacherSort==='correct')return s.totalQuestions?Math.round(s.totalCorrect/s.totalQuestions*100):0;
+  if(teacherSort==='checkin')return days.filter(k=>(s.daily[k].checked||[]).length>0).length;
+  return s.points||0;
+}
+function rosterRows(){
+  let list=Object.values(state.roster);
+  if(teacherQuery)list=list.filter(s=>s.identity&&((s.identity.name||'').indexOf(teacherQuery)>=0||(s.identity.sid||'').indexOf(teacherQuery)>=0));
+  list.sort((a,b)=>sortVal(b)-sortVal(a));
+  if(!list.length)return '<div class="hint">暂无学生数据。学生完成打卡或练习后会自动出现在这里。</div>';
+  let h='',ts=today();
+  list.forEach(s=>{
+    const id=s.identity||{},days=Object.keys(s.daily||{});
+    const cd=days.filter(k=>(s.daily[k].checked||[]).length>0).length;
+    const tc=((s.daily[ts]&&s.daily[ts].checked)||[]).length;
+    const acc=s.totalQuestions?Math.round(s.totalCorrect/s.totalQuestions*100):0;
+    const mine=assignArticles(id.sid||'',ts),first=mine[0];
+    h+='<div class="stu-row" data-student="'+esc(id.sid||'')+'"><div class="row"><div><b>'+esc(id.name||'未命名')+'</b> <span class="muted" style="font-size:11px">'+esc(id.sid||'')+'</span></div><span class="badge '+(tc?'g':'')+'">'+(tc?'今日已打卡 '+tc+' 篇':'今日未打卡')+'</span></div><div class="stu-meta"><span>打卡 '+cd+' 天</span><span>正确率 '+acc+'%</span><span>'+fmtTime(s.totalSeconds||0)+'</span><span>'+(s.points||0)+'⭐</span></div>'+(first?'<div class="hint" style="font-size:11px;margin-top:4px">今日专属题：'+esc(first.title)+'</div>':'')+'</div>';
+  });
+  return h;
+}
+function viewTeacher(){
+  if(!teacherAuthed)return '<div class="card"><div class="section-title">👩‍🏫 教师入口 <span class="tag">班级数据</span></div><div class="hint" style="margin-bottom:14px">请输入教师密码查看学生学习情况。密码由老师在后台设置，学生端不会显示。</div><input id="pinInput" type="password" inputmode="numeric" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:17px;text-align:center;letter-spacing:6px" placeholder="教师密码"><button class="btn primary" id="pinSubmit" style="width:100%;margin-top:12px;padding:12px">进入后台</button></div>';
+  const roster=Object.values(state.roster),ts=today();
+  const active=roster.filter(s=>s.daily&&s.daily[ts]&&((s.daily[ts].checked||[]).length||(s.daily[ts].practice||[]).length)).length;
+  const tq=roster.reduce((n,s)=>n+(s.totalQuestions||0),0),tcq=roster.reduce((n,s)=>n+(s.totalCorrect||0),0);
+  const avg=tq?Math.round(tcq/tq*100):0,mins=Math.round(roster.reduce((n,s)=>n+(s.totalSeconds||0),0)/60);
+  let h='<div class="card"><div class="row"><div class="section-title" style="margin:0">👩‍🏫 教师后台 <span class="tag">共 '+roster.length+' 人</span></div><button class="btn ghost sm" id="teacherLogout">退出</button></div></div>';
+  h+='<div class="grid2">';
+  h+='<div class="card stat-card"><div class="stat-num">'+roster.length+'</div><div class="stat-unit">学生总数 · 今日活跃 '+active+'</div></div>';
+  h+='<div class="card stat-card"><div class="stat-num">'+avg+'%</div><div class="stat-unit">班级平均正确率</div></div>';
+  h+='<div class="card stat-card"><div class="stat-num">'+mins+'</div><div class="stat-unit">累计学习时长（分钟）</div></div>';
+  h+='<div class="card stat-card"><div class="stat-num">'+roster.filter(s=>s.badges&&s.badges.length).length+'</div><div class="stat-unit">已获勋章人数</div></div>';
+  h+='<div class="card stat-card"><div class="stat-num">'+library().length+'</div><div class="stat-unit">资料库文章数</div></div>';
+  h+='</div>';
+  h+='<div class="card"><div class="row" style="margin-bottom:10px"><div class="section-title" style="margin:0">📋 学生列表</div><div style="display:flex;gap:4px"><button class="sort-btn" data-sort="points">积分↓</button><button class="sort-btn" data-sort="correct">正确率↓</button><button class="sort-btn" data-sort="checkin">打卡↓</button></div></div>';
+  h+='<input id="teacherSearch" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13px;margin-bottom:10px" placeholder="🔍 搜索姓名或学号" value="'+esc(teacherQuery)+'">';
+  h+='<div id="rosterTable">'+rosterRows()+'</div></div>';
+  h+='<div class="card"><div class="section-title">📤 数据操作</div><div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn ghost sm" id="exportCSV">导出班级 CSV</button><button class="btn ghost sm" id="importBtn">导入学生报告</button><button class="btn ghost sm" id="changePin">修改教师密码</button></div><div class="hint" style="margin-top:10px">同一设备可实时查看全班；跨设备时让学生在数据页导出「学习报告」发给你，再用「导入学生报告」粘贴汇总。</div></div>';
+  return h;
+}
+function openStudentDetail(sid){
+  const s=state.roster[sid];if(!s)return;
+  const id=s.identity||{},days=Object.keys(s.daily||{}).sort().reverse();
+  let h='<div class="sheet"><div class="sheet-head"><h3>'+esc(id.name||'学生')+' · '+esc(id.sid||'')+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
+  h+='<div class="grid3"><div class="card stat-card"><div class="stat-num">'+(s.points||0)+'</div><div class="stat-unit">积分</div></div><div class="card stat-card"><div class="stat-num">'+(s.totalQuestions?Math.round(s.totalCorrect/s.totalQuestions*100):0)+'%</div><div class="stat-unit">正确率</div></div><div class="card stat-card"><div class="stat-num">'+days.filter(k=>(s.daily[k].checked||[]).length).length+'</div><div class="stat-unit">打卡天数</div></div></div>';
+  h+='<div class="card"><div class="section-title">🏅 已获勋章</div><div class="hint">'+((s.badges||[]).map(x=>{const b=BADGES.find(y=>y.id===x);return b?b.ic+' '+b.n:''}).filter(Boolean).join('、')||'暂无')+'</div></div>';
+  const mine=assignArticles(id.sid||'',today());
+  h+='<div class="card"><div class="section-title">🎯 今日专属题 <span class="tag">每天更换</span></div>'+(mine.length?mine.map((a,i)=>'<div class="hint" style="padding:4px 0;font-size:12px">'+(i+1)+'. '+esc(a.title)+' <span class="muted">· '+a.topic+'</span></div>').join(''):'<div class="hint">暂无资料库文章</div>')+'</div>';
+  h+='<div class="card"><div class="section-title">📝 练习记录</div>';
+  const rec=days.flatMap(k=>(s.daily[k].practice||[]).map(p=>({k,...p}))).slice(0,8);
+  if(!rec.length)h+='<div class="hint">暂无练习记录</div>';
+  rec.forEach(r=>{h+='<div class="row" style="padding:7px 0;border-bottom:1px dashed var(--line)"><div style="font-size:12px">'+esc(r.k)+' · '+({grammar:'语法填空',cloze:'完形填空',reading:'阅读理解'}[r.type]||r.type)+'</div><span class="badge '+(r.correct===r.total?'g':'o')+'">'+r.correct+'/'+r.total+'</span></div>'});
+  h+='</div></div></div>';
+  const m=$('#modal');m.innerHTML=h;m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
+}
+function openImportModal(){
+  const m=$('#modal');
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>📥 导入学生报告</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:10px">粘贴学生导出的学习报告 JSON（也支持整个备份文件），可一次导入多份。</div><textarea id="importText" class="import-area" placeholder="在这里粘贴 JSON..."></textarea><button class="btn primary" id="importGo" style="width:100%;margin-top:12px;padding:12px">导入并合并</button></div></div>';
+  m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
+  $('#importGo').onclick=()=>importReports($('#importText').value);
+}
+function importReports(text){
+  let obj;try{obj=JSON.parse(text)}catch(e){toast('导入失败：JSON 格式不正确');return}
+  const items=Array.isArray(obj)?obj:(obj.roster?Object.values(obj.roster):[obj]);
+  let n=0;
+  items.forEach(s=>{
+    const sid=s&&s.identity&&s.identity.sid;if(!sid||badKey(sid))return;
+    const cur=state.roster[sid]||{};
+    DATA_FIELDS.forEach(k=>{if(s[k]!==undefined)cur[k]=s[k]});
+    cur.identity=s.identity;cur.lastActive=new Date().toISOString();
+    state.roster[sid]=cur;n++;
+  });
+  save();closeModal();render();toast(n?('已导入 '+n+' 份学生报告'):'未找到有效学生报告');
+}
+/* CSV 单元格：防双引号逃逸 + 防公式注入（Excel 打开 = 开头的单元格会被当公式执行） */
+function csvCell(v){let s=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
+function exportCSV(){
+  const rows=Object.values(state.roster).sort((a,b)=>(b.points||0)-(a.points||0));
+  const head=['姓名','学号','积分','学习时长(分)','正确率','打卡天数','今日打卡','练习次数','最近活跃'];
+  const lines=[head.map(csvCell).join(',')];
+  rows.forEach(s=>{
+    const id=s.identity||{},days=Object.keys(s.daily||{}),ts=today();
+    const cd=days.filter(k=>(s.daily[k].checked||[]).length>0).length;
+    const tc=((s.daily[ts]&&s.daily[ts].checked)||[]).length;
+    const pr=days.reduce((n,k)=>n+((s.daily[k].practice||[]).length),0);
+    const acc=s.totalQuestions?Math.round(s.totalCorrect/s.totalQuestions*100):0;
+    lines.push([id.name,id.sid,s.points||0,Math.round((s.totalSeconds||0)/60),acc+'%',cd,tc,pr,s.lastActive||''].map(csvCell).join(','));
+  });
+  const blob=new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='班级学习数据-'+today()+'.csv';a.click();URL.revokeObjectURL(a.href);toast('班级 CSV 已导出');
+}
+function exportReport(){
+  if(!state.identity){toast('请先填写姓名和学号');openIdentityModal();return}
+  const r={identity:state.identity};DATA_FIELDS.forEach(k=>r[k]=state[k]);
+  const blob=new Blob([JSON.stringify(r,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='学习报告-'+state.identity.name+'-'+today()+'.json';a.click();URL.revokeObjectURL(a.href);toast('学习报告已导出，可发给老师');
+}
+function changePinModal(){
+  const m=$('#modal');
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>🔑 修改教师密码</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><input id="newPin" type="text" inputmode="numeric" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px" placeholder="输入新密码（建议 4 位数字）" value="'+esc(state.teacherPin)+'"><button class="btn primary" id="pinSave" style="width:100%;margin-top:12px;padding:12px">保存</button></div></div>';
+  m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
+  $('#pinSave').onclick=()=>{const v=$('#newPin').value.trim();if(!v){toast('密码不能为空');return}state.teacherPin=v;save();toast('教师密码已更新')};
+}
+
+/* ======================= 阅读弹窗 ======================= */
+function openArticle(id){
+  const a=ARTICLES.find(x=>x.id===id),done=day(today()).checked.includes(id);
+  const m=$('#modal');
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>'+esc(a.title)+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="article-meta" style="margin-bottom:14px"><span class="badge">'+a.topic+'</span><span class="hint">'+a.source+'</span><span class="hint">'+a.words+' 词</span></div><div class="passage">'+paras(a.passage)+'</div><button class="btn primary" id="checkInBtn" style="width:100%;margin-top:18px;padding:13px" '+(done?'disabled':'')+'>'+(done?'✓ 今日已打卡':'完成阅读并打卡 +5⭐')+'</button></div></div>';
+  m.classList.remove('hidden');
+  $('#closeModal').onclick=closeModal;
+  $('#checkInBtn').onclick=()=>doCheckin(id);
+}
+function closeModal(){$('#modal').classList.add('hidden');$('#modal').innerHTML=''}
+
+function doCheckin(id){
+  if(!state.identity){openIdentityModal();return}
+  if(!ARTICLES.some(x=>x.id===id)){toast('文章不存在');return}
+  const t=today(),d=day(t);
+  if(d.checked.includes(id)){toast('今天已打卡过这篇啦');return}
+  d.checked.push(id);state.totalCheckins++;
+  if(!state.readArticles.includes(id))state.readArticles.push(id);
+  addPoints(5,'阅读打卡');
+  if(state.lastCheckDate){const df=diffDays(state.lastCheckDate,t);state.streak=df===1?state.streak+1:1}else state.streak=1;
+  state.lastCheckDate=t;state.longestStreak=Math.max(state.longestStreak,state.streak);
+  if(d.checked.length>=3&&!d.bonus){d.bonus=true;addPoints(10,'完成今日目标')}
+  checkBadges();save();closeModal();render();
+}
+
+/* ======================= 事件绑定 ======================= */
+$('#tabbar').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;activeTab=b.dataset.tab;render();window.scrollTo(0,0)});
+$('#main').addEventListener('click',e=>{
+  const ident=e.target.closest('[data-act="identity"]');
+  if(ident){openIdentityModal();return}
+  const stu=e.target.closest('[data-student]');
+  if(stu){openStudentDetail(stu.dataset.student);return}
+  const sum=e.target.closest('[data-sum]');
+  if(sum){summaryFilter=sum.dataset.sum;render();return}
+  if(e.target.id==='sumQuiz'){summaryQuiz=!summaryQuiz;render();return}
+  const cn=e.target.closest('[data-cn]');
+  if(cn){cn.classList.remove('hide-cn');return}
+  if(e.target.id==='pinSubmit'){
+    if($('#pinInput').value.trim()===state.teacherPin){teacherAuthed=true;render()}else toast('密码不正确');
+    return;
+  }
+  if(e.target.id==='teacherLogout'){teacherAuthed=false;teacherQuery='';activeTab='course';render();return}
+  const sort=e.target.closest('[data-sort]');
+  if(sort){teacherSort=sort.dataset.sort;render();return}
+  if(e.target.id==='exportCSV'){exportCSV();return}
+  if(e.target.id==='importBtn'){openImportModal();return}
+  if(e.target.id==='changePin'){changePinModal();return}
+  const read=e.target.closest('[data-act="read"]'),check=e.target.closest('[data-act="check"]');
+  if(read){openArticle(read.dataset.id);return}
+  if(check){doCheckin(check.dataset.id);return}
+  const seg=e.target.closest('[data-type]');
+  if(seg){practiceState.type=seg.dataset.type;practiceState.submitted=false;practiceState.user={};render();return}
+  const art=e.target.closest('[data-art]');
+  if(art){practiceState.articleId=art.dataset.art;practiceState.submitted=false;practiceState.user={};render();return}
+  const asg=e.target.closest('[data-act="doassign"]');
+  if(asg){practiceState.articleId=asg.dataset.id;practiceState.type='grammar';practiceState.submitted=false;practiceState.user={};render();window.scrollTo(0,0);return}
+  if(e.target.id==='submitPractice'){submitPractice();return}
+  if(e.target.id==='resetPractice'){practiceState.submitted=false;practiceState.user={};render();return}
+  const rd=e.target.closest('[data-redeem]');
+  if(rd){const id=rd.dataset.redeem,r=REWARDS.find(x=>x.id===id);if(state.redeemed.includes(id))return;if(state.points<r.cost){toast('积分不足，还差 '+(r.cost-state.points)+' 分');return}state.points-=r.cost;state.redeemed.push(id);save();toast('兑换成功：'+r.n);render();return}
+  if(e.target.id==='teacherEntry'){activeTab='teacher';render();window.scrollTo(0,0);return}
+  if(e.target.id==='exportReport'){exportReport();return}
+  if(e.target.id==='exportData'){
+    const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='english-hub-backup-'+today()+'.json';a.click();URL.revokeObjectURL(a.href);toast('备份已导出');
+  }
+  if(e.target.id==='clearData'){
+    if(confirm('确定清空全部学习数据吗？此操作不可恢复。建议先导出备份。')){state=defState();save();render();toast('数据已清空')}
+  }
+});
+$('#main').addEventListener('input',e=>{
+  if(e.target.id==='teacherSearch'){teacherQuery=e.target.value.trim();const t=$('#rosterTable');if(t)t.innerHTML=rosterRows();return}
+  const g=e.target.dataset.g,c=e.target.dataset.c;
+  if(g)practiceState.user['g'+g]=e.target.value;
+  if(c){practiceState.user['c'+c]=e.target.value===''?null:+e.target.value}
+});
+$('#main').addEventListener('change',e=>{
+  const r=e.target.dataset.r;
+  if(r!==undefined)practiceState.user['r'+r]=+e.target.value;
+});
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')closeModal();
+  if(e.key==='Enter'&&e.target.id==='pinInput')$('#pinSubmit').click();
+  if(e.key==='Enter'&&e.target.id==='idSid')$('#saveIdentity').click();
+});
+
+/* 教师入口：数据页「数据管理」→ 教师后台；另保留连点 Logo 4 次、网址 ?teacher=1 两种方式 */
+let logoHits=0,logoTimer=null;
+$('.logo').addEventListener('click',()=>{
+  logoHits++;clearTimeout(logoTimer);logoTimer=setTimeout(()=>{logoHits=0},3000);
+  if(logoHits>=4){logoHits=0;activeTab='teacher';render();window.scrollTo(0,0)}
+});
+if(new URLSearchParams(location.search).has('teacher'))activeTab='teacher';
+
+/* 学习时长计时（仅页面可见时） */
+let tick=0;
+setInterval(()=>{if(document.visibilityState==='visible'){const t=today();day(t).seconds++;state.totalSeconds++;tick++;if(tick%10===0)save()}},1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')save()});
+window.addEventListener('beforeunload',save);
+
+render();
+</script>
+</body>
+</html>
