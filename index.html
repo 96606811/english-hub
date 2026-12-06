@@ -599,7 +599,51 @@ function syncRoster(){
   snap.identity=state.identity;snap.lastActive=new Date().toISOString();
   state.roster[sid]=snap;
 }
-function save(){syncRoster();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+function save(){syncRoster();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){};cloudPush()}
+/* ===== 云端汇总（Supabase）：学生做题自动上传，教师后台拉取汇总 =====
+   用法：在下方 CLOUD.url / CLOUD.key 填入 Supabase 的 Project URL 与 anon public key。
+   留空时功能关闭，平台保持原样（纯本地）。anon key 是公开只读/可写设计，仅用于班级教学，勿放敏感数据。 */
+const CLOUD={url:'https://strpngixbjziivgbttzc.supabase.co',key:'sb_publishable_m2pMJxkdHH5NE6g-oNwY3g_c6CSn1k-',table:'students'};
+let _cloudTimer=null,cloudState='off'; // off/on/syncing/error
+function cloudReady(){return !!(CLOUD.url&&CLOUD.key)}
+/* 新版 sb_publishable_ 密钥只放 apikey 头；旧版 eyJ(JWT) 才额外带 Authorization:Bearer */
+function cloudHeaders(extra){const h={'apikey':CLOUD.key};if(CLOUD.key.indexOf('eyJ')===0)h['Authorization']='Bearer '+CLOUD.key;if(extra)for(const k in extra)h[k]=extra[k];return h}
+function cloudPush(){
+  if(!cloudReady()||!state.identity)return;
+  const sid=state.identity.sid;if(!sid||badKey(sid))return;
+  clearTimeout(_cloudTimer);
+  _cloudTimer=setTimeout(()=>{
+    const snap={identity:state.identity,updated_at:new Date().toISOString()};
+    DATA_FIELDS.forEach(k=>snap[k]=state[k]);
+    const payload={sid:sid,name:(state.identity.name||''),data:snap,updated_at:snap.updated_at};
+    cloudState='syncing';
+    fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?on_conflict=sid',{
+      method:'POST',
+      headers:cloudHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),
+      body:JSON.stringify(payload)
+    }).then(r=>{cloudState=r.ok?'on':'error'}).catch(()=>{cloudState='error'});
+  },800);
+}
+async function cloudPull(){
+  if(!cloudReady())return 0;
+  cloudState='syncing';
+  try{
+    const res=await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?select=sid,name,data,updated_at',{headers:cloudHeaders()});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const rows=await res.json();let n=0;
+    rows.forEach(r=>{
+      const sid=r.sid;if(!sid||badKey(sid))return;
+      const d=r.data||{},cur=state.roster[sid]||{};
+      DATA_FIELDS.forEach(k=>{if(d[k]!==undefined)cur[k]=d[k]});
+      cur.identity=d.identity||{name:r.name||'',sid:sid};
+      cur.lastActive=r.updated_at||cur.lastActive;
+      state.roster[sid]=cur;n++;
+    });
+    cloudState='on';
+    try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
+    return n;
+  }catch(e){cloudState='error';return -1}
+}
 let state=load();
 let activeTab='course';
 let teacherAuthed=false,teacherQuery='',teacherSort='points';
@@ -695,7 +739,7 @@ function render(){
   else if(activeTab==='practice')m.innerHTML=viewPractice();
   else if(activeTab==='summary')m.innerHTML=viewSummary();
   else if(activeTab==='dashboard')m.innerHTML=viewDashboard();
-  else if(activeTab==='teacher')m.innerHTML=viewTeacher();
+  else if(activeTab==='teacher'){m.innerHTML=viewTeacher();if(teacherAuthed&&cloudReady()&&!window._autoPulled){window._autoPulled=true;cloudPull().then(n=>{if(n>=0)render()})}}
   else if(activeTab==='vocab')m.innerHTML=viewVocab();
   else m.innerHTML=viewPoints();
 }
@@ -994,7 +1038,8 @@ function viewTeacher(){
   h+='<div class="card"><div class="row" style="margin-bottom:10px"><div class="section-title" style="margin:0">📋 学生列表</div><div style="display:flex;gap:4px"><button class="sort-btn" data-sort="points">积分↓</button><button class="sort-btn" data-sort="correct">正确率↓</button><button class="sort-btn" data-sort="checkin">打卡↓</button></div></div>';
   h+='<input id="teacherSearch" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13px;margin-bottom:10px" placeholder="🔍 搜索姓名或学号" value="'+esc(teacherQuery)+'">';
   h+='<div id="rosterTable">'+rosterRows()+'</div></div>';
-  h+='<div class="card"><div class="section-title">📤 数据操作</div><div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn ghost sm" id="exportCSV">导出班级 CSV</button><button class="btn ghost sm" id="importBtn">导入学生报告</button><button class="btn ghost sm" id="changePin">修改教师密码</button></div><div class="hint" style="margin-top:10px">同一设备可实时查看全班；跨设备时让学生在数据页导出「学习报告」发给你，再用「导入学生报告」粘贴汇总。</div></div>';
+  const cloudTip=cloudReady()?('☁️ 云端同步：'+(cloudState==='on'?'已连接':cloudState==='syncing'?'同步中…':cloudState==='error'?'连接失败':'待同步')+' · 学生做题后自动汇总，点「刷新云端」立即拉取'):('☁️ 云端未配置：当前仅本机数据，学生手机做题不会汇总到这里');
+  h+='<div class="card"><div class="section-title">📤 数据操作</div><div class="row" style="flex-wrap:wrap;gap:8px">'+'<button class="btn primary sm" id="cloudRefresh">🔄 刷新云端</button><button class="btn ghost sm" id="exportCSV">导出班级 CSV</button><button class="btn ghost sm" id="importBtn">导入学生报告</button><button class="btn ghost sm" id="changePin">修改教师密码</button></div><div class="hint" style="margin-top:10px">'+cloudTip+'</div></div>';
   return h;
 }
 function openStudentDetail(sid){
@@ -1108,9 +1153,10 @@ $('#main').addEventListener('click',e=>{
     if($('#pinInput').value.trim()===state.teacherPin){teacherAuthed=true;render()}else toast('密码不正确');
     return;
   }
-  if(e.target.id==='teacherLogout'){teacherAuthed=false;teacherQuery='';activeTab='course';render();return}
+  if(e.target.id==='teacherLogout'){teacherAuthed=false;teacherQuery='';window._autoPulled=false;activeTab='course';render();return}
   const sort=e.target.closest('[data-sort]');
   if(sort){teacherSort=sort.dataset.sort;render();return}
+  if(e.target.id==='cloudRefresh'){cloudPull().then(n=>{render();toast(n<0?'云端连接失败':('已同步 '+n+' 名学生'))});return}
   if(e.target.id==='exportCSV'){exportCSV();return}
   if(e.target.id==='importBtn'){openImportModal();return}
   if(e.target.id==='changePin'){changePinModal();return}
