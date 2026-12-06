@@ -748,10 +748,10 @@ const TEACHER_ACCT_KEY='engHub_teacher_acct';
 function teacherAcctPhone(){try{return JSON.parse(localStorage.getItem(TEACHER_ACCT_KEY)||'""')||''}catch(e){return ''}}
 function saveTeacherAcct(phone){try{localStorage.setItem(TEACHER_ACCT_KEY,JSON.stringify(phone))}catch(e){}}
 function teacherLoginTry(phone,pin){
-  if(!/^\d{11}$/.test(phone)){toast('请输入 11 位手机号');return false}
+  if(!/^\d{11}$/.test(phone)){toast('账号或密码不正确');return false}
   const reg=teacherAcctPhone();
-  if(reg&&phone!==reg){toast('该手机号未注册为教师账号');return false}
-  if(pin!==phone.slice(-6)){toast('密码不正确（为手机号后 6 位）');return false}
+  if(reg&&phone!==reg){toast('账号或密码不正确');return false}
+  if(pin!==phone.slice(-6)){toast('账号或密码不正确');return false}
   if(!reg){saveTeacherAcct(phone);toast('教师账号已注册：'+phone.slice(0,3)+'****'+phone.slice(7))}
   return true;
 }
@@ -860,7 +860,7 @@ function render(){
   $('#idSwitch').textContent=state.identity?('👤 '+String(state.identity.name||'').slice(0,4)):(teacherAuthed?'👩‍🏫':'👤');
   $('#idSwitch').title=state.identity?('当前：'+state.identity.name+' · '+state.identity.sid+'（点击切换身份）'):(teacherAuthed?'当前：教师身份（点击切换身份）':'点击选择身份登录');
   $('#teacherTopBtn').textContent=teacherAuthed?'👩‍🏫 教师中心':'🧑‍🏫 教师登录';
-  $('#teacherTopBtn').title=teacherAuthed?'当前：教师身份已登录（点击管理）':'教师登录（手机号+后6位密码）';
+  $('#teacherTopBtn').title=teacherAuthed?'当前：教师身份已登录（点击管理）':'教师登录';
   $('#headerSub').textContent=activeTab==='teacher'?('👩‍🏫 教师模式'):(state.identity?('👤 '+state.identity.name):(teacherAuthed?'👩‍🏫 教师模式':'高考英语 · 每日进阶'));
   document.querySelectorAll('#tabbar button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
   const m=$('#main');
@@ -1450,12 +1450,12 @@ function drawLoginPage(){
     if(loginMode==='switch'&&state.identity)h+='<button class="btn ghost sm" id="lpStuOut" style="width:100%;margin-top:8px">退出学生身份</button>';
     h+='</div>';
   }else{
-    h+='<div class="lp-form"><div class="hint" style="margin-bottom:12px">教师账号为 11 位手机号，密码为手机号后 6 位（手册 7.1）。首次登录自动注册本机账号，登录状态本机保持，直到主动退出。</div>';
-    h+='<input id="lpPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="教师手机号（11 位）" style="letter-spacing:2px"><input id="lpPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="密码（手机号后 6 位）" style="text-align:center;letter-spacing:3px"><button class="btn primary" id="lpTeaGo" style="width:100%;padding:13px">登录教师身份</button>';
+    h+='<div class="lp-form"><div class="hint" style="margin-bottom:12px">请输入教师账号和密码登录（登录状态本机保持，直到主动退出）。</div>';
+    h+='<input id="lpPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="教师账号" style="letter-spacing:2px"><input id="lpPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="密码" style="text-align:center;letter-spacing:3px"><button class="btn primary" id="lpTeaGo" style="width:100%;padding:13px">登录教师身份</button>';
     if(teacherAuthed)h+='<div class="hint" style="margin-top:10px">✅ 教师已登录（本机保持），可直接进入后台，也可切换为学生身份使用。</div><div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost sm" id="lpTeaBack" style="flex:1">进入教师后台</button>'+(loginMode==='switch'?'<button class="btn ghost sm" id="lpTeaOut" style="flex:1">退出教师身份</button>':'')+'</div>';
     h+='</div>';
   }
-  h+='<div class="lp-foot">身份与账号规则见《英语学习台·完整部署指令手册》7.1 · 教师登录后可随时切换为学生身份</div></div>';
+  h+='<div class="lp-foot">登录后可随时在学生 / 教师身份间切换</div></div>';
   lp.innerHTML=h;
   $('#lpStuTab').onclick=()=>{loginRole='student';drawLoginPage()};
   $('#lpTeaTab').onclick=()=>{loginRole='teacher';drawLoginPage()};
@@ -1508,9 +1508,9 @@ function openTeacherLoginModal(){
     h+='<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" id="homeTeacherGo">进入教师后台</button><button class="btn ghost" id="homeTeacherOut">退出教师身份</button></div>';
     h+='<div class="hint" style="margin-top:12px">退出后学生将无法查看班级数据；下次进入需重新输密码。</div>';
   }else{
-    h+='<div class="hint" style="margin-bottom:10px">教师账号为 11 位手机号，密码为手机号后 6 位。首次使用将自动注册为本机教师账号；验证后本机保持登录。</div>';
-    h+='<div style="margin-bottom:10px"><input id="homePhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="教师手机号（11 位）" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px;letter-spacing:2px"></div>';
-    h+='<div style="margin-bottom:14px"><input id="homePinInput" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="密码（手机号后 6 位）" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px;text-align:center;letter-spacing:3px"></div>';
+    h+='<div class="hint" style="margin-bottom:10px">请输入教师账号和密码；验证后本机保持登录。</div>';
+    h+='<div style="margin-bottom:10px"><input id="homePhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="教师账号" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px;letter-spacing:2px"></div>';
+    h+='<div style="margin-bottom:14px"><input id="homePinInput" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="密码" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px;text-align:center;letter-spacing:3px"></div>';
     h+='<button class="btn primary" id="homePinSubmit" style="width:100%;padding:13px">登录教师身份</button>';
   }
   h+='</div></div>';
@@ -1636,7 +1636,7 @@ function rosterRows(){
   return h;
 }
 function viewTeacher(){
-  if(!teacherAuthed)return '<div class="card"><div class="section-title">👩‍🏫 教师入口 <span class="tag">班级数据</span></div><div class="hint" style="margin-bottom:14px">教师账号为 11 位手机号，密码为手机号后 6 位。首次使用自动注册本机教师账号。</div><input id="pinPhone" type="tel" inputmode="numeric" maxlength="11" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:16px;letter-spacing:2px" placeholder="教师手机号（11 位）"><input id="pinInput" type="password" inputmode="numeric" maxlength="6" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:17px;text-align:center;letter-spacing:6px;margin-top:10px" placeholder="密码（手机号后 6 位）"><button class="btn primary" id="pinSubmit" style="width:100%;margin-top:12px;padding:12px">进入后台</button></div>';
+  if(!teacherAuthed)return '<div class="card"><div class="section-title">👩‍🏫 教师入口 <span class="tag">班级数据</span></div><div class="hint" style="margin-bottom:14px">请输入教师账号和密码进入教师后台。</div><input id="pinPhone" type="tel" inputmode="numeric" maxlength="11" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:16px;letter-spacing:2px" placeholder="教师账号"><input id="pinInput" type="password" inputmode="numeric" maxlength="6" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:17px;text-align:center;letter-spacing:6px;margin-top:10px" placeholder="密码"><button class="btn primary" id="pinSubmit" style="width:100%;margin-top:12px;padding:12px">进入后台</button></div>';
   const roster=Object.values(state.roster),ts=today();
   const active=roster.filter(s=>s.daily&&s.daily[ts]&&((s.daily[ts].checked||[]).length||(s.daily[ts].practice||[]).length)).length;
   const tq=roster.reduce((n,s)=>n+(s.totalQuestions||0),0),tcq=roster.reduce((n,s)=>n+(s.totalCorrect||0),0);
