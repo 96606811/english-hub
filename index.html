@@ -680,7 +680,7 @@ let teacherAuthed=loadTeacherAuth(),teacherQuery='',teacherSort='points',weekOff
 let summaryFilter='all',summaryQuiz=false;
 let practiceState={articleId:null,type:'grammar',submitted:false,result:null,user:{}};
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-function day(k){if(!state.daily[k])state.daily[k]={seconds:0,vocabSeconds:0,practiceSeconds:0,checked:[],practice:[]};return state.daily[k]}
+function day(k){if(!state.daily[k])state.daily[k]={seconds:0,vocabSeconds:0,practiceSeconds:0,checked:[],practice:[],practiceAcc:{}};return state.daily[k]}
 function diffDays(a,b){return Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/86400000)}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 /* 危险对象键：作为学号/花名册键会破坏原型链 */
@@ -742,6 +742,9 @@ function myAssignment(){
   const sid=state.identity?state.identity.sid:'guest';
   return assignArticles(sid,today());
 }
+/* 练习关卡：当天专属题按顺序解锁，上一关准确率 ≥80% 才开放下一关 */
+function practiceAccOf(k,id){const d=state.daily[k];return d&&d.practiceAcc?(d.practiceAcc[id]||0):0}
+function practiceUnlocked(list,i){if(i===0)return true;const prev=list[i-1];return prev?practiceAccOf(today(),prev.id)>=80:true}
 
 /* 勋章判定 */
 function checkBadges(){
@@ -807,17 +810,18 @@ function viewPractice(){
   // 我的专属题：按学号+日期分配，每人不同、每天更换
   const assign=myAssignment(),isGuest=!state.identity;
   h+='<div class="card" style="border-left:3px solid var(--primary)"><div class="row" style="margin-bottom:6px"><div class="section-title" style="margin:0">🎯 我的专属题 <span class="tag">每天更换</span></div><span class="muted" style="font-size:11px">'+today()+'</span></div>';
-  h+='<div class="hint" style="margin-bottom:10px">'+(isGuest?'未登录，以下为预览。填写姓名学号后显示你的专属题目。':'根据学号自动分配，同一天固定、与同学不同，明天自动更换。')+'</div>';
+  h+='<div class="hint" style="margin-bottom:10px">'+(isGuest?'未登录，以下为预览。填写姓名学号后显示你的专属题目。':'根据学号自动分配，同一天固定、与同学不同，明天自动更换。')+' <b>按顺序解锁：上一关准确率 ≥80% 才能进入下一关。</b></div>';
   assign.forEach((a,i)=>{
-    const cur=practiceState.articleId===a.id;
-    h+='<div class="row" style="padding:8px 0;border-bottom:1px dashed var(--line)"><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">'+esc(a.title)+'</div><div class="hint" style="font-size:11px">'+a.topic+' · '+a.words+' 词'+(a.date?' · '+a.date:'')+'</div></div><button class="btn '+(cur?'primary':'ghost')+' sm" data-act="doassign" data-id="'+a.id+'">'+(cur?'✓ 正在做':'去做题')+'</button></div>';
+    const cur=practiceState.articleId===a.id,unlocked=practiceUnlocked(assign,i),acc=practiceAccOf(today(),a.id);
+    h+='<div class="row" style="padding:8px 0;border-bottom:1px dashed var(--line)"><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">'+(unlocked?'':'🔒 ')+esc(a.title)+'</div><div class="hint" style="font-size:11px">'+a.topic+' · '+a.words+' 词'+(a.date?' · '+a.date:'')+(acc?' · 今日最佳 '+acc+'%':'')+'</div></div><button class="btn '+(cur?'primary':'ghost')+' sm" data-act="doassign" data-id="'+a.id+'" '+(unlocked?'':'disabled')+'>'+(unlocked?(cur?'✓ 正在做':'去做题'):'🔒 未解锁')+'</button></div>';
   });
   h+='</div>';
   // 题型选择
   h+='<div class="card"><div class="seg" id="typeSeg">';
   [['grammar','语法填空'],['cloze','完形填空'],['reading','阅读理解']].forEach(x=>{h+='<button data-type="'+x[0]+'" class="'+(practiceState.type===x[0]?'active':'')+'">'+x[1]+'</button>'});
-  h+='</div><div class="hint" style="margin:10px 0 8px">📚 资料库自由选题（共 '+library().length+' 篇，每日自动积累）</div><div class="row" style="flex-wrap:wrap;gap:6px">';
-  library().forEach(a=>{h+='<button class="btn sm '+(practiceState.articleId===a.id?'primary':'ghost')+'" data-art="'+a.id+'">'+a.topic+(a.date?' '+a.date.slice(5):'')+'</button>'});
+  h+='</div><div class="hint" style="margin:10px 0 8px">📚 资料库自由选题（共 '+library().length+' 篇，每日自动积累；关卡文章需先解锁）</div><div class="row" style="flex-wrap:wrap;gap:6px">';
+  const lockedIds=assign.filter((a,i)=>!practiceUnlocked(assign,i)).map(a=>a.id);
+  library().forEach(a=>{const lk=lockedIds.indexOf(a.id)>=0;h+='<button class="btn sm '+(lk?'ghost':(practiceState.articleId===a.id?'primary':'ghost'))+'" data-art="'+a.id+'" '+(lk?'disabled':'')+'>'+(lk?'🔒 ':'')+a.topic+(a.date?' '+a.date.slice(5):'')+'</button>'});
   h+='</div></div>';
   if(!practiceState.articleId){
     h+='<div class="card" style="text-align:center;padding:28px 16px"><div style="font-size:38px">👆</div><div class="hint" style="margin-top:8px">请先选择一篇文章</div></div>';
@@ -926,7 +930,7 @@ function submitPractice(){
   }
   state.totalCorrect+=correct;state.totalQuestions+=total;
   state.practiceByType[ty]++;
-  const d=day(today());d.practice.push({articleId:a.id,type:ty,correct,total});
+  const d=day(today()),acc=Math.round(correct/total*100);d.practice.push({articleId:a.id,type:ty,correct,total});if(!d.practiceAcc)d.practiceAcc={};d.practiceAcc[a.id]=Math.max(d.practiceAcc[a.id]||0,acc);
   if(correct===total)state.perfect=true;
   addPoints(10,'完成练习');
   if(correct===total)addPoints(5,'满分奖励');
@@ -1434,9 +1438,9 @@ $('#main').addEventListener('click',e=>{
   const seg=e.target.closest('[data-type]');
   if(seg){practiceState.type=seg.dataset.type;practiceState.submitted=false;practiceState.user={};render();return}
   const art=e.target.closest('[data-art]');
-  if(art){practiceState.articleId=art.dataset.art;practiceState.submitted=false;practiceState.user={};render();return}
+  if(art){const id=art.dataset.art,list=myAssignment(),i=list.findIndex(x=>x.id===id);if(i>=0&&!practiceUnlocked(list,i)){toast('🔒 上一关准确率需 ≥80% 才能解锁');return}practiceState.articleId=id;practiceState.submitted=false;practiceState.user={};render();return}
   const asg=e.target.closest('[data-act="doassign"]');
-  if(asg){practiceState.articleId=asg.dataset.id;practiceState.type='grammar';practiceState.submitted=false;practiceState.user={};render();window.scrollTo(0,0);return}
+  if(asg){const id=asg.dataset.id,list=myAssignment(),i=list.findIndex(x=>x.id===id);if(i>=0&&!practiceUnlocked(list,i)){toast('🔒 上一关准确率需 ≥80% 才能解锁');return}practiceState.articleId=id;practiceState.type='grammar';practiceState.submitted=false;practiceState.user={};render();window.scrollTo(0,0);return}
   if(e.target.id==='submitPractice'){submitPractice();return}
   if(e.target.id==='resetPractice'){practiceState.submitted=false;practiceState.user={};render();return}
   const rd=e.target.closest('[data-redeem]');
