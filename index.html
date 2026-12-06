@@ -1566,7 +1566,9 @@ function viewTeacher(){
   const vmin=Math.round(roster.reduce((n,s)=>n+(s.vocabSeconds||0),0)/60),pmin=Math.round(roster.reduce((n,s)=>n+(s.practiceSeconds||0),0)/60),rmin=Math.max(0,mins-vmin-pmin);
   let h='<div class="card"><div class="row"><div class="section-title" style="margin:0">👩‍🏫 教师后台 <span class="tag">共 '+roster.length+' 人</span></div><button class="btn ghost sm" id="teacherLogout">退出</button></div></div>';
   h+='<div class="grid2">';
+  const totalMin=Math.round(roster.reduce((a,s)=>a+(s.totalSeconds||0),0)/60);
   h+='<div class="card stat-card"><div class="stat-num">'+roster.length+'</div><div class="stat-unit">学生总数 · 今日活跃 '+active+'</div></div>';
+  h+='<div class="card stat-card"><div class="stat-num">'+totalMin+'</div><div class="stat-unit">累计学习时长（分钟）</div></div>';
   h+='<div class="card stat-card"><div class="stat-num">'+avg+'%</div><div class="stat-unit">班级练习正确率</div></div>';
   h+='<div class="card stat-card"><div class="stat-num">'+vacc+'%</div><div class="stat-unit">班级词汇正确率（'+vh+'对/'+vm+'错）</div></div>';
   h+='<div class="card stat-card"><div class="stat-num">'+vmin+'</div><div class="stat-unit">词汇用时（分钟）</div></div>';
@@ -1605,17 +1607,22 @@ function openStudentDetail(sid){
   const vb=vocabAgg(s.vocab);
   const vSectors=Object.entries(vb.best||{}).map(([k,r])=>'<span class="badge" style="margin:3px 5px 3px 0">'+esc(k.toUpperCase())+' '+esc(r)+'</span>').join('');
   const vMs=Object.entries(vb.mistakes||{}).sort((a,b)=>b[1]-a[1]).slice(0,20).map(([w,c])=>'<span>'+esc(w)+' <b>×'+c+'</b></span>').join('');
-  h+='<div class="card"><div class="section-title">🎯 词汇闯关 <span class="tag">'+Math.round(vb.merit||0)+' 战功 · 基础+进阶</span></div><div class="hint" style="margin-bottom:6px">已通关 '+vSectors.length+'/'+vocabTotal()+' 个区域'+(vSectors?' · '+vSectors:'')+'</div>'+(vMs?'<div class="hint" style="margin-bottom:4px">错词/错题本</div><div class="v-mistakes">'+vMs+'</div>':'<div class="hint">暂无错词记录</div>')+'</div>';
+  h+='<div class="card"><div class="section-title">🎯 词汇闯关 <span class="tag">'+Math.round(vb.merit||0)+' 战功 · 基础+进阶+课本</span></div><div class="hint" style="margin-bottom:6px">已通关 '+vSectors.length+'/'+vocabTotal()+' 个区域'+(vSectors?' · '+vSectors:'')+'</div>'+(vMs?'<div class="hint" style="margin-bottom:4px">错词/错题本</div><div class="v-mistakes">'+vMs+'</div>':'<div class="hint">暂无错词记录</div>')+'</div>';
   const mine=assignArticles(id.sid||'',today());
   h+='<div class="card"><div class="section-title">🎯 今日专属题 <span class="tag">每天更换 · 点击查看内容</span></div>'+(mine.length?mine.map((a,i)=>{
     const acc=practiceAccOf(today(),a.id);
     return '<div class="row" style="padding:5px 0;border-bottom:1px dashed var(--line)"><div style="flex:1;min-width:0;font-size:12px">第 '+(i+1)+' 关 · '+esc(a.title)+(acc?' · 今日最佳 '+acc+'%':'')+'</div><button class="btn ghost sm" data-lv="art" data-lv-id="'+esc(a.id)+'">📄 查看内容</button></div>';
   }).join(''):'<div class="hint">暂无资料库文章</div>')+'</div>';
   const secs=vocabSectorList();
-  h+='<div class="card"><div class="section-title">🕹 词汇关卡 <span class="tag">'+secs.length+' 个区域 · 点击看词表与进度</span></div><div class="row" style="flex-wrap:wrap;gap:6px">'+secs.map(sc=>{
-    const acc=teacherSectorAcc(s,sc.k);
-    return '<button class="btn ghost sm" data-lv="vocab" data-lv-id="'+esc(sc.k)+'" data-lv-sid="'+esc(id.sid||'')+'">'+esc(sc.no)+' '+(acc>=80?'✅':'🔒')+' '+acc+'%</button>';
-  }).join('')+'</div></div>';
+  const grp=vocabSetList().map(st=>{
+    const list=secs.filter(x=>x.setK===st.k);
+    const done=list.filter(x=>teacherSectorAcc(s,x.k)>=80).length;
+    return '<div style="margin-top:9px"><div class="hint" style="margin-bottom:4px"><b>'+st.ic+' '+st.n+'</b> · 已通关 '+done+'/'+list.length+'</div><div class="row" style="flex-wrap:wrap;gap:6px">'+list.map(sc=>{
+      const acc=teacherSectorAcc(s,sc.k);
+      return '<button class="btn ghost sm" data-lv="vocab" data-lv-id="'+esc(sc.k)+'" data-lv-sid="'+esc(id.sid||'')+'">'+esc(sc.no)+' '+(acc>=80?'✅':'🔒')+' '+acc+'%</button>';
+    }).join('')+'</div></div>';
+  }).join('');
+  h+='<div class="card"><div class="section-title">🕹 词汇关卡 <span class="tag">'+secs.length+' 个区域 · 点击看词表与进度</span></div>'+grp+'</div>';
   h+='<div class="card"><div class="section-title">📝 练习记录</div>';
   const rec=days.flatMap(k=>(s.daily[k].practice||[]).map(p=>({k,...p}))).slice(0,8);
   if(!rec.length)h+='<div class="hint">暂无练习记录</div>';
@@ -1683,15 +1690,29 @@ function saveSidChange(oldSid,newSid){
   });
 }
 /* 教师查看关卡内容：练习关=文章全文+题目答案；词汇关=区域词表与学生进度 */
+/* 三套词库统一登记（基础/进阶/课本）：教师端按 key 定位所属版本 */
+function vocabSetList(){
+  const out=[];
+  if(typeof UNITS!=='undefined')out.push({k:'basic',ic:'📘',n:'基础版',d:UNITS});
+  if(typeof UNITS_ADV!=='undefined')out.push({k:'adv',ic:'🔥',n:'进阶版',d:UNITS_ADV});
+  if(typeof UNITS_BOOK!=='undefined')out.push({k:'book',ic:'📗',n:'课本词汇',d:UNITS_BOOK});
+  return out;
+}
 function teacherSectorAcc(s,k){
-  const v=(s&&s.vocab&&s.vocab.basic)||s.vocab||{};
+  if(!s)return 0;
+  const set=vocabSetList().find(x=>x.d[k]);
+  const v=(s.vocab&&set&&s.vocab[set.k])||s.vocab||{};
   if(v.bestAcc&&typeof v.bestAcc[k]==='number')return v.bestAcc[k];
   const r=v.best&&v.best[k];
   return r==='S'||r==='A'?95:(r==='B'?80:0);
 }
 function vocabSectorList(){
-  if(typeof UNITS==='undefined')return[];
-  return Object.keys(UNITS).map(k=>({k:k,no:UNITS[k].no,en:UNITS[k].en,cn:UNITS[k].cn,n:UNITS[k].words.length}));
+  const out=[];
+  vocabSetList().forEach(st=>Object.keys(st.d).forEach(k=>{
+    const u=st.d[k];
+    out.push({k:k,no:u.no,en:u.en,cn:u.cn,n:u.words.length,ic:st.ic,set:st.n,setK:st.k});
+  }));
+  return out;
 }
 function openLevelContent(kind,id,sid){
   if(!teacherAuthed)return;
@@ -1709,11 +1730,12 @@ function openLevelContent(kind,id,sid){
     return;
   }
   if(kind==='vocab'){
-    const src=(typeof UNITS!=='undefined'&&UNITS[id])?UNITS[id]:((typeof UNITS_ADV!=='undefined'&&UNITS_ADV[id])?UNITS_ADV[id]:null);
+    const srcSet=vocabSetList().find(x=>x.d[id]);
+    const src=srcSet?srcSet.d[id]:null;
     if(!src)return;
     const s=(sid&&state.roster[sid])||{};
     const acc=teacherSectorAcc(s,id);
-    let h='<div class="sheet"><div class="sheet-head"><h3>🎯 词汇关卡 · '+esc(src.no||id)+' '+esc(src.en||'')+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
+    let h='<div class="sheet"><div class="sheet-head"><h3>🎯 词汇关卡 · '+esc(srcSet.ic+' '+srcSet.n)+' · '+esc(src.no||id)+' '+esc(src.en||'')+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
     h+='<div class="hint" style="margin-bottom:8px">'+esc(src.cn||'')+' · 共 '+src.words.length+' 词'+(sid?' · 该生最佳准确率 '+acc+'%'+(acc>=80?'（已达 80%）':'（未达 80%）'):'')+'</div>';
     h+=src.words.map((w,i)=>'<div class="hint" style="padding:3px 0;font-size:13px">'+(i+1)+'. <b>'+esc(w[0])+'</b>'+(w[1]?' <span class="muted">['+esc(w[1])+']</span>':'')+' — '+esc(w[2])+'</div>').join('');
     h+='</div></div>';
