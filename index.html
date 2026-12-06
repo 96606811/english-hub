@@ -1239,6 +1239,30 @@ function openDetail(type,val){
 
 function viewPoints(){
   let h='<div class="hero-points"><div style="font-size:13px;opacity:.9">我的积分</div><div class="n">'+state.points+'</div><div style="font-size:12px;opacity:.9">累计获得 '+state.totalEarned+' 积分</div></div>';
+  if(teacherAuthed){
+    const VP={S:15,A:10,B:8};
+    const rows=Object.values(state.roster).filter(x=>x.identity).map(x=>{
+      const days=Object.keys(x.daily||{});
+      const ck=days.reduce((n,k)=>n+((x.daily[k].checked||[]).length||0),0)*5;
+      const bo=days.filter(k=>x.daily[k].bonus).length*10;
+      const pr=Object.values(x.practiceRewarded||{}).reduce((n,v)=>n+(v==='P'?15:10),0);
+      const vg=Object.values(vocabAgg(x.vocab).best||{}).reduce((n,r)=>n+(VP[r]||0),0);
+      const bd=(x.badges||[]).reduce((n,bid)=>{const b=BADGES.find(y=>y.id===bid);return n+(b?b.p:0)},0);
+      const rd=(x.redeemed||[]).reduce((n,rid)=>{const r=REWARDS.find(y=>y.id===rid);return n+(r?r.cost:0)},0);
+      return{nm:x.identity.name||'未命名',sid:x.identity.sid||'',p:x.points||0,ck:ck+bo,pr:pr,vg:vg,bd:bd,rd:rd};
+    }).sort((a,b)=>b.p-a.p);
+    const tot=rows.reduce((a,r)=>({p:a.p+r.p,ck:a.ck+r.ck,pr:a.pr+r.pr,vg:a.vg+r.vg,bd:a.bd+r.bd,rd:a.rd+r.rd}),{p:0,ck:0,pr:0,vg:0,bd:0,rd:0});
+    h+='<div class="card"><div class="section-title">📊 班级积分总览 <span class="tag">'+rows.length+' 名学生</span></div><div class="hint" style="margin-bottom:8px">积分项目：打卡（每篇+5，当天全完成再+10）· 练习（首次通过+10，首次满分再+5）· 词汇通关（S+15 / A+10 / B+8）· 勋章 · 兑换扣除。点击学生行查看详情。</div>';
+    h+='<table class="sum-table"><tr><th>学生</th><th>当前积分</th><th>打卡</th><th>练习</th><th>词汇</th><th>勋章</th><th>兑换</th></tr>';
+    rows.forEach(r=>{
+      h+='<tr class="stu-row" data-student="'+esc(r.sid)+'" style="cursor:pointer"><td><b>'+esc(r.nm)+'</b> <span class="muted" style="font-size:11px">'+esc(r.sid)+'</span></td><td><b>'+r.p+'</b>⭐</td><td>+'+r.ck+'</td><td>+'+r.pr+'</td><td>+'+r.vg+'</td><td>+'+r.bd+'</td><td style="color:var(--accent)">'+(r.rd?'-'+r.rd:'0')+'</td></tr>';
+    });
+    if(!rows.length)h+='<tr><td colspan="7"><span class="hint">暂无学生数据</span></td></tr>';
+    else h+='<tr><td><b>合计</b></td><td><b>'+tot.p+'</b>⭐</td><td>+'+tot.ck+'</td><td>+'+tot.pr+'</td><td>+'+tot.vg+'</td><td>+'+tot.bd+'</td><td style="color:var(--accent)">-'+tot.rd+'</td></tr>';
+    h+='</table></div>';
+  }else{
+    h+='<div class="card"><div class="hint">👩‍🏫 教师登录后，可在此查看班级每个学生的积分与积分项目明细（打卡 / 练习 / 词汇通关 / 勋章 / 兑换）。</div></div>';
+  }
   h+='<div class="card"><div class="section-title">🏅 勋章墙 <span class="tag">'+state.badges.length+'/'+BADGES.length+'</span></div><div class="badge-grid">';
   BADGES.forEach(b=>{const got=state.badges.includes(b.id);h+='<div class="badge-item '+(got?'':'locked')+'" title="'+b.d+'"><div class="badge-ic">'+b.ic+'</div><div class="badge-nm">'+b.n+'</div><div class="muted" style="font-size:10px">'+(got?'已获得':'+'+b.p+'⭐')+'</div></div>'});
   h+='</div></div>';
@@ -1631,7 +1655,7 @@ function rosterRows(){
     const vAcc=vb.hit+vb.miss?Math.round(vb.hit/(vb.hit+vb.miss)*100):0;
     const vMin=Math.round((s.vocabSeconds||0)/60),pMin=Math.round((s.practiceSeconds||0)/60),rMin=Math.max(0,Math.round((s.totalSeconds||0)/60)-vMin-pMin);
     const dupN=nameCnt[id.name||'']||0;
-    h+='<div class="stu-row" data-student="'+esc(id.sid||'')+'"><div class="row"><div><b>'+esc(id.name||'未命名')+'</b> <span class="muted" style="font-size:11px">'+esc(id.sid||'')+'</span>'+(dupN>1?' <span class="badge o" title="同名不同学号视为不同人员">重名 ×'+dupN+'</span>':'')+'</div><div style="display:flex;align-items:center;gap:6px"><span class="badge '+(tc?'g':'')+'">'+(tc?'今日已打卡 '+tc+' 篇':'今日未打卡')+'</span><button class="btn ghost sm" data-delstu="'+esc(id.sid||'')+'" title="删除该学生" style="padding:2px 8px;color:var(--accent)">🗑</button></div></div><div class="stu-meta"><span>打卡 '+cd+' 天</span><span>练习 '+acc+'% · 词汇 '+vAcc+'%</span><span>用时 词'+vMin+'分/练'+pMin+'分/读'+rMin+'分</span><span>'+(s.points||0)+'⭐</span><span>🎯词汇 '+vCleared+'/'+vTotal+' · '+Math.round(vb.merit||0)+'战功</span>'+(vMk?'<span>常错:'+esc(vMk)+'</span>':'')+'</div>'+(first?'<div class="hint" style="font-size:11px;margin-top:4px">今日专属题：'+esc(first.title)+'</div>':'')+'</div>';
+    h+='<div class="stu-row" data-student="'+esc(id.sid||'')+'"><div class="row"><div><b>'+esc(id.name||'未命名')+'</b> <span class="muted" style="font-size:11px">'+esc(id.sid||'')+'</span>'+(dupN>1?' <span class="badge o" title="同名不同学号视为不同人员">重名 ×'+dupN+'</span>':'')+'</div><div style="display:flex;align-items:center;gap:6px"><span class="badge '+(tc?'g':'')+'">'+(tc?'今日已打卡 '+tc+' 篇':'今日未打卡')+'</span><button class="btn ghost sm" data-editsid="'+esc(id.sid||'')+'" title="修改学号" style="padding:2px 8px">✏️</button><button class="btn ghost sm" data-delstu="'+esc(id.sid||'')+'" title="删除该学生" style="padding:2px 8px;color:var(--accent)">🗑</button></div></div><div class="stu-meta"><span>打卡 '+cd+' 天</span><span>练习 '+acc+'% · 词汇 '+vAcc+'%</span><span>用时 词'+vMin+'分/练'+pMin+'分/读'+rMin+'分</span><span>'+(s.points||0)+'⭐</span><span>🎯词汇 '+vCleared+'/'+vTotal+' · '+Math.round(vb.merit||0)+'战功</span>'+(vMk?'<span>常错:'+esc(vMk)+'</span>':'')+'</div>'+(first?'<div class="hint" style="font-size:11px;margin-top:4px">今日专属题：'+esc(first.title)+'</div>':'')+'</div>';
   });
   return h;
 }
@@ -1657,7 +1681,7 @@ function viewTeacher(){
   h+='<div class="card stat-card"><div class="stat-num">'+library().length+'</div><div class="stat-unit">资料库文章数</div></div>';
   h+='</div>';
   h+=weekSummaryHTML();
-  h+='<div class="card"><div class="row" style="margin-bottom:10px"><div class="section-title" style="margin:0">📋 学生列表</div><div style="display:flex;gap:4px"><button class="sort-btn" data-sort="points">积分↓</button><button class="sort-btn" data-sort="correct">练习正确率↓</button><button class="sort-btn" data-sort="vocab">词汇正确率↓</button><button class="sort-btn" data-sort="checkin">打卡↓</button></div></div>';
+  h+='<div class="card"><div class="row" style="margin-bottom:10px"><div class="section-title" style="margin:0">📋 学生列表</div><div class="hint" style="font-size:11px;margin-top:2px">点击学生行查看详情；行内 ✏️ 修改学号 / 🗑 删除学生</div><div style="display:flex;gap:4px"><button class="sort-btn" data-sort="points">积分↓</button><button class="sort-btn" data-sort="correct">练习正确率↓</button><button class="sort-btn" data-sort="vocab">词汇正确率↓</button><button class="sort-btn" data-sort="checkin">打卡↓</button></div></div>';
   h+='<input id="teacherSearch" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13px;margin-bottom:10px" placeholder="🔍 搜索姓名或学号" value="'+esc(teacherQuery)+'">';
   h+='<div id="rosterTable">'+rosterRows()+'</div></div>';
   const cloudTip=cloudReady()?('☁️ 云端同步：'+(cloudState==='on'?'已连接':cloudState==='syncing'?'同步中…':cloudState==='error'?'连接失败':'待同步')+' · 学生做题后自动汇总，点「刷新云端」立即拉取'):('☁️ 云端未配置：当前仅本机数据，学生手机做题不会汇总到这里');
@@ -1958,6 +1982,8 @@ $('#main').addEventListener('click',e=>{
   if(det){const dt=det.dataset.detailCat!==undefined?'cat':(det.dataset.detailPractice!==undefined?'practice':(det.dataset.detailDay!==undefined?'day':det.dataset.detail));const dv=det.dataset.detailCat!==undefined?det.dataset.detailCat:(det.dataset.detailDay!==undefined?det.dataset.detailDay:det.dataset.detailPractice);openDetail(dt,dv);return}
   const ident=e.target.closest('[data-act="identity"]');
   if(ident){openIdentityModal();return}
+  const editsid=e.target.closest('[data-editsid]');
+  if(editsid){openSidEditModal(editsid.dataset.editsid);return}
   const delstu=e.target.closest('[data-delstu]');
   if(delstu){deleteStudentConfirm(delstu.dataset.delstu);return}
   const stu=e.target.closest('[data-student]');
