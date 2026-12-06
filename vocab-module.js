@@ -1,5 +1,5 @@
 /* ============================================================
- * 英语学习台 · 词汇训练模块（VOCAB OPS · 三角洲行动风格）
+ * 英语学习台 · 词汇闯关模块（VOCAB OPS · 三角洲行动风格）
  * 界面：三角洲军事 HUD（深色战术底 / 扫描线 / 网格 / 切角面板）
  * 依赖：index.html 主脚本的全局 state/save/addPoints/toast/esc/$/today
  *       vocab-data.js 的全局 UNITS（35 个区域 × 100 词）
@@ -190,11 +190,12 @@ const vRankOf=m=>{let r=VRANK[0][1];VRANK.forEach(x=>{if(m>=x[0])r=x[1]});return
 /* ---------- 双版本：基础版(UNITS) / 进阶版(UNITS_ADV) ---------- */
 const VSETS={};
 if(typeof UNITS!=="undefined")VSETS.basic={d:UNITS,n:"基础版",i:"📘",tag:"英汉配对 · 单词识别"};
-if(typeof UNITS_ADV!=="undefined")VSETS.adv={d:UNITS_ADV,n:"进阶版",i:"🔥",tag:"搭配攻坚 · 填空自测"};
+if(typeof UNITS_ADV!=="undefined")VSETS.adv={d:UNITS_ADV,n:"进阶版",i:"🔥",tag:"词汇拓展 · 派生链与高频短语"};
+if(typeof UNITS_BOOK!=="undefined")VSETS.book={d:UNITS_BOOK,n:"课本词汇",i:"📗",tag:"课本同步 · Lesson 1/2/3 + Topic Talk等四部分，≥80% 顺序解锁"};
 let vVer=VSETS.basic?"basic":(VSETS.adv?"adv":"basic");
 const VD=()=>VSETS[vVer].d;
 const VERKEYS=()=>Object.keys(VD());
-const vMeritAll=()=>((state.vocab&&state.vocab.basic?state.vocab.basic.merit:0)+(state.vocab&&state.vocab.adv?state.vocab.adv.merit:0));
+const vMeritAll=()=>((state.vocab&&state.vocab.basic?state.vocab.basic.merit:0)+(state.vocab&&state.vocab.adv?state.vocab.adv.merit:0)+(state.vocab&&state.vocab.book?state.vocab.book.merit:0));
 let AC=null;
 function vBeep(f,d=0.08,t="square",v=0.04){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
 const vGood=()=>{vBeep(660,.07);setTimeout(()=>vBeep(880,.09),70)};
@@ -220,6 +221,7 @@ function vocab(){ // 返回当前版本数据；旧扁平结构自动迁移为 b
   const blank=()=>({best:{},bestAcc:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{}});
   if(!sv.basic)sv.basic=blank();
   if(!sv.adv)sv.adv=blank();
+  if(!sv.book)sv.book=blank();
   const v=sv[vVer];
   if(!v.medals)v.medals={S:0,A:0,B:0,C:0};
   if(!v.best)v.best={};
@@ -236,7 +238,7 @@ function recordMiss(word){const v=vocab();v.miss++;if(word)v.mistakes[word]=(v.m
 
 /* ---------- 视图 ---------- */
 function viewVocab(){
-  if(typeof UNITS==="undefined"&&typeof UNITS_ADV==="undefined")return '<div class="vops"><div class="vo-title">▚ OPERATION VOCAB</div><div class="v-hint">词库文件 vocab-data.js / vocab-data-adv.js 未加载，请检查站点文件。</div></div>';
+  if(typeof UNITS==="undefined"&&typeof UNITS_ADV==="undefined")return '<div class="vops"><div class="vo-title">▚ 词汇闯关 OPERATION VOCAB</div><div class="v-hint">词库文件 vocab-data.js / vocab-data-adv.js 未加载，请检查站点文件。</div></div>';
   if(vPhase==="select")return vSelectHTML();
   if(vPhase==="brief")return vBriefHTML();
   if(vPhase==="result")return vResultHTML();
@@ -246,7 +248,7 @@ function vSelectHTML(){
   const v=vocab(),total=VERKEYS().length,c=vCleared(),r=vRankOf(vMeritAll());
   const medalSum=Object.values(v.medals).reduce((a,b)=>a+b,0);
   const setN=Object.values(VSETS).reduce((a,s)=>a+Object.keys(s.d).length,0);
-  let h='<div class="vops"><div class="vo-title">▚ OPERATION VOCAB</div>';
+  let h='<div class="vops"><div class="vo-title">▚ 词汇闯关 OPERATION VOCAB</div>';
   // 版本切换
   h+='<div class="v-vers">';
   Object.keys(VSETS).forEach(k=>{
@@ -262,6 +264,8 @@ function vSelectHTML(){
     '<div class="v-merit"><b>'+vMeritAll()+'</b><small>战功</small></div></div>';
   const ms=[];["S","A","B","C"].forEach(k=>{if(v.medals[k])ms.push(VMEDAL[k].i+" "+VMEDAL[k].n+" ×"+v.medals[k])});
   if(ms.length)h+='<div class="v-medals">'+ms.map(x=>"<span>"+x+"</span>").join("")+'</div>';
+  // 教师登录窗口（词汇闯关页内入口；topbar 也有）
+  h+='<div style="margin-top:10px;text-align:center"><span data-vact="teacher" style="font-size:12px;color:#9fb386;cursor:pointer;text-decoration:underline dotted">'+(window.__teacherAuth==="1"?"👩‍🏫 教师中心（点击管理）":"🧑‍🏫 教师登录")+'</span></div>';
   const mk=Object.entries(v.mistakes).sort((a,b)=>b[1]-a[1]).slice(0,10);
   if(mk.length)h+='<div style="margin-top:10px"><div class="v-meta" style="margin-bottom:4px">⚠ 常错（点击听发音复习）</div><div class="v-mistakes">'+mk.map(([w,c])=>'<span data-vact="rev" data-w="'+esc(w)+'">'+esc(w)+' ×'+c+'</span>').join("")+'</div></div>';
   h+='</div>';
@@ -318,7 +322,7 @@ function vHudHTML(){
     '<div class="st"><small>进度</small><b>'+Math.round(vs.done/vs.total*100)+'%</b></div>';
 }
 function vMatchHTML(){
-  const lh=vVer==="adv"?"▚ 搭配提示":"▚ 英文目标",rh=vVer==="adv"?"▚ 正确答案":"▚ 中文情报";
+  const lh=vVer==="adv"?"▚ 拓展提示":(vVer==="book"?"▚ 课本单词":"▚ 英文目标"),rh=vVer==="adv"?"▚ 派生链/短语释义":(vVer==="book"?"▚ 中文释义":"▚ 中文情报");
   let h='<div class="v-cols"><div class="v-col"><div class="v-head">'+lh+'</div>';
   vs.wave.forEach(w=>{h+='<div class="v-tile en'+(vs.doneIds[w[0]]?" done":(vs.selEn===w[0]?" sel":""))+'" data-vact="en" data-w="'+esc(w[0])+'">'+esc(w[0])+(w[1]?' <span class="ph">['+esc(w[1])+']</span>':"")+'</div>'});
   h+='</div><div class="v-col"><div class="v-head">'+rh+'</div>';
@@ -327,7 +331,7 @@ function vMatchHTML(){
   return h;
 }
 function vAudioHTML(){
-  let h='<div style="text-align:center;padding:8px 0"><div class="v-speaker" data-vact="spk">🔊</div><div class="v-meta" style="margin-top:8px">点喇叭播放 · '+(vVer==="adv"?"听音选答":"听音辨义")+'</div></div><div class="v-opts">';
+  let h='<div style="text-align:center;padding:8px 0"><div class="v-speaker" data-vact="spk">🔊</div><div class="v-meta" style="margin-top:8px">点喇叭播放 · '+(vVer==="adv"?"听音选派生":(vVer==="book"?"听音选释义":"听音辨义"))+'</div></div><div class="v-opts">';
   vs.q.opts.forEach(w=>{h+='<div class="v-opt'+(vs.q.answered?(w[0]===vs.q.item[0]?" good":(vs.q.picked===w[0]?" bad":"")):"")+'" data-vact="opt" data-w="'+esc(w[0])+'">'+esc(w[2])+'</div>'});
   h+='</div>';
   return h;
@@ -480,6 +484,7 @@ function vocabAction(el){
   else if(a==="mode"){vMode=el.dataset.m;render()}
   else if(a==="start"){if(!state.identity){toast('请先在「数据」页填写姓名和学号');openIdentityModal();return}vStart()}
   else if(a==="back"){vPhase="select";render();window.scrollTo(0,0)}
+  else if(a==="teacher"){if(window.openTeacherLoginModal)window.openTeacherLoginModal()}
   else if(a==="abort"){if(confirm("确定撤离本次行动？本局进度不计入奖励。")){stopVTimer();vPhase="select";render()}}
   else if(a==="again"){vStart()}
   else if(a==="rev"){vSpeak(el.dataset.w)}
