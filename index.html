@@ -170,6 +170,23 @@ details[open] summary{margin-bottom:10px}
 .sum-table{width:100%;border-collapse:collapse;font-size:12px;margin:6px 0 2px}
 .sum-table th{text-align:left;color:var(--muted);font-weight:600;padding:6px 4px;border-bottom:1px solid var(--line)}
 .sum-table td{padding:7px 4px;border-bottom:1px dashed var(--line);vertical-align:top}
+/* ===== 每周打卡汇总（教师后台） ===== */
+.week-nav{display:flex;gap:4px;flex-wrap:wrap}
+.week-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
+.week-day{text-align:center;border:1px solid var(--line);border-radius:9px;padding:7px 2px;background:#fff}
+.week-day.today{border-color:var(--primary);background:#f5f6ff}
+.week-day .w-n{font-size:10px;color:var(--muted)}
+.week-day .w-c{font-size:15px;font-weight:800;color:var(--ok);line-height:1.3}
+.week-day .w-u{font-size:10px;color:#b91c1c}
+.week-day .w-dt{font-size:9px;color:var(--muted)}
+.week-tbl{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+.week-tbl th{color:var(--muted);font-weight:600;padding:6px 3px;border-bottom:1px solid var(--line);text-align:center;font-size:11px;white-space:nowrap}
+.week-tbl td{padding:7px 3px;border-bottom:1px dashed var(--line);text-align:center}
+.week-tbl td.wk-id{text-align:left;white-space:nowrap}
+.week-tbl td.yes{color:var(--ok);font-weight:800}
+.week-tbl td.no{color:#cbd5e1}
+.week-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.week-foot{font-size:10px;color:var(--muted);margin-top:6px}
 .sum-en{font-family:Georgia,serif;color:var(--primary);font-weight:600}
 .hide-cn{filter:blur(5px);cursor:pointer}
 .hide-cn:active{filter:none}
@@ -646,7 +663,7 @@ async function cloudPull(){
 }
 let state=load();
 let activeTab='course';
-let teacherAuthed=false,teacherQuery='',teacherSort='points';
+let teacherAuthed=false,teacherQuery='',teacherSort='points',weekOffset=0;
 let summaryFilter='all',summaryQuiz=false;
 let practiceState={articleId:null,type:'grammar',submitted:false,result:null,user:{}};
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -996,6 +1013,51 @@ function switchStudent(name,sid){
 }
 
 /* ======================= 教师后台 ======================= */
+/* ===== 每周打卡汇总：周一~周日，按学号排列 ===== */
+function weekDates(offset){
+  const d=new Date();d.setHours(0,0,0,0);
+  const dow=(d.getDay()+6)%7; // 0=周一 ... 6=周日
+  d.setDate(d.getDate()-dow+(offset||0)*7);
+  const out=[];
+  for(let i=0;i<7;i++){const x=new Date(d);x.setDate(d.getDate()+i);out.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'))}
+  return out;
+}
+function weeklyChecked(s,k){return !!((s.daily||{})[k]&&(s.daily[k].checked||[]).length>0)}
+function sidNum(s){const sid=String((s.identity||{}).sid||'');const m=sid.match(/(\d+)\D*$/);return{m:Number(m?m[1]:0),s:sid}}
+function weekSummaryHTML(){
+  const days=weekDates(weekOffset),ts=today();
+  const wname=['周一','周二','周三','周四','周五','周六','周日'];
+  const list=Object.values(state.roster);
+  const checked=list.map(s=>days.filter(k=>weeklyChecked(s,k)).length);
+  let h='<div class="card"><div class="row" style="flex-wrap:wrap;gap:8px"><div class="section-title" style="margin:0">📅 每周打卡汇总 <span class="tag">'+days[0].slice(5)+' ~ '+days[6].slice(5)+'</span></div><div class="week-nav"><button class="sort-btn" data-week="prev">← 上周</button><button class="sort-btn" data-week="now">本周</button><button class="sort-btn" data-week="next">下周 →</button></div></div>';
+  h+='<div class="hint" style="margin:6px 0 2px">按学号排列 · 绿色 ✓ = 当天已打卡，灰色 — = 未打卡</div>';
+  h+='<div class="week-grid">';
+  days.forEach((k,i)=>{
+    const c=list.filter(s=>weeklyChecked(s,k)).length,u=list.length-c;
+    h+='<div class="week-day'+(k===ts?' today':'')+'"><div class="w-n">'+wname[i]+'</div><div class="w-c">'+c+'</div><div class="w-u">未 '+u+'</div><div class="w-dt">'+k.slice(5)+'</div></div>';
+  });
+  h+='</div>';
+  if(!list.length){h+='<div class="hint" style="margin-top:10px">暂无学生数据。学生完成打卡或练习后会自动出现在这里。</div></div>';return h}
+  // 按班级学号排序：先按数字部分，再按字符串
+  const order=list.map((s,i)=>({s,i,c:checked[i]})).sort((a,b)=>{
+    const A=sidNum(a.s),B=sidNum(b.s);
+    if(A.m!==B.m)return A.m-B.m;
+    return A.s.localeCompare(B.s,'zh-CN',{numeric:true});
+  });
+  h+='<div class="week-wrap"><table class="week-tbl"><thead><tr><th style="text-align:left">学号</th><th>姓名</th>';
+  days.forEach((k,i)=>{h+='<th>'+wname[i].slice(1)+'</th>'});
+  h+='<th>本周</th></tr></thead><tbody>';
+  order.forEach(o=>{
+    const id=o.s.identity||{};
+    h+='<tr><td class="wk-id">'+esc(id.sid||'—')+'</td><td style="text-align:left">'+esc(id.name||'未命名')+'</td>';
+    days.forEach(k=>{const y=weeklyChecked(o.s,k);h+='<td class="'+(y?'yes':'no')+'">'+(y?'✓':'—')+'</td>'});
+    h+='<td><b>'+o.c+'/7</b></td></tr>';
+  });
+  h+='</tbody></table></div>';
+  const full=checked.filter(n=>n>=7).length,none=checked.filter(n=>n===0).length;
+  h+='<div class="week-foot">全周满勤 '+full+' 人 · 本周未打卡 '+none+' 人 · 学生总数 '+list.length+' 人（数据来自云端同步）</div></div>';
+  return h;
+}
 function sortVal(s){
   const days=Object.keys(s.daily||{});
   if(teacherSort==='correct')return s.totalQuestions?Math.round(s.totalCorrect/s.totalQuestions*100):0;
@@ -1035,6 +1097,7 @@ function viewTeacher(){
   h+='<div class="card stat-card"><div class="stat-num">'+roster.filter(s=>s.badges&&s.badges.length).length+'</div><div class="stat-unit">已获勋章人数</div></div>';
   h+='<div class="card stat-card"><div class="stat-num">'+library().length+'</div><div class="stat-unit">资料库文章数</div></div>';
   h+='</div>';
+  h+=weekSummaryHTML();
   h+='<div class="card"><div class="row" style="margin-bottom:10px"><div class="section-title" style="margin:0">📋 学生列表</div><div style="display:flex;gap:4px"><button class="sort-btn" data-sort="points">积分↓</button><button class="sort-btn" data-sort="correct">正确率↓</button><button class="sort-btn" data-sort="checkin">打卡↓</button></div></div>';
   h+='<input id="teacherSearch" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13px;margin-bottom:10px" placeholder="🔍 搜索姓名或学号" value="'+esc(teacherQuery)+'">';
   h+='<div id="rosterTable">'+rosterRows()+'</div></div>';
@@ -1154,6 +1217,8 @@ $('#main').addEventListener('click',e=>{
     return;
   }
   if(e.target.id==='teacherLogout'){teacherAuthed=false;teacherQuery='';window._autoPulled=false;activeTab='course';render();return}
+  const wk=e.target.closest('[data-week]');
+  if(wk){const w=wk.dataset.week;weekOffset=(w==='now')?0:(w==='prev'?weekOffset-1:weekOffset+1);render();return}
   const sort=e.target.closest('[data-sort]');
   if(sort){teacherSort=sort.dataset.sort;render();return}
   if(e.target.id==='cloudRefresh'){cloudPull().then(n=>{render();toast(n<0?'云端连接失败':('已同步 '+n+' 名学生'))});return}
