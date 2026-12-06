@@ -2,7 +2,7 @@
    策略：网络优先（1.5 秒内响应则用网络保证内容最新），超时或断网立即回退本地缓存。
    效果：学生第二次打开起秒开；教师推送云端更新后，学生联网时自动拉新，下次打开即最新。 */
 const CACHE = 'enghub-v10';
-const ASSETS = ['./', './daily-content.js', './vocab-data.js', './vocab-data-adv.js'];
+const ASSETS = ['./', './daily-content.js', './vocab-data.js', './vocab-data-adv.js', './vocab-data-book.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
