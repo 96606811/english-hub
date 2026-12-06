@@ -639,8 +639,8 @@ const SUMMARY=[
 
 /* ======================= 状态管理 ======================= */
 const KEY='engHub_v1';
-const DATA_FIELDS=['points','totalEarned','totalSeconds','vocabSeconds','practiceSeconds','daily','badges','redeemed','streak','longestStreak','lastCheckDate','totalCheckins','totalCorrect','totalQuestions','practiceByType','readArticles','perfect','createdAt','vocab'];
-function defState(){return{points:0,totalEarned:0,totalSeconds:0,vocabSeconds:0,practiceSeconds:0,daily:{},badges:[],redeemed:[],streak:0,longestStreak:0,lastCheckDate:null,totalCheckins:0,totalCorrect:0,totalQuestions:0,practiceByType:{grammar:0,cloze:0,reading:0},readArticles:[],perfect:false,createdAt:new Date().toISOString(),identity:null,roster:{},teacherPin:'1234',vocab:{basic:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false},adv:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false}}}}
+const DATA_FIELDS=['points','totalEarned','totalSeconds','vocabSeconds','practiceSeconds','daily','badges','redeemed','streak','longestStreak','lastCheckDate','totalCheckins','totalCorrect','totalQuestions','practiceByType','readArticles','perfect','createdAt','vocab','practiceRewarded'];
+function defState(){return{points:0,totalEarned:0,totalSeconds:0,vocabSeconds:0,practiceSeconds:0,daily:{},badges:[],redeemed:[],streak:0,longestStreak:0,lastCheckDate:null,totalCheckins:0,totalCorrect:0,totalQuestions:0,practiceByType:{grammar:0,cloze:0,reading:0},readArticles:[],perfect:false,createdAt:new Date().toISOString(),identity:null,roster:{},practiceRewarded:{},teacherPin:'1234',vocab:{basic:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false},adv:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false}}}}
 function vocabAgg(sv){ // 词汇三版本聚合（基础/进阶/课本，兼容旧扁平结构）
   const b=(sv&&sv.basic)||sv||{},a=(sv&&sv.adv)||{},k=(sv&&sv.book)||{};
   const best=Object.assign({},b.best||{},a.best||{},k.best||{});
@@ -910,7 +910,7 @@ function viewPractice(){
   if(practiceState.submitted){
     const r=practiceState.result,pct=r.total?Math.round(r.correct/r.total*100):0;
     h+='<div class="result-box"><div class="result-score">'+r.correct+' / '+r.total+'</div>'+(r.passed
-      ?'<div class="hint">'+(r.correct===r.total?'🎉 满分通过！额外 +5 积分':'✅ 通过（'+pct+'% ≥80%）')+'<br><b>🎓 恭喜你通过本关，请进入下一关。</b></div>'
+      ?'<div class="hint">'+(r.correct===r.total?'🎉 满分通过！'+((state.practiceRewarded&&state.practiceRewarded[a.id])==='P'?'':'额外 +5 积分（该文首次满分）'):'✅ 通过（'+pct+'% ≥80%）')+'<br><b>🎓 恭喜你通过本关，请进入下一关。</b>'+(state.practiceRewarded&&state.practiceRewarded[a.id]?'<br><span class="muted">ℹ️ 已通过过的关卡不重复发积分（评级/最佳准确率照常更新）。</span>':'')+'</div>'
       :'<div class="hint" style="color:var(--accent);font-weight:700">❌ 准确率 '+pct+'% 未达 80%，很遗憾请重过本关（本次不计完成奖励）'+(r.swapped?'<br>🔁 同一道题已错 2 次，本关自动更换新文章':'')+'</div>')+'</div>';
   }
   h+='<div class="card"><div class="row" style="margin-bottom:10px"><div class="section-title" style="margin:0">'+esc(a.title)+'</div><span class="badge">'+a.topic+'</span></div>';
@@ -1057,7 +1057,13 @@ function submitPractice(){
       if(cand){d.practiceSwap[a.id]=cand.id;swapped=true;practiceState.articleId=cand.id;}
     }
   }
-  if(passed&&prevAcc<80){addPoints(10,'练习通过 ≥80%');if(correct===total)addPoints(5,'满分奖励');}
+  /* 过关的关卡不重复积分：同一篇文章（含自由选题/改天重做）仅首次通过发 +10；首次拿到满分再补 +5 */
+  if(passed){
+    if(!state.practiceRewarded)state.practiceRewarded={};
+    const prevReward=state.practiceRewarded[a.id]||'';
+    if(!prevReward){addPoints(10,'练习通过 ≥80% · 首次');state.practiceRewarded[a.id]=correct===total?'P':'Y';if(correct===total)addPoints(5,'满分奖励')}
+    else if(prevReward!=='P'&&correct===total){addPoints(5,'满分奖励 · 该文首次满分');state.practiceRewarded[a.id]='P'}
+  }
   practiceState.submitted=true;practiceState.result={correct,total,passed:passed,swapped:swapped};
   checkBadges();save();render();
   setTimeout(()=>{const r=$('#answerReview');if(r)r.scrollIntoView({behavior:'smooth',block:'start'});else $('#main').scrollIntoView({behavior:'smooth',block:'start'})},60);
