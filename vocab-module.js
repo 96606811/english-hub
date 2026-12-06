@@ -270,6 +270,7 @@ function vSelectHTML(){
   if(mk.length)h+='<div style="margin-top:10px"><div class="v-meta" style="margin-bottom:4px">⚠ 常错（点击听发音复习）</div><div class="v-mistakes">'+mk.map(([w,c])=>'<span data-vact="rev" data-w="'+esc(w)+'">'+esc(w)+' ×'+c+'</span>').join("")+'</div></div>';
   h+='</div>';
   h+='<div class="vo-panel"><div class="vo-sub">▚ SELECT SECTOR · 选择作战区域（顺序解锁）</div>'+
+     (window.__teacherAuth==="1"?'<div style="background:rgba(255,176,0,.12);border:1px dashed #ffb000;border-radius:8px;padding:7px 10px;margin-bottom:8px;font-size:12px;color:#c98a00">👩‍🏫 教师身份：所有关卡已解锁（教师不受锁限制）。如需查看学生的加锁效果，请退出教师身份后再进入本页。</div>':'')+
      '<div class="v-jump"><input id="vJump" type="number" min="1" placeholder="输入条目序号快速定位"><button class="vo-btn ghost" data-vact="jump">定位</button></div>'+
      '<div class="v-grid">';
   Object.keys(VD()).forEach(k=>{
