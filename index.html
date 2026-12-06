@@ -163,6 +163,22 @@ main{flex:1;padding:18px 16px calc(96px + env(safe-area-inset-bottom,0px))}
 .rw-got{position:absolute;right:-3px;bottom:-3px;width:17px;height:17px;border-radius:50%;background:var(--ok);color:#fff;font-size:10px;font-style:normal;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
 /* modal & toast */
 .modal{position:fixed;inset:0;z-index:50;background:rgba(17,24,39,.55);display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
+/* ===== 登录首页（选择身份） ===== */
+.login-page{position:fixed;inset:0;z-index:60;background:linear-gradient(160deg,#4f46e5 0%,#6d63f3 55%,#8b7cf7 100%);display:flex;align-items:center;justify-content:center;padding:18px;overflow-y:auto}
+.login-page.hidden{display:none}
+.lp-card{background:#fff;border-radius:20px;box-shadow:0 18px 48px rgba(0,0,0,.25);padding:26px 22px 18px;width:100%;max-width:420px}
+.lp-brand{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.lp-logo{width:46px;height:46px;border-radius:13px;background:linear-gradient(135deg,#4f46e5,#6d63f3);color:#fff;font-size:24px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.lp-title{font-size:20px;font-weight:800;color:#1f2937}
+.lp-sub{font-size:12px;color:var(--muted)}
+.lp-cur{font-size:12px;color:var(--muted);background:var(--soft);border-radius:9px;padding:7px 10px;margin-bottom:12px}
+.lp-roles{display:flex;gap:10px;margin-bottom:14px}
+.lp-role{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:12px 6px;font-size:14px;font-weight:700;color:var(--muted);cursor:pointer;transition:.18s}
+.lp-role.on{border-color:var(--primary);background:var(--soft);color:var(--primary)}
+.lp-form input{width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px;margin-bottom:10px;box-sizing:border-box}
+.lp-quick{margin-top:12px}
+.lp-foot{font-size:11px;color:var(--muted);text-align:center;margin-top:14px}
+
 .modal.hidden,.toast.hidden{display:none}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 .sheet{background:#fff;width:100%;max-width:860px;max-height:92vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;animation:up .25s}
@@ -251,6 +267,7 @@ details[open] summary{margin-bottom:10px}
 </style>
 </head>
 <body>
+<div id="loginPage" class="login-page hidden"></div>
 <div class="app">
   <header class="topbar">
     <div class="brand">
@@ -840,11 +857,11 @@ function checkBadges(){
 /* ======================= 各模块渲染 ======================= */
 function render(){
   $('#headerPoints').textContent=state.points;
-  $('#idSwitch').textContent=teacherAuthed?'👩‍🏫':(state.identity?('👤 '+String(state.identity.name||'').slice(0,4)):'👤');
-  $('#idSwitch').title=teacherAuthed?'当前：教师身份（点击切换）':(state.identity?('当前：'+state.identity.name+' · '+state.identity.sid+'（点击切换）'):'点击切换身份');
+  $('#idSwitch').textContent=state.identity?('👤 '+String(state.identity.name||'').slice(0,4)):(teacherAuthed?'👩‍🏫':'👤');
+  $('#idSwitch').title=state.identity?('当前：'+state.identity.name+' · '+state.identity.sid+'（点击切换身份）'):(teacherAuthed?'当前：教师身份（点击切换身份）':'点击选择身份登录');
   $('#teacherTopBtn').textContent=teacherAuthed?'👩‍🏫 教师中心':'🧑‍🏫 教师登录';
   $('#teacherTopBtn').title=teacherAuthed?'当前：教师身份已登录（点击管理）':'教师登录（手机号+后6位密码）';
-  $('#headerSub').textContent=activeTab==='teacher'?('👩‍🏫 教师模式'):(state.identity?('👤 '+state.identity.name):'高考英语 · 每日进阶');
+  $('#headerSub').textContent=activeTab==='teacher'?('👩‍🏫 教师模式'):(state.identity?('👤 '+state.identity.name):(teacherAuthed?'👩‍🏫 教师模式':'高考英语 · 每日进阶'));
   document.querySelectorAll('#tabbar button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
   const m=$('#main');
   if(activeTab==='course')m.innerHTML=viewCourse();
@@ -1401,6 +1418,62 @@ function identityCard(){
   return '<div class="card" style="padding:10px 14px"><div class="row"><div style="font-size:13px">👤 <b>'+esc(state.identity.name)+'</b> <span class="muted">· '+esc(state.identity.sid)+'</span></div><button class="btn ghost sm" data-act="identity">切换学生</button></div></div>';
 }
 /* ===== 身份切换面板 ===== */
+/* ======================= 登录首页：选择身份（学生 / 教师） ======================= */
+let loginRole='student',loginMode='auto';
+function showLoginPage(mode){
+  loginMode=mode||'auto';
+  loginRole=(state.identity)?'student':(teacherAuthed?'teacher':'student');
+  $('#loginPage').classList.remove('hidden');
+  drawLoginPage();
+}
+function hideLoginPage(){$('#loginPage').classList.add('hidden')}
+function loginCurText(){
+  if(state.identity)return '👤 学生 · '+esc(state.identity.name)+' · '+esc(state.identity.sid);
+  if(teacherAuthed)return '👩‍🏫 教师 · 已登录（本机保持）';
+  return '未登录';
+}
+function drawLoginPage(){
+  const lp=$('#loginPage');
+  let h='<div class="lp-card">';
+  h+='<div class="lp-brand"><div class="lp-logo">E</div><div><div class="lp-title">英语学习台</div><div class="lp-sub">高考英语 · 每日进阶</div></div></div>';
+  if(loginMode==='switch')h+='<div class="lp-cur">当前：'+loginCurText()+'</div>';
+  h+='<div class="lp-roles"><button class="lp-role'+(loginRole==='student'?' on':'')+'" id="lpStuTab">👨‍🎓 学生登录</button><button class="lp-role'+(loginRole==='teacher'?' on':'')+'" id="lpTeaTab">👩‍🏫 教师登录</button></div>';
+  if(loginRole==='student'){
+    h+='<div class="lp-form"><div class="hint" style="margin-bottom:12px">学生账号为姓名+学号（手册 7.1）：填写后即可打卡和练习，学习记录自动关联并上传云端，教师可查看。</div>';
+    h+='<input id="lpName" placeholder="姓名（账号）"><input id="lpSid" placeholder="学号"><button class="btn primary" id="lpStuGo" style="width:100%;padding:13px">登录学生身份</button>';
+    const ids=Object.keys(state.roster);
+    if(ids.length){
+      h+='<div class="lp-quick"><div class="section-title" style="font-size:13px">本机已有学生（点击直接登录）</div>';
+      ids.forEach(sid=>{const r=state.roster[sid]||{},nm=(r.identity&&r.identity.name)||r.name||sid;h+='<button class="btn ghost sm" data-lpst="'+esc(sid)+'" style="margin:0 6px 8px 0">'+esc(nm)+' · '+esc(sid)+'</button>'});
+      h+='</div>';
+    }
+    if(loginMode==='switch'&&state.identity)h+='<button class="btn ghost sm" id="lpStuOut" style="width:100%;margin-top:8px">退出学生身份</button>';
+    h+='</div>';
+  }else{
+    h+='<div class="lp-form"><div class="hint" style="margin-bottom:12px">教师账号为 11 位手机号，密码为手机号后 6 位（手册 7.1）。首次登录自动注册本机账号，登录状态本机保持，直到主动退出。</div>';
+    h+='<input id="lpPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="教师手机号（11 位）" style="letter-spacing:2px"><input id="lpPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="密码（手机号后 6 位）" style="text-align:center;letter-spacing:3px"><button class="btn primary" id="lpTeaGo" style="width:100%;padding:13px">登录教师身份</button>';
+    if(teacherAuthed)h+='<div class="hint" style="margin-top:10px">✅ 教师已登录（本机保持），可直接进入后台，也可切换为学生身份使用。</div><div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost sm" id="lpTeaBack" style="flex:1">进入教师后台</button>'+(loginMode==='switch'?'<button class="btn ghost sm" id="lpTeaOut" style="flex:1">退出教师身份</button>':'')+'</div>';
+    h+='</div>';
+  }
+  h+='<div class="lp-foot">身份与账号规则见《英语学习台·完整部署指令手册》7.1 · 教师登录后可随时切换为学生身份</div></div>';
+  lp.innerHTML=h;
+  $('#lpStuTab').onclick=()=>{loginRole='student';drawLoginPage()};
+  $('#lpTeaTab').onclick=()=>{loginRole='teacher';drawLoginPage()};
+  if($('#lpStuGo'))$('#lpStuGo').onclick=()=>{const nm=$('#lpName').value.trim(),sd=$('#lpSid').value.trim();if(!nm||!sd){toast('请填写姓名和学号');return}hideLoginPage();switchStudent(nm,sd)};
+  if($('#lpTeaGo'))$('#lpTeaGo').onclick=()=>{
+    if(teacherLoginTry($('#lpPhone').value.trim(),$('#lpPin').value.trim())){
+      setTeacherAuth(true);hideLoginPage();activeTab='teacher';window._autoPulled=false;render();window.scrollTo(0,0);toast('✅ 教师登录成功（本机保持）');
+    }
+  };
+  if($('#lpTeaBack'))$('#lpTeaBack').onclick=()=>{hideLoginPage();activeTab='teacher';render();window.scrollTo(0,0)};
+  if($('#lpTeaOut'))$('#lpTeaOut').onclick=()=>{setTeacherAuth(false);teacherQuery='';window._autoPulled=false;drawLoginPage();render();toast('已退出教师身份')};
+  if($('#lpStuOut'))$('#lpStuOut').onclick=()=>{
+    state.identity=null;practiceState.articleId=null;practiceState.submitted=false;practiceState.user={};practiceState.result=null;save();
+    render();toast('已退出学生身份');showLoginPage(teacherAuthed?'switch':'auto');
+  };
+  lp.querySelectorAll('[data-lpst]').forEach(b=>b.onclick=()=>{const sid=b.dataset.lpst,r=state.roster[sid]||{},nm=(r.identity&&r.identity.name)||r.name||sid;hideLoginPage();switchStudent(nm||sid,sid)});
+}
+
 function openSwitchModal(){
   const m=$('#modal');
   let h='<div class="sheet"><div class="sheet-head"><h3>🔄 切换身份</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
@@ -1421,7 +1494,7 @@ function openSwitchModal(){
   m.innerHTML=h;m.classList.remove('hidden');
   $('#closeModal').onclick=closeModal;
   const go=$('#swTeacherGo');if(go)go.onclick=()=>{closeModal();activeTab='teacher';render();window.scrollTo(0,0)};
-  const out=$('#swTeacherOut');if(out)out.onclick=()=>{setTeacherAuth(false);closeModal();render();toast('已退出教师身份')};
+  const out=$('#swTeacherOut');if(out)out.onclick=()=>{setTeacherAuth(false);closeModal();if(!state.identity)showLoginPage('auto');else{render();toast('已退出教师身份')}};
   const login=$('#swTeacherLogin');if(login)login.onclick=()=>{closeModal();activeTab='teacher';render();window.scrollTo(0,0)};
   const neu=$('#swNewStu');if(neu)neu.onclick=()=>{closeModal();openIdentityModal()};
   m.querySelectorAll('[data-swstudent]').forEach(b=>b.onclick=()=>{const sid=b.dataset.swstudent,r=state.roster[sid]||{},nm=(r.identity&&r.identity.name)||r.name||'';closeModal();switchStudent(nm||sid,sid)});
@@ -1446,7 +1519,7 @@ function openTeacherLoginModal(){
   const go=$('#homeTeacherGo');
   if(go)go.onclick=()=>{closeModal();activeTab='teacher';render();window.scrollTo(0,0);toast('已进入教师后台')};
   const out=$('#homeTeacherOut');
-  if(out)out.onclick=()=>{setTeacherAuth(false);closeModal();render();toast('已退出教师身份')};
+  if(out)out.onclick=()=>{setTeacherAuth(false);closeModal();if(!state.identity)showLoginPage('auto');else{render();toast('已退出教师身份')}};
   const submit=$('#homePinSubmit');
   if(submit){
     const tryLogin=()=>{
@@ -1899,7 +1972,7 @@ $('#main').addEventListener('click',e=>{
     if(teacherLoginTry($('#pinPhone').value.trim(),$('#pinInput').value.trim())){setTeacherAuth(true);render();toast('已登录教师身份，本机保持')}
     return;
   }
-  if(e.target.id==='teacherLogout'){setTeacherAuth(false);teacherQuery='';window._autoPulled=false;activeTab='course';render();toast('已退出教师身份');return}
+  if(e.target.id==='teacherLogout'){setTeacherAuth(false);teacherQuery='';window._autoPulled=false;if(!state.identity){activeTab='vocab';showLoginPage('auto')}else{activeTab='course';render();toast('已退出教师身份')}return}
   const wk=e.target.closest('[data-week]');
   if(wk){const w=wk.dataset.week;weekOffset=(w==='now')?0:(w==='prev'?weekOffset-1:weekOffset+1);render();return}
   const sort=e.target.closest('[data-sort]');
@@ -1956,7 +2029,7 @@ document.addEventListener('keydown',e=>{
 
 /* 教师入口：首页底部「教师入口」登录窗口；另保留连点 Logo 4 次、网址 ?teacher=1 两种方式 */
 let logoHits=0,logoTimer=null;
-$('#idSwitch').addEventListener('click',()=>openSwitchModal());
+$('#idSwitch').addEventListener('click',()=>showLoginPage('switch'));
 $('.logo').addEventListener('click',()=>{
   logoHits++;clearTimeout(logoTimer);logoTimer=setTimeout(()=>{logoHits=0},3000);
   if(logoHits>=4){logoHits=0;activeTab='teacher';render();window.scrollTo(0,0)}
@@ -1969,6 +2042,8 @@ setInterval(()=>{if(document.visibilityState==='visible'){const t=today(),d=day(
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')save()});
 window.addEventListener('beforeunload',save);
 
+/* 首页登录：未登录任何身份时先进入登录页选择身份 */
+if(!state.identity&&!teacherAuthed)showLoginPage('auto');
 render();
 </script>
 <script src="vocab-data.js"></script>
