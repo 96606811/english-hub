@@ -46,6 +46,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
 .sub{font-size:11px;opacity:.82;margin-top:2px}
 .point-pill{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.22);padding:6px 12px;border-radius:999px;font-size:14px}
 .point-pill b{font-size:16px}
+.topbar-right{display:flex;align-items:center;gap:8px}
+.id-chip{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.22);color:#fff;padding:6px 10px;border-radius:999px;font-size:13px;cursor:pointer;line-height:1.2;min-width:38px}
+.id-chip:active{opacity:.65}
 main{flex:1;padding:18px 16px calc(96px + env(safe-area-inset-bottom,0px))}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;background:#fff;border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -2px 14px rgba(31,41,55,.06)}
 .tabbar button{flex:1;border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 0;font-size:11px;cursor:pointer;border-radius:10px;transition:.18s}
@@ -237,7 +240,7 @@ details[open] summary{margin-bottom:10px}
       <div class="logo">E</div>
       <div><div class="title">英语学习台</div><div class="sub" id="headerSub">高考英语 · 每日进阶</div></div>
     </div>
-    <div class="point-pill"><span>⭐</span><b id="headerPoints">0</b></div>
+    <div class="topbar-right"><div class="point-pill"><span>⭐</span><b id="headerPoints">0</b></div><button class="id-chip" id="idSwitch" title="切换身份">👤</button></div>
   </header>
 
   <nav class="tabbar" id="tabbar">
@@ -666,7 +669,11 @@ async function cloudPull(){
 }
 let state=load();
 let activeTab='course';
-let teacherAuthed=false,teacherQuery='',teacherSort='points',weekOffset=0;
+/* 教师登录态持久化：本机记住，不写入 state（不随云端同步/清空数据清除） */
+const TEACHER_AUTH_KEY='engHub_teacher_auth';
+function loadTeacherAuth(){try{return localStorage.getItem(TEACHER_AUTH_KEY)==='1'}catch(e){return false}}
+function setTeacherAuth(v){teacherAuthed=v;try{localStorage.setItem(TEACHER_AUTH_KEY,v?'1':'0')}catch(e){}}
+let teacherAuthed=loadTeacherAuth(),teacherQuery='',teacherSort='points',weekOffset=0;
 let summaryFilter='all',summaryQuiz=false;
 let practiceState={articleId:null,type:'grammar',submitted:false,result:null,user:{}};
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -751,6 +758,8 @@ function checkBadges(){
 /* ======================= 各模块渲染 ======================= */
 function render(){
   $('#headerPoints').textContent=state.points;
+  $('#idSwitch').textContent=teacherAuthed?'👩‍🏫':(state.identity?('👤 '+String(state.identity.name||'').slice(0,4)):'👤');
+  $('#idSwitch').title=teacherAuthed?'当前：教师身份（点击切换）':(state.identity?('当前：'+state.identity.name+' · '+state.identity.sid+'（点击切换）'):'点击切换身份');
   $('#headerSub').textContent=activeTab==='teacher'?('👩‍🏫 教师模式'):(state.identity?('👤 '+state.identity.name):'高考英语 · 每日进阶');
   document.querySelectorAll('#tabbar button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
   const m=$('#main');
@@ -1075,6 +1084,33 @@ function identityCard(){
   if(!state.identity)return '<div class="card id-card"><div class="row"><div><div style="font-weight:700;font-size:14px">👤 请先填写姓名和学号</div><div class="hint">认证后才能打卡和做题，老师可查看你的进度。</div></div><button class="btn primary sm" data-act="identity">立即填写</button></div></div>';
   return '<div class="card" style="padding:10px 14px"><div class="row"><div style="font-size:13px">👤 <b>'+esc(state.identity.name)+'</b> <span class="muted">· '+esc(state.identity.sid)+'</span></div><button class="btn ghost sm" data-act="identity">切换学生</button></div></div>';
 }
+/* ===== 身份切换面板 ===== */
+function openSwitchModal(){
+  const m=$('#modal');
+  let h='<div class="sheet"><div class="sheet-head"><h3>🔄 切换身份</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
+  h+='<div class="hint" style="margin-bottom:14px">当前：<b>'+(teacherAuthed?'👩‍🏫 教师身份':(state.identity?('👤 '+esc(state.identity.name)+' · '+esc(state.identity.sid)):'👤 未认证'))+'</b></div>';
+  h+='<div class="section-title" style="font-size:13px">👩‍🏫 教师身份</div>';
+  if(teacherAuthed){
+    h+='<div class="hint" style="margin:4px 0 10px">已登录，本机保持，进入后台无需再次输密码。</div>';
+    h+='<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn primary sm" id="swTeacherGo">进入教师后台</button><button class="btn ghost sm" id="swTeacherOut">退出教师身份</button></div>';
+  }else{
+    h+='<div class="hint" style="margin:4px 0 10px">教师身份需密码验证，验证后本机保持登录。</div>';
+    h+='<button class="btn ghost sm" id="swTeacherLogin" style="margin-bottom:14px">🔑 教师登录</button>';
+  }
+  h+='<div class="section-title" style="font-size:13px">👤 学生身份</div><div class="hint" style="margin:4px 0 10px">选择已有学生切换，或输入新的姓名学号。</div>';
+  const ids=Object.keys(state.roster);
+  ids.forEach(sid=>{const r=state.roster[sid]||{},nm=(r.identity&&r.identity.name)||r.name||sid;h+='<button class="btn ghost sm" data-swstudent="'+esc(sid)+'" style="margin:0 6px 8px 0">'+esc(nm)+' · '+esc(sid)+'</button>'});
+  h+='<button class="btn primary sm" id="swNewStu" style="margin:0 6px 8px 0">＋ 新学生</button>';
+  h+='</div></div>';
+  m.innerHTML=h;m.classList.remove('hidden');
+  $('#closeModal').onclick=closeModal;
+  const go=$('#swTeacherGo');if(go)go.onclick=()=>{closeModal();activeTab='teacher';render();window.scrollTo(0,0)};
+  const out=$('#swTeacherOut');if(out)out.onclick=()=>{setTeacherAuth(false);closeModal();render();toast('已退出教师身份')};
+  const login=$('#swTeacherLogin');if(login)login.onclick=()=>{closeModal();activeTab='teacher';render();window.scrollTo(0,0)};
+  const neu=$('#swNewStu');if(neu)neu.onclick=()=>{closeModal();openIdentityModal()};
+  m.querySelectorAll('[data-swstudent]').forEach(b=>b.onclick=()=>{const sid=b.dataset.swstudent,r=state.roster[sid]||{},nm=(r.identity&&r.identity.name)||r.name||'';closeModal();switchStudent(nm||sid,sid)});
+}
+
 function openIdentityModal(){
   const id=state.identity||{},m=$('#modal');
   m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>👤 学生身份认证</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:14px">填写后即可开始打卡和练习，学习记录会关联到你的姓名和学号。</div><div style="margin-bottom:10px"><div class="hint" style="margin-bottom:5px">姓名</div><input id="idName" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入姓名" value="'+esc(id.name||'')+'"></div><div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学号</div><input id="idSid" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入学号" value="'+esc(id.sid||'')+'"></div><button class="btn primary" id="saveIdentity" style="width:100%;padding:13px">保存并开始</button></div></div>';
@@ -1303,10 +1339,10 @@ $('#main').addEventListener('click',e=>{
   const cn=e.target.closest('[data-cn]');
   if(cn){cn.classList.remove('hide-cn');return}
   if(e.target.id==='pinSubmit'){
-    if($('#pinInput').value.trim()===state.teacherPin){teacherAuthed=true;render()}else toast('密码不正确');
+    if($('#pinInput').value.trim()===state.teacherPin){setTeacherAuth(true);render();toast('已登录教师身份，本机保持')}else toast('密码不正确');
     return;
   }
-  if(e.target.id==='teacherLogout'){teacherAuthed=false;teacherQuery='';window._autoPulled=false;activeTab='course';render();return}
+  if(e.target.id==='teacherLogout'){setTeacherAuth(false);teacherQuery='';window._autoPulled=false;activeTab='course';render();toast('已退出教师身份');return}
   const wk=e.target.closest('[data-week]');
   if(wk){const w=wk.dataset.week;weekOffset=(w==='now')?0:(w==='prev'?weekOffset-1:weekOffset+1);render();return}
   const sort=e.target.closest('[data-sort]');
@@ -1356,6 +1392,7 @@ document.addEventListener('keydown',e=>{
 
 /* 教师入口：数据页「数据管理」→ 教师后台；另保留连点 Logo 4 次、网址 ?teacher=1 两种方式 */
 let logoHits=0,logoTimer=null;
+$('#idSwitch').addEventListener('click',()=>openSwitchModal());
 $('.logo').addEventListener('click',()=>{
   logoHits++;clearTimeout(logoTimer);logoTimer=setTimeout(()=>{logoHits=0},3000);
   if(logoHits>=4){logoHits=0;activeTab='teacher';render();window.scrollTo(0,0)}
