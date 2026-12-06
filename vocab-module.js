@@ -215,19 +215,22 @@ function vocab(){ // 返回当前版本数据；旧扁平结构自动迁移为 b
   if(!state.vocab)state.vocab={};
   const sv=state.vocab;
   if(sv.best){ // 旧版单结构 → 迁移为基础版
-    state.vocab={basic:{best:sv.best,merit:sv.merit||0,medals:sv.medals||{S:0,A:0,B:0,C:0},hit:sv.hit||0,miss:sv.miss||0,mistakes:sv.mistakes||{},finale:!!sv.finale},adv:null};
+    state.vocab={basic:{best:sv.best,bestAcc:sv.bestAcc||{},merit:sv.merit||0,medals:sv.medals||{S:0,A:0,B:0,C:0},hit:sv.hit||0,miss:sv.miss||0,mistakes:sv.mistakes||{},finale:!!sv.finale},adv:null};
   }
-  const blank=()=>({best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{}});
+  const blank=()=>({best:{},bestAcc:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{}});
   if(!sv.basic)sv.basic=blank();
   if(!sv.adv)sv.adv=blank();
   const v=sv[vVer];
   if(!v.medals)v.medals={S:0,A:0,B:0,C:0};
   if(!v.best)v.best={};
   if(!v.mistakes)v.mistakes={};
+  if(!v.bestAcc)v.bestAcc={};
   return v;
 }
-function vCleared(){const v=vocab();return VERKEYS().filter(k=>v.best[k]&&VKEY[v.best[k]]).length}
-function vUnlocked(k){const keys=VERKEYS(),i=keys.indexOf(k);if(i<=0)return true;const p=vocab().best[keys[i-1]];return !!(p&&VKEY[p])}
+/* 关卡解锁：上一区域准确率必须 ≥80%（兼容旧数据：B/A/S 视为已达标） */
+function vUnitAcc(v,k){if(v.bestAcc&&typeof v.bestAcc[k]==='number')return v.bestAcc[k];const r=v.best&&v.best[k];return (r==='S'||r==='A')?95:(r==='B'?80:0)}
+function vCleared(){const v=vocab();return VERKEYS().filter(k=>vUnitAcc(v,k)>=80).length}
+function vUnlocked(k){const keys=VERKEYS(),i=keys.indexOf(k);if(i<=0)return true;return vUnitAcc(vocab(),keys[i-1])>=80}
 function vSectorOfIndex(n){let acc=0;for(const k of VERKEYS()){const L=VD()[k].words.length;if(n<=acc+L)return k;acc+=L}return VERKEYS()[VERKEYS().length-1]}
 function recordMiss(word){const v=vocab();v.miss++;if(word)v.mistakes[word]=(v.mistakes[word]||0)+1}
 
@@ -269,13 +272,13 @@ function vSelectHTML(){
     const u=VD()[k],b=v.best[k];
     if(!vUnlocked(k)){
       h+='<div class="v-card lk"><span class="no">'+u.no+'</span><span class="rk" style="color:#7c8a6e;text-shadow:none">🔒</span>'+
-         '<h4 style="color:#7c8a6e">'+u.en+'</h4><p>通关上一区域后解锁</p></div>';
+         '<h4 style="color:#7c8a6e">'+u.en+'</h4><p>上一区域准确率 ≥80% 后解锁</p></div>';
     }else{
       h+='<div class="v-card" data-vact="unit" data-u="'+k+'"><span class="no">'+u.no+'</span>'+(b?'<span class="rk">'+b+'</span>':"")+
-         '<h4>'+u.en+'</h4><p>'+u.cn+' · '+u.words.length+' 题</p></div>';
+         '<h4>'+u.en+'</h4><p>'+u.cn+' · '+u.words.length+' 题'+(vUnitAcc(v,k)?' · 最佳'+vUnitAcc(v,k)+'%':'')+'</p></div>';
     }
   });
-  h+='</div><div class="v-hint" style="margin-top:10px">'+VSETS[vVer].tag+'。⚠ 区域按顺序解锁：通关当前区域（任意评级）后开放下一区域。评级规则：S ≥95% 且神速 · A ≥95% · B ≥80% · C 其余。通关按评级发放勋章战功并兑换积分（S+15⭐ A+10⭐ B+8⭐ C+5⭐），全部区域通关有终极奖励。</div></div></div>';
+  h+='</div><div class="v-hint" style="margin-top:10px">'+VSETS[vVer].tag+'。⚠ 区域按顺序解锁：当前区域准确率 ≥80% 才开放下一区域。评级规则：S ≥95% 且神速 · A ≥95% · B ≥80% · C 其余。通关按评级发放勋章战功并兑换积分（S+15⭐ A+10⭐ B+8⭐ C+5⭐），全部区域通关有终极奖励。</div></div></div>';
   return h;
 }
 function vBriefHTML(){
@@ -433,6 +436,8 @@ function vEnd(win){
   let rank="C";
   if(win)rank=acc>=95?(elapsed<vs.total*4000?"S":"A"):acc>=80?"B":"C";
   const v=vocab();
+  const prevAcc=vUnitAcc(v,vUnit);
+  if(win&&acc>prevAcc)v.bestAcc[vUnit]=acc;
   const prev=v.best[vUnit]||"";
   let gained=0,upgraded=false;
   if(win){
@@ -469,7 +474,7 @@ function stopVTimer(){if(vTimer){clearInterval(vTimer);vTimer=null}}
 function vocabAction(el){
   const a=el.dataset.vact;
   if(a==="ver"){if(el.dataset.v!==vVer){vVer=el.dataset.v;vPhase="select";vBeep(600,.05);render();window.scrollTo(0,0)}}
-  else if(a==="unit"){if(!vUnlocked(el.dataset.u)){toast("🔒 先通关上一区域才能解锁");vBeep(160,.15,"sawtooth",.05);return}vUnit=el.dataset.u;vPhase="brief";vBeep(600,.05);render();window.scrollTo(0,0)}
+  else if(a==="unit"){if(!vUnlocked(el.dataset.u)){toast("🔒 上一区域准确率需 ≥80% 才能解锁");vBeep(160,.15,"sawtooth",.05);return}vUnit=el.dataset.u;vPhase="brief";vBeep(600,.05);render();window.scrollTo(0,0)}
   else if(a==="mode"){vMode=el.dataset.m;render()}
   else if(a==="start"){if(!state.identity){toast('请先在「数据」页填写姓名和学号');openIdentityModal();return}vStart()}
   else if(a==="back"){vPhase="select";render();window.scrollTo(0,0)}
@@ -485,7 +490,7 @@ function vocabAction(el){
       const idx=VERKEYS().indexOf(target);
       let acc=0;for(let i=0;i<idx-1;i++)acc+=VD()[VERKEYS()[i]].words.length;
       const pl=VD()[VERKEYS()[idx-1]].words.length;
-      toast("🔒 "+VD()[target].no+" 未解锁：先通关 "+VD()[VERKEYS()[idx-1]].no+"（序号 "+(acc+1)+"–"+(acc+pl)+"）");
+      toast("🔒 "+VD()[target].no+" 未解锁：上一区域准确率需 ≥80%（先通关 "+VD()[VERKEYS()[idx-1]].no+"（序号 "+(acc+1)+"–"+(acc+pl)+"））");
       vBeep(160,.15,"sawtooth",.05);return;
     }
     vUnit=target;vPhase="brief";render();window.scrollTo(0,0);
