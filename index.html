@@ -147,6 +147,17 @@ main{flex:1;padding:18px 16px calc(96px + env(safe-area-inset-bottom,0px))}
 .reward-info{flex:1}
 .reward-nm{font-size:13px;font-weight:700}
 .reward-desc{font-size:11px;color:var(--sub)}
+.rw-wall{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+@media(max-width:380px){.rw-wall{grid-template-columns:repeat(3,1fr)}}
+.rw-item{text-align:center;padding:9px 4px;border-radius:11px;border:1px solid var(--line);background:#fff;cursor:pointer}
+.rw-item.got{border-color:#fbbf24;background:#fffbeb}
+.rw-nm{font-size:11px;font-weight:700;margin-top:5px;line-height:1.3}
+.rw-ava{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;margin:0 auto;position:relative;box-shadow:0 3px 8px rgba(0,0,0,.16);overflow:visible}
+.rw-ava img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.rw-ava.lk{filter:grayscale(1);opacity:.45}
+.rw-ava.sm{width:36px;height:36px;font-size:18px;flex:none;box-shadow:none}
+.rw-ava.big{width:78px;height:78px;font-size:38px}
+.rw-got{position:absolute;right:-3px;bottom:-3px;width:17px;height:17px;border-radius:50%;background:var(--ok);color:#fff;font-size:10px;font-style:normal;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
 /* modal & toast */
 .modal{position:fixed;inset:0;z-index:50;background:rgba(17,24,39,.55);display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
 .modal.hidden,.toast.hidden{display:none}
@@ -531,11 +542,29 @@ const BADGES=[
   {id:'rich',n:'积分富翁',ic:'💎',d:'累计获得 500 积分',p:100}
 ];
 const REWARDS=[
-  {id:'cert',n:'电子学习证书',ic:'📜',d:'解锁专属结业证书',cost:150},
-  {id:'avatar',n:'限定头像框',ic:'🖼️',d:'解锁金色成就头像框',cost:120},
-  {id:'theme',n:'夜读主题皮肤',ic:'🌙',d:'解锁深色阅读模式',cost:200},
-  {id:'coupon',n:'免打卡券',ic:'🎫',d:'可抵消一次未打卡',cost:80}
+  {id:'cert',n:'电子学习证书',ic:'📜',face:'🧑‍🎓',bg:'linear-gradient(135deg,#fcd34d,#f59e0b)',d:'解锁专属结业证书',cost:150},
+  {id:'avatar',n:'限定头像框',ic:'🖼️',face:'🦸',bg:'linear-gradient(135deg,#c4b5fd,#7c3aed)',d:'解锁金色成就头像框',cost:120},
+  {id:'theme',n:'夜读主题皮肤',ic:'🌙',face:'🦉',bg:'linear-gradient(135deg,#93c5fd,#2563eb)',d:'解锁深色阅读模式',cost:200},
+  {id:'coupon',n:'免打卡券',ic:'🎫',face:'😎',bg:'linear-gradient(135deg,#6ee7b7,#059669)',d:'可抵消一次未打卡',cost:80}
 ];
+/* 奖励虚拟头像：r.img 有值时显示照片，否则显示虚拟形象（后期可直接给奖励配照片 URL） */
+function rewardAvaHTML(r,got,sz){
+  sz=sz?' '+sz:'';
+  const inner=r.img?'<img src="'+esc(r.img)+'" alt="'+esc(r.n)+'">':'<span>'+r.face+'</span>';
+  return '<div class="rw-ava'+sz+(got?'':' lk')+'" style="background:'+r.bg+'">'+inner+(got?'<i class="rw-got">✓</i>':'')+'</div>';
+}
+function openRewardModal(id){
+  const r=REWARDS.find(x=>x.id===id);if(!r)return;
+  const got=state.redeemed.includes(id),m=$('#modal');
+  let h='<div class="sheet"><div class="sheet-head"><h3>🎁 奖励详情</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
+  h+='<div class="card" style="text-align:center">'+rewardAvaHTML(r,got,'big')+'<div style="font-weight:800;font-size:15px;margin-top:12px">'+esc(r.n)+'</div><div class="hint" style="margin-top:4px">'+esc(r.d)+'</div><div style="margin-top:8px">'+(got?'<span class="badge g">✓ 已获得</span>':'<span class="badge o">'+r.cost+'⭐ · 未获得</span>')+'</div></div>';
+  if(!got)h+='<div class="card"><div class="hint">当前积分 <b>'+state.points+'</b>，'+(state.points>=r.cost?'足够兑换啦！':'还差 '+(r.cost-state.points)+' 分，继续加油！')+'</div>'+(state.points>=r.cost?'<button class="btn primary" id="rwRedeemBtn" style="width:100%;margin-top:8px">用 '+r.cost+'⭐ 兑换</button>':'')+'</div>';
+  else h+='<div class="card"><div class="hint">✨ 这个奖励已收入囊中，头像墙上已点亮。</div></div>';
+  h+='</div></div>';
+  m.innerHTML=h;m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
+  const btn=$('#rwRedeemBtn');
+  if(btn)btn.onclick=()=>{state.points-=r.cost;state.redeemed.push(id);save();closeModal();render();toast('兑换成功：'+r.n)};
+}
 
 /* 词性转换与高频短语总结（按文章归纳） */
 const SUMMARY=[
@@ -1163,11 +1192,14 @@ function viewPoints(){
   h+='<div class="card"><div class="section-title">🏅 勋章墙 <span class="tag">'+state.badges.length+'/'+BADGES.length+'</span></div><div class="badge-grid">';
   BADGES.forEach(b=>{const got=state.badges.includes(b.id);h+='<div class="badge-item '+(got?'':'locked')+'" title="'+b.d+'"><div class="badge-ic">'+b.ic+'</div><div class="badge-nm">'+b.n+'</div><div class="muted" style="font-size:10px">'+(got?'已获得':'+'+b.p+'⭐')+'</div></div>'});
   h+='</div></div>';
+  h+='<div class="card"><div class="section-title">🏆 奖励头像墙 <span class="tag">'+state.redeemed.length+'/'+REWARDS.length+' 已获得</span></div><div class="hint" style="margin-bottom:8px">每个奖励都是一枚专属虚拟头像，点亮即代表已获得；点击头像可查看详情，后期可上传真实照片替换虚拟形象。</div><div class="rw-wall">';
+  REWARDS.forEach(r=>{const got=state.redeemed.includes(r.id);h+='<div class="rw-item '+(got?'got':'')+'" data-rwid="'+r.id+'">'+rewardAvaHTML(r,got,'')+'<div class="rw-nm">'+r.n+'</div><div class="muted" style="font-size:10px">'+(got?'已获得':'未获得')+'</div></div>'});
+  h+='</div></div>';
   h+='<div class="card"><div class="section-title">🎁 积分兑换 <span class="tag">'+state.points+' 可用</span></div>';
-  REWARDS.forEach(r=>{const done=state.redeemed.includes(r.id);h+='<div class="reward"><div class="reward-ic">'+r.ic+'</div><div class="reward-info"><div class="reward-nm">'+r.n+'</div><div class="reward-desc">'+r.d+'</div></div><button class="btn sm '+(done?'ghost':'primary')+'" data-redeem="'+r.id+'" '+(done?'disabled':'')+'>'+(done?'已兑换':r.cost+'⭐')+'</button></div>'});
+  REWARDS.forEach(r=>{const done=state.redeemed.includes(r.id);h+='<div class="reward">'+rewardAvaHTML(r,done,'sm')+'<div class="reward-info"><div class="reward-nm">'+r.n+'</div><div class="reward-desc">'+r.d+'</div></div><button class="btn sm '+(done?'ghost':'primary')+'" data-redeem="'+r.id+'" '+(done?'disabled':'')+'>'+(done?'已兑换':r.cost+'⭐')+'</button></div>'});
   h+='</div>';
   h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡一篇文章：<b>+5</b><br>• 完成今日全部打卡：<b>+10</b><br>• 练习 ≥80% 首次通过：<b>+10</b>（未达 80% 打回重做、不计奖励）<br>• 练习满分：额外 <b>+5</b>（随首次通过发放）<br>• 解锁勋章：按勋章标注积分<br>• 兑换奖励会扣除相应积分</div></div>';
-  if(state.redeemed.length)h+='<div class="card"><div class="section-title">🧾 兑换记录</div>'+state.redeemed.map(id=>{const r=REWARDS.find(x=>x.id===id);return '<div class="hint">'+r.ic+' '+r.n+' · '+r.cost+'⭐</div>'}).join('')+'</div>';
+  if(state.redeemed.length)h+='<div class="card"><div class="section-title">🧾 兑换记录</div>'+state.redeemed.map(id=>{const r=REWARDS.find(x=>x.id===id);return '<div class="row" style="padding:5px 0">'+rewardAvaHTML(r,true,'sm')+'<div style="font-size:12px;font-weight:700">'+r.n+'</div><span class="muted" style="font-size:11px;margin-left:auto">'+r.cost+'⭐</span></div>'}).join('')+'</div>';
   return h;
 }
 
@@ -1400,6 +1432,7 @@ function openStudentDetail(sid){
     +'<tr><td>📝 练习答题</td><td>'+spAcc+'%</td><td>'+fmtTime(s.practiceSeconds||0)+'</td><td>'+spDays+' 天</td></tr>'
     +'<tr><td>📖 阅读打卡</td><td>—</td><td>'+fmtTime(srSec)+'</td><td>'+srDays+' 天</td></tr></table></div>';
   h+='<div class="card"><div class="section-title">🏅 已获勋章</div><div class="hint">'+((s.badges||[]).map(x=>{const b=BADGES.find(y=>y.id===x);return b?b.ic+' '+b.n:''}).filter(Boolean).join('、')||'暂无')+'</div></div>';
+  h+='<div class="card"><div class="section-title">🎁 已兑换奖励 <span class="tag">'+((s.redeemed||[]).length)+'/'+REWARDS.length+'</span></div>'+(s.redeemed&&s.redeemed.length?'<div class="row" style="flex-wrap:wrap;gap:10px">'+s.redeemed.map(id=>{const r=REWARDS.find(x=>x.id===id);return r?'<div style="text-align:center;width:60px"><div style="display:flex;justify-content:center">'+rewardAvaHTML(r,true,'sm')+'</div><div style="font-size:10px;font-weight:700;margin-top:3px">'+r.n+'</div></div>':''}).join('')+'</div>':'<div class="hint">暂无兑换记录</div>')+'</div>';
   const vb=vocabAgg(s.vocab);
   const vSectors=Object.entries(vb.best||{}).map(([k,r])=>'<span class="badge" style="margin:3px 5px 3px 0">'+esc(k.toUpperCase())+' '+esc(r)+'</span>').join('');
   const vMs=Object.entries(vb.mistakes||{}).sort((a,b)=>b[1]-a[1]).slice(0,20).map(([w,c])=>'<span>'+esc(w)+' <b>×'+c+'</b></span>').join('');
@@ -1658,6 +1691,8 @@ $('#main').addEventListener('click',e=>{
   if(asg){const id=asg.dataset.id,list=myAssignment(),i=list.findIndex(x=>x.id===id);if(i>=0&&!practiceUnlocked(list,i)){toast('🔒 上一关准确率需 ≥80% 才能解锁');return}practiceState.articleId=id;practiceState.type='grammar';practiceState.submitted=false;practiceState.user={};render();window.scrollTo(0,0);return}
   if(e.target.id==='submitPractice'){submitPractice();return}
   if(e.target.id==='resetPractice'){practiceState.submitted=false;practiceState.user={};render();return}
+  const rw=e.target.closest('[data-rwid]');
+  if(rw){openRewardModal(rw.dataset.rwid);return}
   const rd=e.target.closest('[data-redeem]');
   if(rd){const id=rd.dataset.redeem,r=REWARDS.find(x=>x.id===id);if(state.redeemed.includes(id))return;if(state.points<r.cost){toast('积分不足，还差 '+(r.cost-state.points)+' 分');return}state.points-=r.cost;state.redeemed.push(id);save();toast('兑换成功：'+r.n);render();return}
   if(e.target.id==='exportReport'){exportReport();return}
