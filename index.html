@@ -49,6 +49,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
 .topbar-right{display:flex;align-items:center;gap:8px}
 .id-chip{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.22);color:#fff;padding:6px 10px;border-radius:999px;font-size:13px;cursor:pointer;line-height:1.2;min-width:38px}
 .id-chip:active{opacity:.65}
+.teacher-top-btn{background:rgba(255,255,255,.24);border:1.5px solid rgba(255,255,255,.8);color:#fff;font-weight:700;font-size:12px;padding:7px 13px;border-radius:999px;cursor:pointer;line-height:1.2;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.teacher-top-btn:active{opacity:.7}
+@media(max-width:360px){.teacher-top-btn{font-size:11px;padding:6px 9px}}
 main{flex:1;padding:18px 16px calc(96px + env(safe-area-inset-bottom,0px))}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;background:#fff;border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -2px 14px rgba(31,41,55,.06)}
 .tabbar button{flex:1;border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 0;font-size:11px;cursor:pointer;border-radius:10px;transition:.18s}
@@ -254,7 +257,7 @@ details[open] summary{margin-bottom:10px}
       <div class="logo">E</div>
       <div><div class="title">英语学习台</div><div class="sub" id="headerSub">高考英语 · 每日进阶</div></div>
     </div>
-    <div class="topbar-right"><div class="point-pill"><span>⭐</span><b id="headerPoints">0</b></div><button class="id-chip" id="idSwitch" title="切换身份">👤</button></div>
+    <div class="topbar-right"><button class="teacher-top-btn" id="teacherTopBtn" title="教师登录 / 教师中心">🧑‍🏫 教师登录</button><div class="point-pill"><span>⭐</span><b id="headerPoints">0</b></div><button class="id-chip" id="idSwitch" title="切换身份">👤</button></div>
   </header>
 
   <nav class="tabbar" id="tabbar">
@@ -838,6 +841,8 @@ function render(){
   $('#headerPoints').textContent=state.points;
   $('#idSwitch').textContent=teacherAuthed?'👩‍🏫':(state.identity?('👤 '+String(state.identity.name||'').slice(0,4)):'👤');
   $('#idSwitch').title=teacherAuthed?'当前：教师身份（点击切换）':(state.identity?('当前：'+state.identity.name+' · '+state.identity.sid+'（点击切换）'):'点击切换身份');
+  $('#teacherTopBtn').textContent=teacherAuthed?'👩‍🏫 教师中心':'🧑‍🏫 教师登录';
+  $('#teacherTopBtn').title=teacherAuthed?'当前：教师身份已登录（点击管理）':'教师登录（手机号+后6位密码）';
   $('#headerSub').textContent=activeTab==='teacher'?('👩‍🏫 教师模式'):(state.identity?('👤 '+state.identity.name):'高考英语 · 每日进阶');
   document.querySelectorAll('#tabbar button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
   const m=$('#main');
@@ -862,7 +867,6 @@ function viewCourse(){
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是外链导航。<b>打卡</b>页提供内置精选文章，<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
   h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-05 · 本地单文件 · 若打开后点击无反应，请确认用 Chrome/Edge 打开最新版文件</div>';
-  h+='<div class="card" style="text-align:center"><span id="homeTeacherEntry" style="font-size:12px;color:var(--muted);cursor:pointer">🧑‍🏫 教师入口</span></div>';
   return h;
 }
 
@@ -1808,7 +1812,7 @@ $('#main').addEventListener('click',e=>{
   if(e.target.id==='sumQuiz'){summaryQuiz=!summaryQuiz;render();return}
   const cn=e.target.closest('[data-cn]');
   if(cn){cn.classList.remove('hide-cn');return}
-  if(e.target.id==='homeTeacherEntry'){openTeacherLoginModal();return}
+  if(e.target.id==='teacherTopBtn'||e.target.id==='homeTeacherEntry'){openTeacherLoginModal();return}
   if(e.target.id==='pinSubmit'){
     if(teacherLoginTry($('#pinPhone').value.trim(),$('#pinInput').value.trim())){setTeacherAuth(true);render();toast('已登录教师身份，本机保持')}
     return;
@@ -1856,6 +1860,7 @@ $('#main').addEventListener('change',e=>{
   if(r!==undefined)practiceState.user['r'+r]=+e.target.value;
 });
 $('#modal').addEventListener('click',e=>{const lv=e.target.closest('[data-lv]');if(lv){openLevelContent(lv.dataset.lv,lv.dataset.lvId,lv.dataset.lvSid);return}if(e.target.id==='modal')closeModal()});
+document.querySelector('.topbar').addEventListener('click',e=>{if(e.target.id==='teacherTopBtn'){openTeacherLoginModal()}});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape')closeModal();
   if(e.key==='Enter'&&e.target.id==='pinInput')$('#pinSubmit').click();
