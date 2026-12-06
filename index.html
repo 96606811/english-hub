@@ -102,6 +102,9 @@ main{flex:1;padding:18px 16px calc(96px + env(safe-area-inset-bottom,0px))}
 .seg button.active{background:#fff;color:var(--primary);font-weight:700;box-shadow:0 1px 5px rgba(0,0,0,.06)}
 .passage{font-family:Georgia,"Times New Roman",serif;font-size:15px;line-height:2;color:#243044}
 .passage p{margin-bottom:12px}
+.read-progress{height:5px;background:var(--line);border-radius:5px;margin:10px 0 6px;overflow:hidden;position:sticky;top:0;background:#fff;z-index:1;padding-top:2px}
+.read-progress i{display:block;height:100%;width:0;background:var(--primary);transition:width .12s linear}
+.read-hint{font-size:12px;color:var(--muted);margin-bottom:10px;position:sticky;top:5px;background:#fff;z-index:1;padding:2px 0}
 .blank-input{border:0;border-bottom:2px solid var(--primary);background:#f5f7ff;border-radius:5px 5px 0 0;padding:2px 6px;font-family:inherit;font-size:14px;width:96px;text-align:center;color:var(--primary);margin:0 2px}
 .blank-input.right{border-color:var(--ok);background:#ecfdf5;color:#047857}
 .blank-input.wrong{border-color:var(--bad);background:#fef2f2;color:#b91c1c}
@@ -153,7 +156,7 @@ main{flex:1;padding:18px 16px calc(96px + env(safe-area-inset-bottom,0px))}
 .sheet-head{padding:15px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#fff;border-radius:18px 18px 0 0;z-index:2}
 .sheet-head h3{font-size:15px;flex:1;padding-right:10px}
 .close-x{border:0;background:#f1f3f9;width:30px;height:30px;border-radius:50%;font-size:18px;color:var(--sub);cursor:pointer}
-.sheet-body{padding:16px 18px calc(24px + env(safe-area-inset-bottom,0px));overflow-y:auto}
+.sheet-body{padding:16px 18px calc(24px + env(safe-area-inset-bottom,0px));overflow-y:auto;min-height:0}
 .toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);z-index:80;background:#1f2937;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.25);white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis}
 details summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--primary);list-style:none}
 details summary::-webkit-details-marker{display:none}
@@ -793,9 +796,9 @@ function viewCheckin(){
   let h=identityCard()+'<div class="card"><div class="row"><div><div class="section-title">✅ 每日打卡 <span class="tag">'+t+'</span></div><div class="hint">今日推荐 '+list.length+' 篇 · 按高考阅读量优选</div></div><div style="text-align:right"><div style="font-size:22px;font-weight:800;color:var(--primary)">'+d.checked.length+'/'+list.length+'</div><div class="hint">已打卡</div></div></div><div class="progress-wrap"><div class="progress"><i style="width:'+pct+'%"></i></div></div></div>';
   list.forEach(a=>{
     const done=d.checked.includes(a.id);
-    h+='<div class="article-card"><div class="article-top"><div style="flex:1"><div class="article-title">'+esc(a.title)+'</div><div class="article-meta"><span class="badge">'+a.topic+'</span><span>🌙 '+a.source+'</span><span>📄 '+a.words+' 词</span><span>⏱ 约 '+Math.max(1,Math.round(a.words/180))+' 分钟</span></div></div>'+(done?'<span class="badge g">已打卡</span>':'<span class="badge o">'+'★'.repeat(a.level)+'</span>')+'</div><div class="article-actions"><button class="btn ghost sm" data-act="read" data-id="'+a.id+'">📖 阅读文章</button><button class="btn primary sm" data-act="check" data-id="'+a.id+'" '+(done?'disabled':'')+'>'+(done?'✓ 已完成':'打卡 +5⭐')+'</button></div></div>';
+    h+='<div class="article-card"><div class="article-top"><div style="flex:1"><div class="article-title">'+esc(a.title)+'</div><div class="article-meta"><span class="badge">'+a.topic+'</span><span>🌙 '+a.source+'</span><span>📄 '+a.words+' 词</span><span>⏱ 约 '+Math.max(1,Math.round(a.words/180))+' 分钟</span></div></div>'+(done?'<span class="badge g">已打卡</span>':'<span class="badge o">'+'★'.repeat(a.level)+'</span>')+'</div><div class="article-actions"><button class="btn ghost sm" data-act="read" data-id="'+a.id+'">📖 阅读文章</button><button class="btn primary sm" data-act="check" data-id="'+a.id+'" '+(done?'disabled':'')+'>'+(done?'✓ 已完成':'阅读后打卡')+'</button></div></div>';
   });
-  h+='<div class="card hint">💡 完成今日全部打卡额外奖励 <b>+10 积分</b>；阅读后可在「练习」中做同篇文章的改编题。</div>';
+  h+='<div class="card hint">💡 打开文章后需向下阅读到末尾，打卡按钮才会解锁；完成今日全部打卡额外奖励 <b>+10 积分</b>。</div>';
   return h;
 }
 
@@ -1351,17 +1354,38 @@ function changePinModal(){
 }
 
 /* ======================= 阅读弹窗 ======================= */
+/* 只有把文章读到末尾才解锁打卡；短文章一屏读完则自动解锁 */
+let readUnlockedId=null;
 function openArticle(id){
   const a=ARTICLES.find(x=>x.id===id),done=day(today()).checked.includes(id);
+  if(!a){toast('文章不存在');return}
   const m=$('#modal');
-  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>'+esc(a.title)+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="article-meta" style="margin-bottom:14px"><span class="badge">'+a.topic+'</span><span class="hint">'+a.source+'</span><span class="hint">'+a.words+' 词</span></div><div class="passage">'+paras(a.passage)+'</div><button class="btn primary" id="checkInBtn" style="width:100%;margin-top:18px;padding:13px" '+(done?'disabled':'')+'>'+(done?'✓ 今日已打卡':'完成阅读并打卡 +5⭐')+'</button></div></div>';
+  readUnlockedId=null;
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>'+esc(a.title)+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="article-meta" style="margin-bottom:14px"><span class="badge">'+a.topic+'</span><span class="hint">'+a.source+'</span><span class="hint">'+a.words+' 词</span></div><div class="read-progress"><i></i></div><div class="read-hint" id="readHint">'+(done?'✓ 今日已打卡':(state.identity?'⬇️ 请向下滑动，读完整篇文章后解锁打卡':'⬇️ 请先读完整篇文章，再填写姓名学号打卡'))+'</div><div class="passage">'+paras(a.passage)+'</div><button class="btn primary" id="checkInBtn" style="width:100%;margin-top:18px;padding:13px" disabled>'+(done?'✓ 今日已打卡':'📖 请先读完整篇文章')+'</button></div></div>';
   m.classList.remove('hidden');
   $('#closeModal').onclick=closeModal;
-  $('#checkInBtn').onclick=()=>doCheckin(id);
+  if(done)return;
+  const body=m.querySelector('.sheet-body'),bar=m.querySelector('.read-progress i'),hint=$('#readHint'),btn=$('#checkInBtn');
+  const unlock=()=>{
+    if(readUnlockedId===id)return;
+    readUnlockedId=id;btn.disabled=false;btn.textContent='完成阅读并打卡 +5⭐';
+    if(hint){hint.textContent='✅ 已读完整篇，可以打卡了';hint.style.color='var(--ok)'}
+  };
+  const update=()=>{
+    const max=body.scrollHeight-body.clientHeight;
+    if(max<=4){unlock();return}
+    const p=Math.min(100,Math.round(body.scrollTop/max*100));
+    if(bar)bar.style.width=p+'%';
+    if(p>=98)unlock();
+  };
+  body.addEventListener('scroll',update,{passive:true});
+  setTimeout(update,80);
+  btn.onclick=()=>doCheckin(id);
 }
-function closeModal(){$('#modal').classList.add('hidden');$('#modal').innerHTML=''}
+function closeModal(){readUnlockedId=null;$('#modal').classList.add('hidden');$('#modal').innerHTML=''}
 
 function doCheckin(id){
+  if(readUnlockedId!==id){toast('请先把文章读到末尾再打卡');return}
   if(!state.identity){openIdentityModal();return}
   if(!ARTICLES.some(x=>x.id===id)){toast('文章不存在');return}
   const t=today(),d=day(t);
@@ -1406,7 +1430,7 @@ $('#main').addEventListener('click',e=>{
   if(e.target.id==='changePin'){changePinModal();return}
   const read=e.target.closest('[data-act="read"]'),check=e.target.closest('[data-act="check"]');
   if(read){openArticle(read.dataset.id);return}
-  if(check){doCheckin(check.dataset.id);return}
+  if(check){openArticle(check.dataset.id);return}
   const seg=e.target.closest('[data-type]');
   if(seg){practiceState.type=seg.dataset.type;practiceState.submitted=false;practiceState.user={};render();return}
   const art=e.target.closest('[data-art]');
