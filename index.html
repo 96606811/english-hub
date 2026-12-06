@@ -700,7 +700,7 @@ let teacherAuthed=loadTeacherAuth(),teacherQuery='',teacherSort='points',weekOff
 let summaryFilter='all',summaryQuiz=false;
 let practiceState={articleId:null,type:'grammar',submitted:false,result:null,user:{}};
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-function day(k){if(!state.daily[k])state.daily[k]={seconds:0,vocabSeconds:0,practiceSeconds:0,checked:[],practice:[],practiceAcc:{}};return state.daily[k]}
+function day(k){if(!state.daily[k])state.daily[k]={seconds:0,vocabSeconds:0,practiceSeconds:0,checked:[],practice:[],practiceAcc:{},practiceQFails:{},practiceSwap:{}};return state.daily[k]}
 function diffDays(a,b){return Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/86400000)}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 /* 危险对象键：作为学号/花名册键会破坏原型链 */
@@ -760,11 +760,23 @@ function assignArticles(sid,dateStr){
 /* 当前学生的专属题（无身份时用 guest，所有人一致，仅作预览） */
 function myAssignment(){
   const sid=state.identity?state.identity.sid:'guest';
-  return assignArticles(sid,today());
+  const list=assignArticles(sid,today());
+  const d=state.daily[today()];
+  // 同一道题错满 2 次自动换新文章：按 swap 映射替换关卡文章
+  if(d&&d.practiceSwap){
+    return list.map(a=>{
+      let id=a.id,guard=0;
+      while(d.practiceSwap[id]&&guard++<10){const nx=ARTICLES.find(x=>x.id===d.practiceSwap[id]);if(!nx)break;id=nx.id}
+      return id===a.id?a:(ARTICLES.find(x=>x.id===id)||a);
+    });
+  }
+  return list;
 }
 /* 练习关卡：当天专属题按顺序解锁，上一关准确率 ≥80% 才开放下一关 */
 function practiceAccOf(k,id){const d=state.daily[k];return d&&d.practiceAcc?(d.practiceAcc[id]||0):0}
 function practiceUnlocked(list,i){if(i===0)return true;const prev=list[i-1];return prev?practiceAccOf(today(),prev.id)>=80:true}
+function qFailsOf(aid,qk){const d=state.daily[today()];const m=d&&d.practiceQFails&&d.practiceQFails[aid];return (m&&m[qk])||0}
+function practiceSwappedTo(id){const d=state.daily[today()];return (d&&d.practiceSwap&&d.practiceSwap[id])||null}
 
 /* 勋章判定 */
 function checkBadges(){
@@ -826,11 +838,11 @@ function viewCheckin(){
 }
 
 function viewPractice(){
-  let h=identityCard()+'<div class="card"><div class="section-title">✍️ 题库 & 练习 <span class="tag">高考改编</span></div><div class="hint">每篇文章配套：语法填空 ×1、完形填空 ×1、阅读理解 ×1。系统每天从资料库为你分配专属题目，也可在下方自由选题。</div></div>';
+  let h=identityCard()+'<div class="card"><div class="section-title">✍️ 题库 & 练习 <span class="tag">高考改编</span></div><div class="hint">每篇文章配套：语法填空 ×1、完形填空 ×1、阅读理解 ×1。提交后自动判分：答对的题附解析，答错的题不公布正确答案。准确率 ≥80% 通过并进入下一关；未达 80% 很遗憾请重过本关；同一道题错满 2 次后，本关自动更换新文章。</div></div>';
   // 我的专属题：按学号+日期分配，每人不同、每天更换
   const assign=myAssignment(),isGuest=!state.identity;
   h+='<div class="card" style="border-left:3px solid var(--primary)"><div class="row" style="margin-bottom:6px"><div class="section-title" style="margin:0">🎯 我的专属题 <span class="tag">每天更换</span></div><span class="muted" style="font-size:11px">'+today()+'</span></div>';
-  h+='<div class="hint" style="margin-bottom:10px">'+(isGuest?'未登录，以下为预览。填写姓名学号后显示你的专属题目。':'根据学号自动分配，同一天固定、与同学不同，明天自动更换。')+' <b>按顺序解锁：上一关准确率 ≥80% 才能进入下一关。</b></div>';
+  h+='<div class="hint" style="margin-bottom:10px">'+(isGuest?'未登录，以下为预览。填写姓名学号后显示你的专属题目。':'根据学号自动分配，同一天固定、与同学不同，明天自动更换。')+' <b>按顺序解锁：上一关准确率 ≥80% 才能进入下一关；低于 80% 会被打回重做。</b></div>';
   assign.forEach((a,i)=>{
     const cur=practiceState.articleId===a.id,unlocked=practiceUnlocked(assign,i),acc=practiceAccOf(today(),a.id);
     h+='<div class="row" style="padding:8px 0;border-bottom:1px dashed var(--line)"><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">'+(unlocked?'':'🔒 ')+esc(a.title)+'</div><div class="hint" style="font-size:11px">'+a.topic+' · '+a.words+' 词'+(a.date?' · '+a.date:'')+(acc?' · 今日最佳 '+acc+'%':'')+'</div></div><button class="btn '+(cur?'primary':'ghost')+' sm" data-act="doassign" data-id="'+a.id+'" '+(unlocked?'':'disabled')+'>'+(unlocked?(cur?'✓ 正在做':'去做题'):'🔒 未解锁')+'</button></div>';
@@ -850,8 +862,10 @@ function viewPractice(){
   const a=ARTICLES.find(x=>x.id===practiceState.articleId);
   const ty=practiceState.type;
   if(practiceState.submitted){
-    const r=practiceState.result;
-    h+='<div class="result-box"><div class="result-score">'+r.correct+' / '+r.total+'</div><div class="hint">'+ (r.correct===r.total?'🎉 满分！额外 +5 积分':'继续加油，查看下方解析') +'</div></div>';
+    const r=practiceState.result,pct=r.total?Math.round(r.correct/r.total*100):0;
+    h+='<div class="result-box"><div class="result-score">'+r.correct+' / '+r.total+'</div>'+(r.passed
+      ?'<div class="hint">'+(r.correct===r.total?'🎉 满分通过！额外 +5 积分':'✅ 通过（'+pct+'% ≥80%）')+'<br><b>🎓 恭喜你通过本关，请进入下一关。</b></div>'
+      :'<div class="hint" style="color:var(--accent);font-weight:700">❌ 准确率 '+pct+'% 未达 80%，很遗憾请重过本关（本次不计完成奖励）'+(r.swapped?'<br>🔁 同一道题已错 2 次，本关自动更换新文章':'')+'</div>')+'</div>';
   }
   h+='<div class="card"><div class="row" style="margin-bottom:10px"><div class="section-title" style="margin:0">'+esc(a.title)+'</div><span class="badge">'+a.topic+'</span></div>';
   if(ty==='grammar')h+=renderGrammar(a);
@@ -859,8 +873,8 @@ function viewPractice(){
   else h+=renderReading(a);
   h+='</div>';
   if(practiceState.submitted)h+=renderExplanations(a,ty);
-  if(!practiceState.submitted)h+='<button class="btn primary" id="submitPractice" style="width:100%;padding:13px">提交答案 · 自动对答案并解析 +10⭐</button>';
-  else h+='<button class="btn ghost" id="resetPractice" style="width:100%;padding:12px">再做一篇 / 换题</button>';
+  if(!practiceState.submitted)h+='<button class="btn primary" id="submitPractice" style="width:100%;padding:13px">提交答案 · 自动对答案并解析（≥80% 通过）</button>';
+  else h+='<button class="btn '+(practiceState.result&&practiceState.result.passed?'ghost':'primary')+'" id="resetPractice" style="width:100%;padding:12px">'+(practiceState.result&&practiceState.result.passed?'再做一篇 / 换题':(practiceState.result&&practiceState.result.swapped?'▶ 开始新文章':'🔄 立即重做本关（需 ≥80% 通过）'))+'</button>';
   return h;
 }
 
@@ -914,20 +928,27 @@ function renderExplanations(a,ty){
   }else if(ty==='cloze'){
     a.cloze.a.forEach((ans,i)=>{
       const raw=u['c'+(i+1)],opts=a.cloze.options[i];
-      items.push({no:i+1,ok:raw==ans,user:raw==null?'（未选）':'ABCD'[raw]+'. '+opts[raw],right:'ABCD'[ans]+'. '+opts[ans],exp:a.cloze.exp[i]});
+      items.push({no:i+1,ok:raw==ans,user:(raw==null||raw<0)?'（未选）':'ABCD'[raw]+'. '+opts[raw],right:'ABCD'[ans]+'. '+opts[ans],exp:a.cloze.exp[i]});
     });
   }else{
     a.reading.q.forEach((q,i)=>{
       const raw=u['r'+i];
-      items.push({no:i+1,ok:raw==q.a,user:raw==null?'（未选）':'ABCD'[raw]+'. '+q.o[raw],right:'ABCD'[q.a]+'. '+q.o[q.a],exp:q.exp,q:q.q});
+      items.push({no:i+1,ok:raw==q.a,user:(raw==null||raw<0)?'（未选）':'ABCD'[raw]+'. '+q.o[raw],right:'ABCD'[q.a]+'. '+q.o[q.a],exp:q.exp,q:q.q});
     });
   }
   const right=items.filter(x=>x.ok).length;
-  let h='<div class="card" id="answerReview"><div class="section-title">📝 答案与解析 <span class="tag">答对 '+right+'/'+items.length+'</span></div>';
+  const qpre=ty==='grammar'?'g':(ty==='cloze'?'c':'r');
+  let h='<div class="card" id="answerReview"><div class="section-title">📝 答案与解析 <span class="tag">答对 '+right+'/'+items.length+'</span></div><div class="hint" style="margin-bottom:6px">答对的题目附解析；答错的题目不公布正确答案。</div>';
   items.forEach(x=>{
+    const qf=qFailsOf(a.id,qpre+x.no);
     h+='<div class="exp-row"><div class="exp-head"><span class="exp-no">'+x.no+'</span><span class="badge '+(x.ok?'g':'o')+'">'+(x.ok?'正确':'错误')+'</span>'+(x.q?'<span class="exp-q">'+esc(x.q)+'</span>':'')+'</div>';
-    h+='<div class="exp-text">'+(x.ok?'答案：':'你的答案：<b>'+esc(x.user)+'</b>　正确答案：')+'<b style="color:var(--ok)">'+esc(x.right)+'</b></div>';
-    h+='<div class="exp-text">'+esc(x.exp||'')+'</div></div>';
+    if(x.ok){
+      h+='<div class="exp-text">答案：<b style="color:var(--ok)">'+esc(x.right)+'</b></div>';
+      h+='<div class="exp-text">'+esc(x.exp||'')+'</div>';
+    }else{
+      h+='<div class="exp-text">你的答案：<b>'+esc(x.user)+'</b>　<span class="muted">未答对，暂不公布正确答案与解析。'+(qf>=2?'⚠ 该题已错 2 次，本关将更换新文章。':(qf===1?'⚠ 该题已错 1 次，再错一次将更换新文章。':''))+'</span></div>';
+    }
+    h+='</div>';
   });
   h+='</div>';
   return h;
@@ -938,23 +959,38 @@ function submitPractice(){
   if(!state.identity){openIdentityModal();return}
   const a=ARTICLES.find(x=>x.id===practiceState.articleId),ty=practiceState.type;
   let total=0,correct=0;
+  let wrongKeys=[];
   if(ty==='grammar'){
     total=10;
-    a.grammar.a.forEach((ans,i)=>{const u=(practiceState.user['g'+(i+1)]||'').trim().toLowerCase();if(ans.some(x=>x.toLowerCase()===u))correct++});
+    a.grammar.a.forEach((ans,i)=>{const u=(practiceState.user['g'+(i+1)]||'').trim().toLowerCase();if(ans.some(x=>x.toLowerCase()===u))correct++;else wrongKeys.push('g'+(i+1))});
   }else if(ty==='cloze'){
     total=15;
-    a.cloze.a.forEach((ans,i)=>{if(practiceState.user['c'+(i+1)]==ans)correct++});
+    a.cloze.a.forEach((ans,i)=>{if(practiceState.user['c'+(i+1)]==ans)correct++;else wrongKeys.push('c'+(i+1))});
   }else{
     total=a.reading.q.length;
-    a.reading.q.forEach((q,i)=>{if(practiceState.user['r'+i]==q.a)correct++});
+    a.reading.q.forEach((q,i)=>{if(practiceState.user['r'+i]==q.a)correct++;else wrongKeys.push('r'+(i+1))});
   }
   state.totalCorrect+=correct;state.totalQuestions+=total;
   state.practiceByType[ty]++;
-  const d=day(today()),acc=Math.round(correct/total*100);d.practice.push({articleId:a.id,type:ty,correct,total});if(!d.practiceAcc)d.practiceAcc={};d.practiceAcc[a.id]=Math.max(d.practiceAcc[a.id]||0,acc);
+  const d=day(today()),acc=Math.round(correct/total*100);d.practice.push({articleId:a.id,type:ty,correct,total});if(!d.practiceAcc)d.practiceAcc={};const prevAcc=d.practiceAcc[a.id]||0;d.practiceAcc[a.id]=Math.max(prevAcc,acc);
   if(correct===total)state.perfect=true;
-  addPoints(10,'完成练习');
-  if(correct===total)addPoints(5,'满分奖励');
-  practiceState.submitted=true;practiceState.result={correct,total};
+  const passed=acc>=80;
+  let swapped=false;
+  if(!passed){
+    if(!d.practiceQFails)d.practiceQFails={};
+    const qm=d.practiceQFails[a.id]||(d.practiceQFails[a.id]={});
+    wrongKeys.forEach(k=>{qm[k]=(qm[k]||0)+1});
+    if(wrongKeys.some(k=>qm[k]>=2)){ // 同一道题错满 2 次：本关更换新文章
+      if(!d.practiceSwap)d.practiceSwap={};
+      const used=new Set(myAssignment().map(x=>x.id));
+      used.add(a.id);
+      Object.keys(d.practiceSwap).forEach(k=>{used.add(k);used.add(d.practiceSwap[k])});
+      const cand=library().find(x=>!used.has(x.id));
+      if(cand){d.practiceSwap[a.id]=cand.id;swapped=true;practiceState.articleId=cand.id;}
+    }
+  }
+  if(passed&&prevAcc<80){addPoints(10,'练习通过 ≥80%');if(correct===total)addPoints(5,'满分奖励');}
+  practiceState.submitted=true;practiceState.result={correct,total,passed:passed,swapped:swapped};
   checkBadges();save();render();
   setTimeout(()=>{const r=$('#answerReview');if(r)r.scrollIntoView({behavior:'smooth',block:'start'});else $('#main').scrollIntoView({behavior:'smooth',block:'start'})},60);
 }
@@ -1118,7 +1154,7 @@ function viewPoints(){
   h+='<div class="card"><div class="section-title">🎁 积分兑换 <span class="tag">'+state.points+' 可用</span></div>';
   REWARDS.forEach(r=>{const done=state.redeemed.includes(r.id);h+='<div class="reward"><div class="reward-ic">'+r.ic+'</div><div class="reward-info"><div class="reward-nm">'+r.n+'</div><div class="reward-desc">'+r.d+'</div></div><button class="btn sm '+(done?'ghost':'primary')+'" data-redeem="'+r.id+'" '+(done?'disabled':'')+'>'+(done?'已兑换':r.cost+'⭐')+'</button></div>'});
   h+='</div>';
-  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡一篇文章：<b>+5</b><br>• 完成今日全部打卡：<b>+10</b><br>• 完成一套练习：<b>+10</b><br>• 练习满分：额外 <b>+5</b><br>• 解锁勋章：按勋章标注积分<br>• 兑换奖励会扣除相应积分</div></div>';
+  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡一篇文章：<b>+5</b><br>• 完成今日全部打卡：<b>+10</b><br>• 练习 ≥80% 首次通过：<b>+10</b>（未达 80% 打回重做、不计奖励）<br>• 练习满分：额外 <b>+5</b>（随首次通过发放）<br>• 解锁勋章：按勋章标注积分<br>• 兑换奖励会扣除相应积分</div></div>';
   if(state.redeemed.length)h+='<div class="card"><div class="section-title">🧾 兑换记录</div>'+state.redeemed.map(id=>{const r=REWARDS.find(x=>x.id===id);return '<div class="hint">'+r.ic+' '+r.n+' · '+r.cost+'⭐</div>'}).join('')+'</div>';
   return h;
 }
@@ -1251,7 +1287,9 @@ function sortVal(s){
   return s.points||0;
 }
 function rosterRows(){
-  let list=Object.values(state.roster);
+  const all=Object.values(state.roster);
+  const nameCnt={};all.forEach(s=>{const n=(s.identity&&s.identity.name)||'';if(n)nameCnt[n]=(nameCnt[n]||0)+1});
+  let list=all;
   if(teacherQuery)list=list.filter(s=>s.identity&&((s.identity.name||'').indexOf(teacherQuery)>=0||(s.identity.sid||'').indexOf(teacherQuery)>=0));
   list.sort((a,b)=>sortVal(b)-sortVal(a));
   if(!list.length)return '<div class="hint">暂无学生数据。学生完成打卡或练习后会自动出现在这里。</div>';
@@ -1267,7 +1305,8 @@ function rosterRows(){
     const vMk=Object.entries(vb.mistakes||{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]).join('、');
     const vAcc=vb.hit+vb.miss?Math.round(vb.hit/(vb.hit+vb.miss)*100):0;
     const vMin=Math.round((s.vocabSeconds||0)/60),pMin=Math.round((s.practiceSeconds||0)/60),rMin=Math.max(0,Math.round((s.totalSeconds||0)/60)-vMin-pMin);
-    h+='<div class="stu-row" data-student="'+esc(id.sid||'')+'"><div class="row"><div><b>'+esc(id.name||'未命名')+'</b> <span class="muted" style="font-size:11px">'+esc(id.sid||'')+'</span></div><span class="badge '+(tc?'g':'')+'">'+(tc?'今日已打卡 '+tc+' 篇':'今日未打卡')+'</span></div><div class="stu-meta"><span>打卡 '+cd+' 天</span><span>练习 '+acc+'% · 词汇 '+vAcc+'%</span><span>用时 词'+vMin+'分/练'+pMin+'分/读'+rMin+'分</span><span>'+(s.points||0)+'⭐</span><span>🎯词汇 '+vCleared+'/'+vTotal+' · '+Math.round(vb.merit||0)+'战功</span>'+(vMk?'<span>常错:'+esc(vMk)+'</span>':'')+'</div>'+(first?'<div class="hint" style="font-size:11px;margin-top:4px">今日专属题：'+esc(first.title)+'</div>':'')+'</div>';
+    const dupN=nameCnt[id.name||'']||0;
+    h+='<div class="stu-row" data-student="'+esc(id.sid||'')+'"><div class="row"><div><b>'+esc(id.name||'未命名')+'</b> <span class="muted" style="font-size:11px">'+esc(id.sid||'')+'</span>'+(dupN>1?' <span class="badge o" title="同名不同学号视为不同人员，删除请进入详情确认">重名 ×'+dupN+'</span>':'')+'</div><span class="badge '+(tc?'g':'')+'">'+(tc?'今日已打卡 '+tc+' 篇':'今日未打卡')+'</span></div><div class="stu-meta"><span>打卡 '+cd+' 天</span><span>练习 '+acc+'% · 词汇 '+vAcc+'%</span><span>用时 词'+vMin+'分/练'+pMin+'分/读'+rMin+'分</span><span>'+(s.points||0)+'⭐</span><span>🎯词汇 '+vCleared+'/'+vTotal+' · '+Math.round(vb.merit||0)+'战功</span>'+(vMk?'<span>常错:'+esc(vMk)+'</span>':'')+'</div>'+(first?'<div class="hint" style="font-size:11px;margin-top:4px">今日专属题：'+esc(first.title)+'</div>':'')+'</div>';
   });
   return h;
 }
@@ -1302,7 +1341,7 @@ function openStudentDetail(sid){
   const s=state.roster[sid];if(!s)return;
   const id=s.identity||{},days=Object.keys(s.daily||{}).sort().reverse();
   let h='<div class="sheet"><div class="sheet-head"><h3>'+esc(id.name||'学生')+' · '+esc(id.sid||'')+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
-  h+='<div class="card"><div class="row" style="flex-wrap:wrap;gap:8px"><div class="hint" style="margin:0;flex:1;min-width:140px">当前学号：<b>'+esc(id.sid||'—')+'</b></div><button class="btn ghost sm" id="editSidBtn">✏️ 修改学号</button></div></div>';
+  h+='<div class="card"><div class="row" style="flex-wrap:wrap;gap:8px"><div class="hint" style="margin:0;flex:1;min-width:140px">当前学号：<b>'+esc(id.sid||'—')+'</b></div><button class="btn ghost sm" id="editSidBtn">✏️ 修改学号</button><button class="btn ghost sm" id="delStudentBtn" style="color:var(--accent)">🗑 删除学生</button></div><div class="hint" style="margin-top:6px">同名不同学号视为不同人员；删除会连同云端记录一起移除，不可恢复。</div></div>';
   h+='<div class="grid3"><div class="card stat-card"><div class="stat-num">'+(s.points||0)+'</div><div class="stat-unit">积分</div></div><div class="card stat-card"><div class="stat-num">'+(s.totalQuestions?Math.round(s.totalCorrect/s.totalQuestions*100):0)+'%</div><div class="stat-unit">正确率</div></div><div class="card stat-card"><div class="stat-num">'+days.filter(k=>(s.daily[k].checked||[]).length).length+'</div><div class="stat-unit">打卡天数</div></div></div>';
   const svb=vocabAgg(s.vocab);
   const svAcc=svb.hit+svb.miss?Math.round(svb.hit/(svb.hit+svb.miss)*100):0;
@@ -1321,7 +1360,15 @@ function openStudentDetail(sid){
   const vMs=Object.entries(vb.mistakes||{}).sort((a,b)=>b[1]-a[1]).slice(0,20).map(([w,c])=>'<span>'+esc(w)+' <b>×'+c+'</b></span>').join('');
   h+='<div class="card"><div class="section-title">🎯 词汇训练 <span class="tag">'+Math.round(vb.merit||0)+' 战功 · 基础+进阶</span></div><div class="hint" style="margin-bottom:6px">已通关 '+vSectors.length+'/'+vocabTotal()+' 个区域'+(vSectors?' · '+vSectors:'')+'</div>'+(vMs?'<div class="hint" style="margin-bottom:4px">错词/错题本</div><div class="v-mistakes">'+vMs+'</div>':'<div class="hint">暂无错词记录</div>')+'</div>';
   const mine=assignArticles(id.sid||'',today());
-  h+='<div class="card"><div class="section-title">🎯 今日专属题 <span class="tag">每天更换</span></div>'+(mine.length?mine.map((a,i)=>'<div class="hint" style="padding:4px 0;font-size:12px">'+(i+1)+'. '+esc(a.title)+' <span class="muted">· '+a.topic+'</span></div>').join(''):'<div class="hint">暂无资料库文章</div>')+'</div>';
+  h+='<div class="card"><div class="section-title">🎯 今日专属题 <span class="tag">每天更换 · 点击查看内容</span></div>'+(mine.length?mine.map((a,i)=>{
+    const acc=practiceAccOf(today(),a.id);
+    return '<div class="row" style="padding:5px 0;border-bottom:1px dashed var(--line)"><div style="flex:1;min-width:0;font-size:12px">第 '+(i+1)+' 关 · '+esc(a.title)+(acc?' · 今日最佳 '+acc+'%':'')+'</div><button class="btn ghost sm" data-lv="art" data-lv-id="'+esc(a.id)+'">📄 查看内容</button></div>';
+  }).join(''):'<div class="hint">暂无资料库文章</div>')+'</div>';
+  const secs=vocabSectorList();
+  h+='<div class="card"><div class="section-title">🕹 词汇关卡 <span class="tag">'+secs.length+' 个区域 · 点击看词表与进度</span></div><div class="row" style="flex-wrap:wrap;gap:6px">'+secs.map(sc=>{
+    const acc=teacherSectorAcc(s,sc.k);
+    return '<button class="btn ghost sm" data-lv="vocab" data-lv-id="'+esc(sc.k)+'" data-lv-sid="'+esc(id.sid||'')+'">'+esc(sc.no)+' '+(acc>=80?'✅':'🔒')+' '+acc+'%</button>';
+  }).join('')+'</div></div>';
   h+='<div class="card"><div class="section-title">📝 练习记录</div>';
   const rec=days.flatMap(k=>(s.daily[k].practice||[]).map(p=>({k,...p}))).slice(0,8);
   if(!rec.length)h+='<div class="hint">暂无练习记录</div>';
@@ -1329,6 +1376,28 @@ function openStudentDetail(sid){
   h+='</div></div></div>';
   const m=$('#modal');m.innerHTML=h;m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
   $('#editSidBtn').onclick=()=>openSidEditModal(sid);
+  $('#delStudentBtn').onclick=()=>deleteStudentConfirm(sid);
+}
+function deleteStudentConfirm(sid){
+  if(!teacherAuthed)return;
+  const s=state.roster[sid];if(!s)return;
+  const nm=(s.identity&&s.identity.name)||sid;
+  if(!confirm('确定删除学生「'+nm+' · '+sid+'」吗？\n其全部学习记录将被移除，云端记录同步删除。此操作不可恢复！'))return;
+  deleteStudent(sid);
+}
+function deleteStudent(sid){
+  if(!teacherAuthed){toast('仅教师可删除学生');return}
+  if(!state.roster[sid])return;
+  clearTimeout(_cloudTimer);
+  delete state.roster[sid];
+  if(state.identity&&state.identity.sid===sid){state.identity=null;practiceState.articleId=null;practiceState.submitted=false;practiceState.user={};practiceState.result=null;}
+  try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
+  closeModal();render();
+  toast('已删除学生 '+sid+(cloudReady()?'，正在删除云端记录…':'（云端未配置，仅删本机）'));
+  if(!cloudReady())return;
+  fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?sid=eq.'+encodeURIComponent(sid),{method:'DELETE',headers:cloudHeaders({'Prefer':'return=minimal'})})
+    .then(r=>{cloudState=r.ok?'on':'error';toast(r.ok?'云端记录已删除':'云端删除失败：请点「刷新云端」核对')})
+    .catch(()=>{cloudState='error';toast('云端删除失败：请点「刷新云端」核对')});
 }
 function openSidEditModal(oldSid){
   if(!teacherAuthed)return;
@@ -1365,6 +1434,45 @@ function saveSidChange(oldSid,newSid){
     cloudState=ok?'on':'error';
     toast(ok?'学号已同步云端':'本地已改，云端同步失败：请点「刷新云端」核对');
   });
+}
+/* 教师查看关卡内容：练习关=文章全文+题目答案；词汇关=区域词表与学生进度 */
+function teacherSectorAcc(s,k){
+  const v=(s&&s.vocab&&s.vocab.basic)||s.vocab||{};
+  if(v.bestAcc&&typeof v.bestAcc[k]==='number')return v.bestAcc[k];
+  const r=v.best&&v.best[k];
+  return r==='S'||r==='A'?95:(r==='B'?80:0);
+}
+function vocabSectorList(){
+  if(typeof UNITS==='undefined')return[];
+  return Object.keys(UNITS).map(k=>({k:k,no:UNITS[k].no,en:UNITS[k].en,cn:UNITS[k].cn,n:UNITS[k].words.length}));
+}
+function openLevelContent(kind,id,sid){
+  if(!teacherAuthed)return;
+  const m=$('#modal');
+  if(kind==='art'){
+    const a=ARTICLES.find(x=>x.id===id);if(!a)return;
+    let h='<div class="sheet"><div class="sheet-head"><h3>📄 关卡内容 · '+esc(a.title)+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
+    h+='<div class="hint" style="margin-bottom:8px">'+esc(a.topic||'')+(a.date?' · '+esc(a.date):'')+' · '+(a.words||'')+' 词</div>';
+    h+='<div class="passage">'+paras(a.passage)+'</div>';
+    if(a.grammar)h+='<div class="section-title" style="margin-top:14px">语法填空 · 教师答案（10 空）</div>'+a.grammar.a.map((ans,i)=>'<div class="hint" style="padding:3px 0">'+(i+1)+'. <b>'+ans.map(esc).join(' / ')+'</b>　<span class="muted">'+esc((a.grammar.exp&&a.grammar.exp[i])||'')+'</span></div>').join('');
+    if(a.cloze)h+='<div class="section-title" style="margin-top:14px">完形填空 · 教师答案（'+a.cloze.a.length+' 题）</div>'+a.cloze.a.map((ans,i)=>'<div class="hint" style="padding:3px 0">'+(i+1)+'. <b>'+'ABCD'[ans]+'</b> '+esc((a.cloze.options[i]||[])[ans]||'')+'　<span class="muted">'+esc((a.cloze.exp&&a.cloze.exp[i])||'')+'</span></div>').join('');
+    if(a.reading)h+='<div class="section-title" style="margin-top:14px">阅读理解 · 教师答案（'+a.reading.q.length+' 题）</div>'+a.reading.q.map((q,i)=>'<div class="hint" style="padding:4px 0">'+(i+1)+'. '+esc(q.q)+'<br><b>'+'ABCD'[q.a]+'</b> '+esc(q.o[q.a])+'　<span class="muted">'+esc(q.exp||'')+'</span></div>').join('');
+    h+='</div></div>';
+    m.innerHTML=h;m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
+    return;
+  }
+  if(kind==='vocab'){
+    const src=(typeof UNITS!=='undefined'&&UNITS[id])?UNITS[id]:((typeof UNITS_ADV!=='undefined'&&UNITS_ADV[id])?UNITS_ADV[id]:null);
+    if(!src)return;
+    const s=(sid&&state.roster[sid])||{};
+    const acc=teacherSectorAcc(s,id);
+    let h='<div class="sheet"><div class="sheet-head"><h3>🎯 词汇关卡 · '+esc(src.no||id)+' '+esc(src.en||'')+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
+    h+='<div class="hint" style="margin-bottom:8px">'+esc(src.cn||'')+' · 共 '+src.words.length+' 词'+(sid?' · 该生最佳准确率 '+acc+'%'+(acc>=80?'（已达 80%）':'（未达 80%）'):'')+'</div>';
+    h+=src.words.map((w,i)=>'<div class="hint" style="padding:3px 0;font-size:13px">'+(i+1)+'. <b>'+esc(w[0])+'</b>'+(w[1]?' <span class="muted">['+esc(w[1])+']</span>':'')+' — '+esc(w[2])+'</div>').join('');
+    h+='</div></div>';
+    m.innerHTML=h;m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
+    return;
+  }
 }
 function openImportModal(){
   const m=$('#modal');
@@ -1522,7 +1630,7 @@ $('#main').addEventListener('change',e=>{
   const r=e.target.dataset.r;
   if(r!==undefined)practiceState.user['r'+r]=+e.target.value;
 });
-$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+$('#modal').addEventListener('click',e=>{const lv=e.target.closest('[data-lv]');if(lv){openLevelContent(lv.dataset.lv,lv.dataset.lvId,lv.dataset.lvSid);return}if(e.target.id==='modal')closeModal()});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape')closeModal();
   if(e.key==='Enter'&&e.target.id==='pinInput')$('#pinSubmit').click();
