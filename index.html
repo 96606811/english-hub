@@ -650,6 +650,26 @@ function cloudPush(){
     }).then(r=>{cloudState=r.ok?'on':'error'}).catch(()=>{cloudState='error'});
   },800);
 }
+/* 教师改学号：先删云端旧 sid 行，再写新 sid 行，避免旧记录复活 */
+async function cloudRenameSid(oldSid,newSid,snap){
+  if(!cloudReady())return true;
+  const ts=new Date().toISOString();
+  const payload={sid:newSid,name:((snap.identity&&snap.identity.name)||''),data:Object.assign({},snap,{updated_at:ts}),updated_at:ts};
+  let delOk=true;
+  try{
+    const dr=await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?sid=eq.'+encodeURIComponent(oldSid),{method:'DELETE',headers:cloudHeaders({'Prefer':'return=minimal'})});
+    delOk=dr.ok;
+  }catch(e){delOk=false}
+  try{
+    const pr=await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?on_conflict=sid',{
+      method:'POST',
+      headers:cloudHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),
+      body:JSON.stringify(payload)
+    });
+    if(!pr.ok)return false;
+  }catch(e){return false}
+  return delOk;
+}
 async function cloudPull(){
   if(!cloudReady())return 0;
   cloudState='syncing';
@@ -1282,6 +1302,7 @@ function openStudentDetail(sid){
   const s=state.roster[sid];if(!s)return;
   const id=s.identity||{},days=Object.keys(s.daily||{}).sort().reverse();
   let h='<div class="sheet"><div class="sheet-head"><h3>'+esc(id.name||'学生')+' · '+esc(id.sid||'')+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
+  h+='<div class="card"><div class="row" style="flex-wrap:wrap;gap:8px"><div class="hint" style="margin:0;flex:1;min-width:140px">当前学号：<b>'+esc(id.sid||'—')+'</b></div><button class="btn ghost sm" id="editSidBtn">✏️ 修改学号</button></div></div>';
   h+='<div class="grid3"><div class="card stat-card"><div class="stat-num">'+(s.points||0)+'</div><div class="stat-unit">积分</div></div><div class="card stat-card"><div class="stat-num">'+(s.totalQuestions?Math.round(s.totalCorrect/s.totalQuestions*100):0)+'%</div><div class="stat-unit">正确率</div></div><div class="card stat-card"><div class="stat-num">'+days.filter(k=>(s.daily[k].checked||[]).length).length+'</div><div class="stat-unit">打卡天数</div></div></div>';
   const svb=vocabAgg(s.vocab);
   const svAcc=svb.hit+svb.miss?Math.round(svb.hit/(svb.hit+svb.miss)*100):0;
@@ -1307,6 +1328,43 @@ function openStudentDetail(sid){
   rec.forEach(r=>{h+='<div class="row" style="padding:7px 0;border-bottom:1px dashed var(--line)"><div style="font-size:12px">'+esc(r.k)+' · '+({grammar:'语法填空',cloze:'完形填空',reading:'阅读理解'}[r.type]||r.type)+'</div><span class="badge '+(r.correct===r.total?'g':'o')+'">'+r.correct+'/'+r.total+'</span></div>'});
   h+='</div></div></div>';
   const m=$('#modal');m.innerHTML=h;m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
+  $('#editSidBtn').onclick=()=>openSidEditModal(sid);
+}
+function openSidEditModal(oldSid){
+  if(!teacherAuthed)return;
+  const s=state.roster[oldSid];if(!s)return;
+  const id=s.identity||{},old=id.sid||oldSid;
+  const m=$('#modal');
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>✏️ 修改学号</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">'
+    +'<div class="hint" style="margin-bottom:12px">学生：<b>'+esc(id.name||'未命名')+'</b> · 原学号：<b>'+esc(old)+'</b></div>'
+    +'<div style="margin-bottom:8px"><div class="hint" style="margin-bottom:5px">新学号</div><input id="newSidInput" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入新学号" value="'+esc(old)+'"></div>'
+    +'<div class="hint" style="margin-bottom:12px">修改后该学生的学习记录、积分和勋章全部保留；「专属题」会按新学号重新分配。云端会同步删除旧学号记录并写入新记录。若其他设备有新学生，请先点「刷新云端」再修改，避免学号重复。</div>'
+    +'<button class="btn primary" id="sidSave" style="width:100%;padding:12px">保存新学号</button></div></div>';
+  m.classList.remove('hidden');
+  $('#closeModal').onclick=closeModal;
+  $('#sidSave').onclick=()=>saveSidChange(oldSid,$('#newSidInput').value.trim());
+}
+function saveSidChange(oldSid,newSid){
+  if(!teacherAuthed){toast('仅教师可修改学号');return}
+  if(!newSid||badKey(newSid)){toast('学号不合法');return}
+  if(newSid===oldSid){closeModal();toast('学号未改变');return}
+  if(state.roster[newSid]){toast('该学号已存在，请先处理重复学生');return}
+  const s=state.roster[oldSid];if(!s){toast('学生不存在');return}
+  clearTimeout(_cloudTimer);
+  const snap=JSON.parse(JSON.stringify(s));
+  snap.identity=Object.assign({},snap.identity||{name:''},{sid:newSid});
+  snap.lastActive=new Date().toISOString();
+  delete state.roster[oldSid];
+  state.roster[newSid]=snap;
+  if(state.identity&&state.identity.sid===oldSid)state.identity=Object.assign({},state.identity,{sid:newSid});
+  try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
+  closeModal();render();
+  if(!cloudReady()){toast('学号已改为 '+newSid+'（云端未配置，仅本机生效）');return}
+  toast('学号已改为 '+newSid+'，正在同步云端…');
+  cloudRenameSid(oldSid,newSid,snap).then(ok=>{
+    cloudState=ok?'on':'error';
+    toast(ok?'学号已同步云端':'本地已改，云端同步失败：请点「刷新云端」核对');
+  });
 }
 function openImportModal(){
   const m=$('#modal');
@@ -1469,6 +1527,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape')closeModal();
   if(e.key==='Enter'&&e.target.id==='pinInput')$('#pinSubmit').click();
   if(e.key==='Enter'&&e.target.id==='idSid')$('#saveIdentity').click();
+  if(e.key==='Enter'&&e.target.id==='newSidInput')$('#sidSave').click();
 });
 
 /* 教师入口：数据页「数据管理」→ 教师后台；另保留连点 Logo 4 次、网址 ?teacher=1 两种方式 */
