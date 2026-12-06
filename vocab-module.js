@@ -264,8 +264,8 @@ function vSelectHTML(){
     '<div class="v-merit"><b>'+vMeritAll()+'</b><small>战功</small></div></div>';
   const ms=[];["S","A","B","C"].forEach(k=>{if(v.medals[k])ms.push(VMEDAL[k].i+" "+VMEDAL[k].n+" ×"+v.medals[k])});
   if(ms.length)h+='<div class="v-medals">'+ms.map(x=>"<span>"+x+"</span>").join("")+'</div>';
-  // 教师登录窗口（词汇闯关页内入口；topbar 也有）
-  h+='<div style="margin-top:10px;text-align:center"><span data-vact="teacher" style="font-size:12px;color:#9fb386;cursor:pointer;text-decoration:underline dotted">'+(window.__teacherAuth==="1"?"👩‍🏫 教师中心（点击管理）":"🧑‍🏫 教师登录")+'</span></div>';
+  // 教师登录窗口（词汇闯关页内入口，仅未登录时显示；已登录走顶栏教师中心）
+  if(window.__teacherAuth!=="1")h+='<div style="margin-top:10px;text-align:center"><span data-vact="teacher" style="font-size:12px;color:#9fb386;cursor:pointer;text-decoration:underline dotted">🧑‍🏫 教师登录</span></div>';
   const mk=Object.entries(v.mistakes).sort((a,b)=>b[1]-a[1]).slice(0,10);
   if(mk.length)h+='<div style="margin-top:10px"><div class="v-meta" style="margin-bottom:4px">⚠ 常错（点击听发音复习）</div><div class="v-mistakes">'+mk.map(([w,c])=>'<span data-vact="rev" data-w="'+esc(w)+'">'+esc(w)+' ×'+c+'</span>').join("")+'</div></div>';
   h+='</div>';
