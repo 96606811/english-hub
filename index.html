@@ -857,8 +857,8 @@ function checkBadges(){
 /* ======================= 各模块渲染 ======================= */
 function render(){
   $('#headerPoints').textContent=state.points;
-  $('#idSwitch').textContent=state.identity?('👤 '+String(state.identity.name||'').slice(0,4)):(teacherAuthed?'👩‍🏫':'👤');
-  $('#idSwitch').title=state.identity?('当前：'+state.identity.name+' · '+state.identity.sid+'（点击切换身份）'):(teacherAuthed?'当前：教师身份（点击切换身份）':'点击选择身份登录');
+  $('#idSwitch').textContent='🏠 '+(state.identity?('👤 '+String(state.identity.name||'').slice(0,4)):(teacherAuthed?'👩‍🏫':'身份'));
+  $('#idSwitch').title=state.identity?('返回首页 · 当前：'+state.identity.name+' · '+state.identity.sid):(teacherAuthed?'返回首页 · 当前：教师身份':'返回首页 · 选择身份登录');
   $('#teacherTopBtn').textContent=teacherAuthed?'👩‍🏫 教师中心':'🧑‍🏫 教师登录';
   $('#teacherTopBtn').title=teacherAuthed?'当前：教师身份已登录（点击管理）':'教师登录';
   $('#headerSub').textContent=activeTab==='teacher'?('👩‍🏫 教师模式'):(state.identity?('👤 '+state.identity.name):(teacherAuthed?'👩‍🏫 教师模式':'高考英语 · 每日进阶'));
@@ -1460,7 +1460,10 @@ function drawLoginPage(){
   const lp=$('#loginPage');
   let h='<div class="lp-card">';
   h+='<div class="lp-brand"><div class="lp-logo">E</div><div><div class="lp-title">英语学习台</div><div class="lp-sub">高考英语 · 每日进阶</div></div></div>';
-  if(loginMode==='switch')h+='<div class="lp-cur">当前：'+loginCurText()+'</div>';
+  if(loginMode==='switch'){
+    h+='<div class="lp-cur">🏠 身份选择首页 · 当前：'+loginCurText()+'</div>';
+    h+='<button class="btn primary" id="lpHomeBack" style="width:100%;margin-top:8px">✅ 继续使用当前身份 · 返回应用</button>';
+  }
   h+='<div class="lp-roles"><button class="lp-role'+(loginRole==='student'?' on':'')+'" id="lpStuTab">👨‍🎓 学生登录</button><button class="lp-role'+(loginRole==='teacher'?' on':'')+'" id="lpTeaTab">👩‍🏫 教师登录</button></div>';
   if(loginRole==='student'){
     h+='<div class="lp-form"><div class="hint" style="margin-bottom:12px">学生账号为姓名+学号（手册 7.1）：填写后即可打卡和练习，学习记录自动关联并上传云端，教师可查看。</div>';
@@ -1490,6 +1493,7 @@ function drawLoginPage(){
     }
   };
   if($('#lpTeaBack'))$('#lpTeaBack').onclick=()=>{hideLoginPage();activeTab='teacher';render();window.scrollTo(0,0)};
+  if($('#lpHomeBack'))$('#lpHomeBack').onclick=()=>{hideLoginPage();render();window.scrollTo(0,0);toast('已返回应用')};
   if($('#lpTeaOut'))$('#lpTeaOut').onclick=()=>{setTeacherAuth(false);teacherQuery='';window._autoPulled=false;drawLoginPage();render();toast('已退出教师身份')};
   if($('#lpStuOut'))$('#lpStuOut').onclick=()=>{
     state.identity=null;practiceState.articleId=null;practiceState.submitted=false;practiceState.user={};practiceState.result=null;save();
