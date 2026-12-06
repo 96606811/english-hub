@@ -901,7 +901,7 @@ function viewCheckin(){
 }
 
 function viewPractice(){
-  let h=identityCard()+'<div class="card"><div class="section-title">✍️ 题库 & 练习 <span class="tag">高考改编</span></div><div class="hint">每篇文章配套：语法填空 ×1、完形填空 ×1、阅读理解 ×1。提交后自动判分：答对的题附解析，答错的题不公布正确答案。准确率 ≥80% 通过并进入下一关；未达 80% 很遗憾请重过本关；同一道题错满 2 次后，本关自动更换新文章。</div></div>';
+  let h=identityCard()+'<div class="card"><div class="section-title">✍️ 题库 & 练习 <span class="tag">高考改编</span></div><div class="hint">每篇文章配套：语法填空 ×1、完形填空 ×1、阅读理解 ×1。提交后自动判分：答对的题附答案与解析；答错的题不公布正确答案、也不显示解析。准确率 ≥80% 通过并解锁下一关；未达 80% 请重过本关；同一道题错满 2 次后，本关直接更换新文章。</div></div>';
   // 我的专属题：按学号+日期分配，每人不同、每天更换
   const assign=myAssignment(),isGuest=!state.identity;
   h+='<div class="card" style="border-left:3px solid var(--primary)"><div class="row" style="margin-bottom:6px"><div class="section-title" style="margin:0">🎯 我的专属题 <span class="tag">每天更换</span></div><span class="muted" style="font-size:11px">'+today()+'</span></div>';
@@ -972,7 +972,7 @@ function renderGrammar(a){
     const i=+n,ans=a.grammar.a[i-1],u=practiceState.user['g'+i]||'';
     if(!sub)return '<input class="blank-input" data-g="'+i+'" type="text" placeholder="'+i+'" autocomplete="off" value="'+esc(u)+'">';
     const ok=ans.some(x=>x.toLowerCase()===u.trim().toLowerCase());
-    return '<input class="blank-input '+(ok?'right':'wrong')+'" value="'+esc(u||'—')+'" disabled><span class="ans-note">'+esc(ans[0])+'</span>';
+    return '<input class="blank-input '+(ok?'right':'wrong')+'" value="'+esc(u||'—')+'" disabled>'+(ok?'<span class="ans-note">'+esc(ans[0])+'</span>':'<span class="ans-note" style="color:var(--warn,#d97706)">✗ 再错将换新文章</span>');
   }))+'</div>';
 }
 function renderCloze(a){
@@ -983,7 +983,7 @@ function renderCloze(a){
       return '<select class="blank-sel" data-c="'+i+'"><option value="">'+i+'. 选择</option>'+opts.map((o,j)=>'<option value="'+j+'" '+(u==j?'selected':'')+'>'+'ABCD'[j]+'. '+esc(o)+'</option>').join('')+'</select>';
     }
     const ok=(u==cor);
-    return '<select class="blank-sel '+(ok?'right':'wrong')+'" disabled><option>'+(u==null?'—':'ABCD'[u]+'. '+esc(opts[u]))+'</option></select><span class="ans-note">'+'ABCD'[cor]+'. '+esc(opts[cor])+'</span>';
+    return '<select class="blank-sel '+(ok?'right':'wrong')+'" disabled><option>'+(u==null?'—':'ABCD'[u]+'. '+esc(opts[u]))+'</option></select>'+(ok?'<span class="ans-note">'+'ABCD'[cor]+'. '+esc(opts[cor])+'</span>':'<span class="ans-note" style="color:var(--warn,#d97706)">✗ 再错将换新文章</span>');
   }))+'</div>';
 }
 function renderReading(a){
@@ -994,7 +994,7 @@ function renderReading(a){
     q.o.forEach((o,oi)=>{
       const chosen=practiceState.user['r'+qi]==oi;
       let cls='opt';
-      if(sub){if(oi===q.a)cls+=' right';else if(chosen)cls+=' wrong'}
+      if(sub){if(chosen)cls+=(oi===q.a?' right':' wrong')}
       h+='<label class="'+cls+'"><input type="radio" name="q'+qi+'" data-r="'+qi+'" value="'+oi+'" '+(chosen?'checked':'')+' '+(sub?'disabled':'')+'><span class="opt-label">'+'ABCD'[oi]+'</span><span>'+esc(o)+'</span></label>';
     });
     h+='</div>';
