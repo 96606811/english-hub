@@ -822,6 +822,7 @@ function viewCourse(){
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是外链导航。<b>打卡</b>页提供内置精选文章，<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
   h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-05 · 本地单文件 · 若打开后点击无反应，请确认用 Chrome/Edge 打开最新版文件</div>';
+  h+='<div class="card" style="text-align:center"><span id="homeTeacherEntry" style="font-size:12px;color:var(--muted);cursor:pointer">🧑‍🏫 教师入口</span></div>';
   return h;
 }
 
@@ -1208,6 +1209,38 @@ function openSwitchModal(){
   m.querySelectorAll('[data-swstudent]').forEach(b=>b.onclick=()=>{const sid=b.dataset.swstudent,r=state.roster[sid]||{},nm=(r.identity&&r.identity.name)||r.name||'';closeModal();switchStudent(nm||sid,sid)});
 }
 
+function openTeacherLoginModal(){
+  const m=$('#modal');
+  let h='<div class="sheet"><div class="sheet-head"><h3>🧑‍🏫 教师登录</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
+  if(teacherAuthed){
+    h+='<div class="hint" style="margin-bottom:14px">当前：<b>👩‍🏫 教师身份</b>（本机保持登录，无需再次输密码）</div>';
+    h+='<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" id="homeTeacherGo">进入教师后台</button><button class="btn ghost" id="homeTeacherOut">退出教师身份</button></div>';
+    h+='<div class="hint" style="margin-top:12px">退出后学生将无法查看班级数据；下次进入需重新输密码。</div>';
+  }else{
+    h+='<div class="hint" style="margin-bottom:14px">请输入教师密码进行身份验证。验证后本机保持登录，学生端不受影响。</div>';
+    h+='<div style="margin-bottom:14px"><input id="homePinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="教师密码" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px;text-align:center;letter-spacing:3px"></div>';
+    h+='<button class="btn primary" id="homePinSubmit" style="width:100%;padding:13px">登录教师身份</button>';
+  }
+  h+='</div></div>';
+  m.innerHTML=h;m.classList.remove('hidden');
+  $('#closeModal').onclick=closeModal;
+  const go=$('#homeTeacherGo');
+  if(go)go.onclick=()=>{closeModal();activeTab='teacher';render();window.scrollTo(0,0);toast('已进入教师后台')};
+  const out=$('#homeTeacherOut');
+  if(out)out.onclick=()=>{setTeacherAuth(false);closeModal();render();toast('已退出教师身份')};
+  const submit=$('#homePinSubmit');
+  if(submit){
+    const tryLogin=()=>{
+      if($('#homePinInput').value.trim()===state.teacherPin){
+        setTeacherAuth(true);closeModal();activeTab='teacher';render();window.scrollTo(0,0);toast('✅ 验证通过，已登录教师身份');
+      }else toast('密码不正确');
+    };
+    submit.onclick=tryLogin;
+    $('#homePinInput').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();tryLogin()}};
+    setTimeout(()=>{const inp=$('#homePinInput');if(inp)inp.focus()},60);
+  }
+}
+
 function openIdentityModal(){
   const id=state.identity||{},m=$('#modal');
   m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>👤 学生身份认证</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:14px">填写后即可开始打卡和练习，学习记录会关联到你的姓名和学号。</div><div style="margin-bottom:10px"><div class="hint" style="margin-bottom:5px">姓名</div><input id="idName" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入姓名" value="'+esc(id.name||'')+'"></div><div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学号</div><input id="idSid" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入学号" value="'+esc(id.sid||'')+'"></div><button class="btn primary" id="saveIdentity" style="width:100%;padding:13px">保存并开始</button></div></div>';
@@ -1585,6 +1618,7 @@ $('#main').addEventListener('click',e=>{
   if(e.target.id==='sumQuiz'){summaryQuiz=!summaryQuiz;render();return}
   const cn=e.target.closest('[data-cn]');
   if(cn){cn.classList.remove('hide-cn');return}
+  if(e.target.id==='homeTeacherEntry'){openTeacherLoginModal();return}
   if(e.target.id==='pinSubmit'){
     if($('#pinInput').value.trim()===state.teacherPin){setTeacherAuth(true);render();toast('已登录教师身份，本机保持')}else toast('密码不正确');
     return;
