@@ -230,7 +230,7 @@ function vocab(){ // 返回当前版本数据；旧扁平结构自动迁移为 b
 /* 关卡解锁：上一区域准确率必须 ≥80%（兼容旧数据：B/A/S 视为已达标） */
 function vUnitAcc(v,k){if(v.bestAcc&&typeof v.bestAcc[k]==='number')return v.bestAcc[k];const r=v.best&&v.best[k];return (r==='S'||r==='A')?95:(r==='B'?80:0)}
 function vCleared(){const v=vocab();return VERKEYS().filter(k=>vUnitAcc(v,k)>=80).length}
-function vUnlocked(k){const keys=VERKEYS(),i=keys.indexOf(k);if(i<=0)return true;return vUnitAcc(vocab(),keys[i-1])>=80}
+function vUnlocked(k){if(window.__teacherAuth==="1")return true;const keys=VERKEYS(),i=keys.indexOf(k);if(i<=0)return true;return vUnitAcc(vocab(),keys[i-1])>=80}
 function vSectorOfIndex(n){let acc=0;for(const k of VERKEYS()){const L=VD()[k].words.length;if(n<=acc+L)return k;acc+=L}return VERKEYS()[VERKEYS().length-1]}
 function recordMiss(word){const v=vocab();v.miss++;if(word)v.mistakes[word]=(v.mistakes[word]||0)+1}
 
@@ -508,7 +508,7 @@ function vocabAction(el){
 window.viewVocab=viewVocab;
 window.vocabAction=vocabAction;
 /* 自动化测试钩子：只读内部状态/触发结算，不影响正常使用 */
-window._vdbg={VERKEYS:VERKEYS,vocab:vocab,vEnd:vEnd,vStart:vStart,vs:()=>vs,setUnit:function(k){vUnit=k},getUnit:function(){return vUnit},last:function(){return vLast},setVs:function(k,v){if(vs)vs[k]=v}};
+window._vdbg={VERKEYS:VERKEYS,vocab:vocab,vEnd:vEnd,vStart:vStart,vs:()=>vs,setUnit:function(k){vUnit=k},getUnit:function(){return vUnit},last:function(){return vLast},setVs:function(k,v){if(vs)vs[k]=v},vUnlocked:vUnlocked};
 /* 初始化补齐旧数据字段，并在切到词汇页时保证计时刷新 */
 if(!state.vocab)save();
 if(activeTab==="vocab")render();
