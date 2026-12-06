@@ -604,13 +604,13 @@ const SUMMARY=[
 
 /* ======================= 状态管理 ======================= */
 const KEY='engHub_v1';
-const DATA_FIELDS=['points','totalEarned','totalSeconds','daily','badges','redeemed','streak','longestStreak','lastCheckDate','totalCheckins','totalCorrect','totalQuestions','practiceByType','readArticles','perfect','createdAt','vocab'];
-function defState(){return{points:0,totalEarned:0,totalSeconds:0,daily:{},badges:[],redeemed:[],streak:0,longestStreak:0,lastCheckDate:null,totalCheckins:0,totalCorrect:0,totalQuestions:0,practiceByType:{grammar:0,cloze:0,reading:0},readArticles:[],perfect:false,createdAt:new Date().toISOString(),identity:null,roster:{},teacherPin:'1234',vocab:{basic:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false},adv:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false}}}}
+const DATA_FIELDS=['points','totalEarned','totalSeconds','vocabSeconds','practiceSeconds','daily','badges','redeemed','streak','longestStreak','lastCheckDate','totalCheckins','totalCorrect','totalQuestions','practiceByType','readArticles','perfect','createdAt','vocab'];
+function defState(){return{points:0,totalEarned:0,totalSeconds:0,vocabSeconds:0,practiceSeconds:0,daily:{},badges:[],redeemed:[],streak:0,longestStreak:0,lastCheckDate:null,totalCheckins:0,totalCorrect:0,totalQuestions:0,practiceByType:{grammar:0,cloze:0,reading:0},readArticles:[],perfect:false,createdAt:new Date().toISOString(),identity:null,roster:{},teacherPin:'1234',vocab:{basic:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false},adv:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false}}}}
 function vocabAgg(sv){ // 词汇双版本聚合（兼容旧扁平结构）
   const b=(sv&&sv.basic)||sv||{},a=(sv&&sv.adv)||{};
   const best=Object.assign({},b.best||{},a.best||{});
   const mistakes=Object.assign({},b.mistakes||{},a.mistakes||{});
-  return{best:best,mistakes:mistakes,merit:(b.merit||0)+(a.merit||0)};
+  return{best:best,mistakes:mistakes,merit:(b.merit||0)+(a.merit||0),hit:(b.hit||0)+(a.hit||0),miss:(b.miss||0)+(a.miss||0)};
 }
 function vocabTotal(){let n=0;if(typeof UNITS!=='undefined')n+=Object.keys(UNITS).length;if(typeof UNITS_ADV!=='undefined')n+=Object.keys(UNITS_ADV).length;return n}
 function load(){try{const r=localStorage.getItem(KEY);const s=r?Object.assign(defState(),JSON.parse(r)):defState();if(!s.roster||typeof s.roster!=='object')s.roster={};if(!s.teacherPin)s.teacherPin='1234';return s}catch(e){return defState()}}
@@ -677,7 +677,7 @@ let teacherAuthed=loadTeacherAuth(),teacherQuery='',teacherSort='points',weekOff
 let summaryFilter='all',summaryQuiz=false;
 let practiceState={articleId:null,type:'grammar',submitted:false,result:null,user:{}};
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-function day(k){if(!state.daily[k])state.daily[k]={seconds:0,checked:[],practice:[]};return state.daily[k]}
+function day(k){if(!state.daily[k])state.daily[k]={seconds:0,vocabSeconds:0,practiceSeconds:0,checked:[],practice:[]};return state.daily[k]}
 function diffDays(a,b){return Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/86400000)}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 /* 危险对象键：作为学号/花名册键会破坏原型链 */
@@ -948,6 +948,18 @@ function viewDashboard(){
   h+='<div class="card stat-card detail-item" data-detail="maxstreak"><div class="stat-num" style="color:var(--ok)">'+state.longestStreak+'</div><div class="stat-unit">最长连续天数</div></div>';
   h+='<div class="card stat-card detail-item" data-detail="correct"><div class="stat-num" style="color:#8b5cf6">'+state.totalCorrect+'</div><div class="stat-unit">累计答对题数</div></div>';
   h+='</div>';
+  // 分类统计：词汇 / 练习 / 阅读打卡 分开查看
+  const vb=vocabAgg(state.vocab);
+  const vAcc=vb.hit+vb.miss?Math.round(vb.hit/(vb.hit+vb.miss)*100):0;
+  const pAcc=state.totalQuestions?Math.round(state.totalCorrect/state.totalQuestions*100):0;
+  const vDays=days.filter(k=>(state.daily[k].vocabSeconds||0)>0).length;
+  const pDays=days.filter(k=>(state.daily[k].practice||[]).length>0||(state.daily[k].practiceSeconds||0)>0).length;
+  const readSec=Math.max(0,(state.totalSeconds||0)-(state.vocabSeconds||0)-(state.practiceSeconds||0));
+  h+='<div class="card"><div class="section-title">🔍 分类统计 <span class="tag">点击行看明细</span></div><div class="hint">词汇、练习、阅读打卡分别统计准确率、用时和天数。</div><table class="sum-table"><tr><th>项目</th><th>准确率</th><th>用时</th><th>打卡/记录天数</th></tr>'
+    +'<tr class="detail-item" data-detail-cat="vocab"><td>🎯 词汇训练</td><td>'+vAcc+'%</td><td>'+fmtTime(state.vocabSeconds||0)+'</td><td>'+vDays+' 天</td></tr>'
+    +'<tr class="detail-item" data-detail-cat="practice"><td>📝 练习答题</td><td>'+pAcc+'%</td><td>'+fmtTime(state.practiceSeconds||0)+'</td><td>'+pDays+' 天</td></tr>'
+    +'<tr class="detail-item" data-detail-cat="checkin"><td>📖 阅读打卡</td><td>—</td><td>'+fmtTime(readSec)+'</td><td>'+checkDays+' 天</td></tr>'
+    +'</table></div>';
   // 近7天打卡柱状图
   const labels=[],vals=[];
   const dayKeys=[];
@@ -1024,6 +1036,28 @@ function openDetail(type,val){
       +'<div class="kv" style="margin-top:6px">'+Object.keys(by).map(t=>nm[t]+' <b>'+by[t]+'</b> 道').join(' · ')+'</div>'
       +'<div class="card" style="margin-top:10px"><div class="section-title">最近练习得分</div>'
       +(prac.slice().reverse().slice(0,10).map(p=>'<div class="row" style="padding:7px 0;border-bottom:1px dashed var(--line)"><span>'+p.k+' · '+nm[p.type]+'</span><span class="badge '+(p.correct===p.total?'g':'o')+'">'+p.correct+'/'+p.total+'</span></div>').join('')||'<div class="hint">暂无</div>')+'</div>';
+  }else if(type==='cat'){
+    const vb=vocabAgg(state.vocab),vHit=vb.hit||0,vMiss=vb.miss||0;
+    const readSec=Math.max(0,(state.totalSeconds||0)-(state.vocabSeconds||0)-(state.practiceSeconds||0));
+    if(val==='vocab'){
+      title='🎯 词汇训练明细';
+      const vd=days.filter(k=>(state.daily[k].vocabSeconds||0)>0).reverse();
+      body='<div class="kv">累计答对 <b>'+vHit+'</b> 次、答错 <b>'+vMiss+'</b> 次，词汇准确率 <b>'+(vHit+vMiss?Math.round(vHit/(vHit+vMiss)*100):0)+'%</b>；累计用时 <b>'+fmtTime(state.vocabSeconds||0)+'</b>，训练 <b>'+vd.length+'</b> 天。</div>'
+        +'<div class="card" style="margin-top:10px"><div class="section-title">按天用时</div>'+(vd.length?vd.map(k=>'<div class="row" style="padding:7px 0;border-bottom:1px dashed var(--line)"><span>'+k+'</span><b>'+fmtTime(state.daily[k].vocabSeconds||0)+'</b></div>').join(''):'<div class="hint">暂无词汇用时记录</div>')+'</div>'
+        +'<div class="card"><div class="section-title">通关区域</div><div class="hint">'+(Object.keys(vb.best||{}).filter(k=>vb.best[k]).map(k=>esc(k.toUpperCase())+' '+esc(vb.best[k])).join('、')||'暂无')+'</div></div>'
+        +'<div class="card"><div class="section-title">错词本 TOP 10</div><div class="hint">'+(Object.entries(vb.mistakes||{}).sort((a,b)=>b[1]-a[1]).slice(0,10).map(x=>esc(x[0])+' ×'+x[1]).join('、')||'暂无')+'</div></div>';
+    }else if(val==='practice'){
+      title='📝 练习答题明细';
+      const by={grammar:{c:0,t:0},cloze:{c:0,t:0},reading:{c:0,t:0}};
+      prac.forEach(p=>{if(by[p.type]){by[p.type].c+=p.correct;by[p.type].t+=p.total}});
+      const pd=days.filter(k=>(state.daily[k].practice||[]).length>0||(state.daily[k].practiceSeconds||0)>0).reverse();
+      body='<div class="kv">累计答题 <b>'+state.totalQuestions+'</b> 道、答对 <b>'+state.totalCorrect+'</b> 道，练习正确率 <b>'+(state.totalQuestions?Math.round(state.totalCorrect/state.totalQuestions*100):0)+'%</b>；累计用时 <b>'+fmtTime(state.practiceSeconds||0)+'</b>，练习 <b>'+pd.length+'</b> 天。</div>'
+        +'<div class="card" style="margin-top:10px"><table class="sum-table"><tr><th>题型</th><th>套数</th><th>答对/总题</th><th>正确率</th></tr>'+Object.keys(by).map(t=>{const b=by[t];return '<tr><td>'+nm[t]+'</td><td>'+(state.practiceByType[t]||0)+'</td><td>'+b.c+'/'+b.t+'</td><td>'+(b.t?Math.round(b.c/b.t*100):0)+'%</td></tr>'}).join('')+'</table></div>'
+        +'<div class="card"><div class="section-title">按天用时与套数</div>'+(pd.length?pd.map(k=>'<div class="row" style="padding:7px 0;border-bottom:1px dashed var(--line)"><span>'+k+' · '+((state.daily[k].practice||[]).length)+' 套</span><b>'+fmtTime(state.daily[k].practiceSeconds||0)+'</b></div>').join(''):'<div class="hint">暂无练习记录</div>')+'</div>';
+    }else{
+      title='📖 阅读打卡明细';
+      body='<div class="kv">累计打卡 <b>'+state.totalCheckins+'</b> 篇，覆盖 <b>'+ck.length+'</b> 天；阅读用时 <b>'+fmtTime(readSec)+'</b>（总时长减去词汇、练习用时）。</div>'+detailDateRows(ck.slice().reverse());
+    }
   }else if(type==='day'){
     title='📅 '+val+' 详情';
     const d=state.daily[val];
@@ -1186,6 +1220,7 @@ function sortVal(s){
   const days=Object.keys(s.daily||{});
   if(teacherSort==='correct')return s.totalQuestions?Math.round(s.totalCorrect/s.totalQuestions*100):0;
   if(teacherSort==='checkin')return days.filter(k=>(s.daily[k].checked||[]).length>0).length;
+  if(teacherSort==='vocab'){const v=vocabAgg(s.vocab);return v.hit+v.miss?Math.round(v.hit/(v.hit+v.miss)*100):0}
   return s.points||0;
 }
 function rosterRows(){
@@ -1203,7 +1238,9 @@ function rosterRows(){
     const vb=vocabAgg(s.vocab),vTotal=vocabTotal();
     const vCleared=Object.keys(vb.best||{}).filter(k=>vb.best[k]).length;
     const vMk=Object.entries(vb.mistakes||{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]).join('、');
-    h+='<div class="stu-row" data-student="'+esc(id.sid||'')+'"><div class="row"><div><b>'+esc(id.name||'未命名')+'</b> <span class="muted" style="font-size:11px">'+esc(id.sid||'')+'</span></div><span class="badge '+(tc?'g':'')+'">'+(tc?'今日已打卡 '+tc+' 篇':'今日未打卡')+'</span></div><div class="stu-meta"><span>打卡 '+cd+' 天</span><span>正确率 '+acc+'%</span><span>'+fmtTime(s.totalSeconds||0)+'</span><span>'+(s.points||0)+'⭐</span><span>🎯词汇 '+vCleared+'/'+vTotal+' · '+Math.round(vb.merit||0)+'战功</span>'+(vMk?'<span>常错:'+esc(vMk)+'</span>':'')+'</div>'+(first?'<div class="hint" style="font-size:11px;margin-top:4px">今日专属题：'+esc(first.title)+'</div>':'')+'</div>';
+    const vAcc=vb.hit+vb.miss?Math.round(vb.hit/(vb.hit+vb.miss)*100):0;
+    const vMin=Math.round((s.vocabSeconds||0)/60),pMin=Math.round((s.practiceSeconds||0)/60),rMin=Math.max(0,Math.round((s.totalSeconds||0)/60)-vMin-pMin);
+    h+='<div class="stu-row" data-student="'+esc(id.sid||'')+'"><div class="row"><div><b>'+esc(id.name||'未命名')+'</b> <span class="muted" style="font-size:11px">'+esc(id.sid||'')+'</span></div><span class="badge '+(tc?'g':'')+'">'+(tc?'今日已打卡 '+tc+' 篇':'今日未打卡')+'</span></div><div class="stu-meta"><span>打卡 '+cd+' 天</span><span>练习 '+acc+'% · 词汇 '+vAcc+'%</span><span>用时 词'+vMin+'分/练'+pMin+'分/读'+rMin+'分</span><span>'+(s.points||0)+'⭐</span><span>🎯词汇 '+vCleared+'/'+vTotal+' · '+Math.round(vb.merit||0)+'战功</span>'+(vMk?'<span>常错:'+esc(vMk)+'</span>':'')+'</div>'+(first?'<div class="hint" style="font-size:11px;margin-top:4px">今日专属题：'+esc(first.title)+'</div>':'')+'</div>';
   });
   return h;
 }
@@ -1213,16 +1250,21 @@ function viewTeacher(){
   const active=roster.filter(s=>s.daily&&s.daily[ts]&&((s.daily[ts].checked||[]).length||(s.daily[ts].practice||[]).length)).length;
   const tq=roster.reduce((n,s)=>n+(s.totalQuestions||0),0),tcq=roster.reduce((n,s)=>n+(s.totalCorrect||0),0);
   const avg=tq?Math.round(tcq/tq*100):0,mins=Math.round(roster.reduce((n,s)=>n+(s.totalSeconds||0),0)/60);
+  const vh=roster.reduce((n,s)=>n+(vocabAgg(s.vocab).hit||0),0),vm=roster.reduce((n,s)=>n+(vocabAgg(s.vocab).miss||0),0),vacc=(vh+vm)?Math.round(vh/(vh+vm)*100):0;
+  const vmin=Math.round(roster.reduce((n,s)=>n+(s.vocabSeconds||0),0)/60),pmin=Math.round(roster.reduce((n,s)=>n+(s.practiceSeconds||0),0)/60),rmin=Math.max(0,mins-vmin-pmin);
   let h='<div class="card"><div class="row"><div class="section-title" style="margin:0">👩‍🏫 教师后台 <span class="tag">共 '+roster.length+' 人</span></div><button class="btn ghost sm" id="teacherLogout">退出</button></div></div>';
   h+='<div class="grid2">';
   h+='<div class="card stat-card"><div class="stat-num">'+roster.length+'</div><div class="stat-unit">学生总数 · 今日活跃 '+active+'</div></div>';
-  h+='<div class="card stat-card"><div class="stat-num">'+avg+'%</div><div class="stat-unit">班级平均正确率</div></div>';
-  h+='<div class="card stat-card"><div class="stat-num">'+mins+'</div><div class="stat-unit">累计学习时长（分钟）</div></div>';
+  h+='<div class="card stat-card"><div class="stat-num">'+avg+'%</div><div class="stat-unit">班级练习正确率</div></div>';
+  h+='<div class="card stat-card"><div class="stat-num">'+vacc+'%</div><div class="stat-unit">班级词汇正确率（'+vh+'对/'+vm+'错）</div></div>';
+  h+='<div class="card stat-card"><div class="stat-num">'+vmin+'</div><div class="stat-unit">词汇用时（分钟）</div></div>';
+  h+='<div class="card stat-card"><div class="stat-num">'+pmin+'</div><div class="stat-unit">练习用时（分钟）</div></div>';
+  h+='<div class="card stat-card"><div class="stat-num">'+rmin+'</div><div class="stat-unit">阅读用时（分钟）</div></div>';
   h+='<div class="card stat-card"><div class="stat-num">'+roster.filter(s=>s.badges&&s.badges.length).length+'</div><div class="stat-unit">已获勋章人数</div></div>';
   h+='<div class="card stat-card"><div class="stat-num">'+library().length+'</div><div class="stat-unit">资料库文章数</div></div>';
   h+='</div>';
   h+=weekSummaryHTML();
-  h+='<div class="card"><div class="row" style="margin-bottom:10px"><div class="section-title" style="margin:0">📋 学生列表</div><div style="display:flex;gap:4px"><button class="sort-btn" data-sort="points">积分↓</button><button class="sort-btn" data-sort="correct">正确率↓</button><button class="sort-btn" data-sort="checkin">打卡↓</button></div></div>';
+  h+='<div class="card"><div class="row" style="margin-bottom:10px"><div class="section-title" style="margin:0">📋 学生列表</div><div style="display:flex;gap:4px"><button class="sort-btn" data-sort="points">积分↓</button><button class="sort-btn" data-sort="correct">练习正确率↓</button><button class="sort-btn" data-sort="vocab">词汇正确率↓</button><button class="sort-btn" data-sort="checkin">打卡↓</button></div></div>';
   h+='<input id="teacherSearch" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13px;margin-bottom:10px" placeholder="🔍 搜索姓名或学号" value="'+esc(teacherQuery)+'">';
   h+='<div id="rosterTable">'+rosterRows()+'</div></div>';
   const cloudTip=cloudReady()?('☁️ 云端同步：'+(cloudState==='on'?'已连接':cloudState==='syncing'?'同步中…':cloudState==='error'?'连接失败':'待同步')+' · 学生做题后自动汇总，点「刷新云端」立即拉取'):('☁️ 云端未配置：当前仅本机数据，学生手机做题不会汇总到这里');
@@ -1234,6 +1276,17 @@ function openStudentDetail(sid){
   const id=s.identity||{},days=Object.keys(s.daily||{}).sort().reverse();
   let h='<div class="sheet"><div class="sheet-head"><h3>'+esc(id.name||'学生')+' · '+esc(id.sid||'')+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
   h+='<div class="grid3"><div class="card stat-card"><div class="stat-num">'+(s.points||0)+'</div><div class="stat-unit">积分</div></div><div class="card stat-card"><div class="stat-num">'+(s.totalQuestions?Math.round(s.totalCorrect/s.totalQuestions*100):0)+'%</div><div class="stat-unit">正确率</div></div><div class="card stat-card"><div class="stat-num">'+days.filter(k=>(s.daily[k].checked||[]).length).length+'</div><div class="stat-unit">打卡天数</div></div></div>';
+  const svb=vocabAgg(s.vocab);
+  const svAcc=svb.hit+svb.miss?Math.round(svb.hit/(svb.hit+svb.miss)*100):0;
+  const spAcc=s.totalQuestions?Math.round(s.totalCorrect/s.totalQuestions*100):0;
+  const svDays=days.filter(k=>(s.daily[k].vocabSeconds||0)>0).length;
+  const spDays=days.filter(k=>(s.daily[k].practice||[]).length>0||(s.daily[k].practiceSeconds||0)>0).length;
+  const srDays=days.filter(k=>(s.daily[k].checked||[]).length>0).length;
+  const srSec=Math.max(0,(s.totalSeconds||0)-(s.vocabSeconds||0)-(s.practiceSeconds||0));
+  h+='<div class="card"><div class="section-title">🔍 分类统计 <span class="tag">词汇 / 练习 / 阅读打卡</span></div><table class="sum-table"><tr><th>项目</th><th>准确率</th><th>用时</th><th>打卡/记录天数</th></tr>'
+    +'<tr><td>🎯 词汇训练</td><td>'+svAcc+'%</td><td>'+fmtTime(s.vocabSeconds||0)+'</td><td>'+svDays+' 天</td></tr>'
+    +'<tr><td>📝 练习答题</td><td>'+spAcc+'%</td><td>'+fmtTime(s.practiceSeconds||0)+'</td><td>'+spDays+' 天</td></tr>'
+    +'<tr><td>📖 阅读打卡</td><td>—</td><td>'+fmtTime(srSec)+'</td><td>'+srDays+' 天</td></tr></table></div>';
   h+='<div class="card"><div class="section-title">🏅 已获勋章</div><div class="hint">'+((s.badges||[]).map(x=>{const b=BADGES.find(y=>y.id===x);return b?b.ic+' '+b.n:''}).filter(Boolean).join('、')||'暂无')+'</div></div>';
   const vb=vocabAgg(s.vocab);
   const vSectors=Object.entries(vb.best||{}).map(([k,r])=>'<span class="badge" style="margin:3px 5px 3px 0">'+esc(k.toUpperCase())+' '+esc(r)+'</span>').join('');
@@ -1327,8 +1380,8 @@ $('#tabbar').addEventListener('click',e=>{const b=e.target.closest('button[data-
 $('#main').addEventListener('click',e=>{
   const vact=e.target.closest('[data-vact]');
   if(vact){vocabAction(vact);return}
-  const det=e.target.closest('[data-detail],[data-detail-day],[data-detail-practice]');
-  if(det){const dt=det.dataset.detailPractice!==undefined?'practice':(det.dataset.detailDay!==undefined?'day':det.dataset.detail);const dv=det.dataset.detailDay!==undefined?det.dataset.detailDay:det.dataset.detailPractice;openDetail(dt,dv);return}
+  const det=e.target.closest('[data-detail],[data-detail-day],[data-detail-practice],[data-detail-cat]');
+  if(det){const dt=det.dataset.detailCat!==undefined?'cat':(det.dataset.detailPractice!==undefined?'practice':(det.dataset.detailDay!==undefined?'day':det.dataset.detail));const dv=det.dataset.detailCat!==undefined?det.dataset.detailCat:(det.dataset.detailDay!==undefined?det.dataset.detailDay:det.dataset.detailPractice);openDetail(dt,dv);return}
   const ident=e.target.closest('[data-act="identity"]');
   if(ident){openIdentityModal();return}
   const stu=e.target.closest('[data-student]');
@@ -1401,7 +1454,7 @@ if(new URLSearchParams(location.search).has('teacher'))activeTab='teacher';
 
 /* 学习时长计时（仅页面可见时） */
 let tick=0;
-setInterval(()=>{if(document.visibilityState==='visible'){const t=today();day(t).seconds++;state.totalSeconds++;tick++;if(tick%10===0)save()}},1000);
+setInterval(()=>{if(document.visibilityState==='visible'){const t=today(),d=day(t);d.seconds++;state.totalSeconds++;if(activeTab==='vocab'){d.vocabSeconds=(d.vocabSeconds||0)+1;state.vocabSeconds=(state.vocabSeconds||0)+1}else if(activeTab==='practice'){d.practiceSeconds=(d.practiceSeconds||0)+1;state.practiceSeconds=(state.practiceSeconds||0)+1}tick++;if(tick%10===0)save()}},1000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')save()});
 window.addEventListener('beforeunload',save);
 
