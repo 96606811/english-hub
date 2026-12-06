@@ -278,7 +278,7 @@ function vSelectHTML(){
          '<h4>'+u.en+'</h4><p>'+u.cn+' · '+u.words.length+' 题'+(vUnitAcc(v,k)?' · 最佳'+vUnitAcc(v,k)+'%':'')+'</p></div>';
     }
   });
-  h+='</div><div class="v-hint" style="margin-top:10px">'+VSETS[vVer].tag+'。⚠ 区域按顺序解锁：当前区域准确率 ≥80% 才开放下一区域。评级规则：S ≥95% 且神速 · A ≥95% · B ≥80% · C 其余。通关按评级发放勋章战功并兑换积分（S+15⭐ A+10⭐ B+8⭐ C+5⭐），全部区域通关有终极奖励。</div></div></div>';
+  h+='</div><div class="v-hint" style="margin-top:10px">'+VSETS[vVer].tag+'。⚠ 区域按顺序解锁：当前区域准确率 ≥80% 才开放下一区域。评级规则：S ≥95% 且神速 · A ≥95% · B ≥80% · 低于 80% 打回重做（不评级、无奖励）。通关按评级发放勋章战功并兑换积分（S+15⭐ A+10⭐ B+8⭐），全部区域通关有终极奖励。</div></div></div>';
   return h;
 }
 function vBriefHTML(){
@@ -336,8 +336,8 @@ function vResultHTML(){
   const r=vLast;
   let h='<div class="vops"><div class="vo-title">▚ MISSION REPORT</div><div class="vo-panel v-result">'+
     '<div class="big">'+(r.win?"🎖":"🚁")+'</div>'+
-    '<h3'+(r.win?"":' class="fail"')+'>'+(r.win?"MISSION COMPLETE · 区域清除":"MISSION FAILED · 撤退")+'</h3>';
-  if(r.win)h+='<div class="v-rank">'+r.rank+'</div>';
+    '<h3'+(r.win&&r.passed?"":' class="fail"')+'>'+(r.win?(r.passed?"MISSION COMPLETE · 区域清除":"REJECTED · 准确率未达 80%，打回重做"):"MISSION FAILED · 撤退")+'</h3>';
+  if(r.win&&r.passed)h+='<div class="v-rank">'+r.rank+'</div>';
   h+='<div class="v-reward">'+r.rewardHTML+'</div>'+
      '<div class="v-stats">用时 <b>'+vfmt(r.elapsed)+'</b> ｜ 消灭 <b>'+r.done+'/'+r.total+'</b> ｜ 命中率 <b>'+r.acc+'%</b><br>最高连击 <b>'+r.bestCombo+'</b> ｜ 本局得分 <b>'+r.score+'</b></div>'+
      '<div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:6px"><button class="vo-btn" data-vact="again">▶ 再来一次</button><button class="vo-btn ghost" data-vact="back">◀ 返回区域列表</button></div></div></div>';
@@ -440,7 +440,8 @@ function vEnd(win){
   if(win&&acc>prevAcc)v.bestAcc[vUnit]=acc;
   const prev=v.best[vUnit]||"";
   let gained=0,upgraded=false;
-  if(win){
+  const passed=win&&acc>=80; // 低于 80%：打回重做，不评级、不发勋章/战功/积分
+  if(passed){
     if(!prev||VKEY[rank]>VKEY[prev]){
       const oldM=prev?VMEDAL[prev].m:0;
       if(prev)v.medals[prev]--;
@@ -457,13 +458,14 @@ function vEnd(win){
   const after=vRankOf(vMeritAll());
   let rh='';
   if(!win)rh='行动失败 · 本次无奖励';
+  else if(!passed)rh='⚠ 准确率 '+acc+'% 未达 80% · 本区域打回重做（不评级、无奖励）';
   else if(gained>0)rh=VMEDAL[rank].i+' 获得 <b>'+VMEDAL[rank].n+'</b> · 战功 +'+gained+(prev?'（评级提升补差）':"")+
-    (before!==after?'<br>🎖 军衔晋升：<b>'+after+'</b>':"")+'<br>⭐ 积分 +'+{S:15,A:10,B:8,C:5}[rank];
-  else rh='区域已通关（最佳 '+prev+'）· 本次无新增奖励';
+    (before!==after?'<br>🎖 军衔晋升：<b>'+after+'</b>':"")+'<br>⭐ 积分 +'+{S:15,A:10,B:8}[rank]+'<br>🎓 恭喜你通过本关，请进入下一关。';
+  else rh='区域已通关（最佳 '+prev+'）· 本次无新增奖励<br>🎓 恭喜你通过本关，请进入下一关。';
   // 全清终极奖励（每版本各一次）
   const total=VERKEYS().length;
-  if(win&&vCleared()>=total&&!v.finale){v.finale=true;v.merit+=5000;rh+='<br>💎 <b>ALL SECTORS CLEARED</b> '+VSETS[vVer].n+'全区域肃清！授予“王牌指挥官 · 词汇王者”称号 + 5000 战功';toast('💎 '+VSETS[vVer].n+'全区域肃清！王牌指挥官 · 词汇王者 +5000 战功')}
-  vLast={win:win,rank:rank,elapsed:elapsed,acc:acc,done:vs.done,total:vs.total,bestCombo:vs.bestCombo,score:vs.score,rewardHTML:rh};
+  if(passed&&vCleared()>=total&&!v.finale){v.finale=true;v.merit+=5000;rh+='<br>💎 <b>ALL SECTORS CLEARED</b> '+VSETS[vVer].n+'全区域肃清！授予“王牌指挥官 · 词汇王者”称号 + 5000 战功';toast('💎 '+VSETS[vVer].n+'全区域肃清！王牌指挥官 · 词汇王者 +5000 战功')}
+  vLast={win:win,passed:passed,rank:rank,elapsed:elapsed,acc:acc,done:vs.done,total:vs.total,bestCombo:vs.bestCombo,score:vs.score,rewardHTML:rh};
   vPhase="result";
   save();
   render();window.scrollTo(0,0);
@@ -505,6 +507,8 @@ function vocabAction(el){
 /* 对外暴露：render 分发 + 事件委托接入 */
 window.viewVocab=viewVocab;
 window.vocabAction=vocabAction;
+/* 自动化测试钩子：只读内部状态/触发结算，不影响正常使用 */
+window._vdbg={VERKEYS:VERKEYS,vocab:vocab,vEnd:vEnd,vStart:vStart,vs:()=>vs,setUnit:function(k){vUnit=k},getUnit:function(){return vUnit},last:function(){return vLast},setVs:function(k,v){if(vs)vs[k]=v}};
 /* 初始化补齐旧数据字段，并在切到词汇页时保证计时刷新 */
 if(!state.vocab)save();
 if(activeTab==="vocab")render();
