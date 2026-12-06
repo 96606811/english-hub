@@ -276,13 +276,13 @@ function vSelectHTML(){
     const u=VD()[k],b=v.best[k];
     if(!vUnlocked(k)){
       h+='<div class="v-card lk"><span class="no">'+u.no+'</span><span class="rk" style="color:#7c8a6e;text-shadow:none">🔒</span>'+
-         '<h4 style="color:#7c8a6e">'+u.en+'</h4><p>上一区域准确率 ≥80% 后解锁</p></div>';
+         '<h4 style="color:#7c8a6e">'+u.en+'</h4><p>上一区域准确率 ≥80% 后解锁（手册 12.3）</p></div>';
     }else{
       h+='<div class="v-card" data-vact="unit" data-u="'+k+'"><span class="no">'+u.no+'</span>'+(b?'<span class="rk">'+b+'</span>':"")+
          '<h4>'+u.en+'</h4><p>'+u.cn+' · '+u.words.length+' 题'+(vUnitAcc(v,k)?' · 最佳'+vUnitAcc(v,k)+'%':'')+'</p></div>';
     }
   });
-  h+='</div><div class="v-hint" style="margin-top:10px">'+VSETS[vVer].tag+'。⚠ 区域按顺序解锁：当前区域准确率 ≥80% 才开放下一区域。评级规则：S ≥95% 且神速 · A ≥95% · B ≥80% · 低于 80% 打回重做（不评级、无奖励）。通关按评级发放勋章战功并兑换积分（S+15⭐ A+10⭐ B+8⭐），全部区域通关有终极奖励。</div></div></div>';
+  h+='</div><div class="v-hint" style="margin-top:10px">'+VSETS[vVer].tag+'。⚠ 区域按顺序解锁：当前区域准确率 ≥80% 才开放下一区域（规则见《英语学习台·完整部署指令手册》12.3）。评级规则：S ≥95% 且神速 · A ≥95% · B ≥80% · 低于 80% 打回重做（不评级、无奖励）。通关按评级发放勋章战功并兑换积分（S+15⭐ A+10⭐ B+8⭐），全部区域通关有终极奖励。</div></div></div>';
   return h;
 }
 function vBriefHTML(){
@@ -480,7 +480,7 @@ function stopVTimer(){if(vTimer){clearInterval(vTimer);vTimer=null}}
 function vocabAction(el){
   const a=el.dataset.vact;
   if(a==="ver"){if(el.dataset.v!==vVer){vVer=el.dataset.v;vPhase="select";vBeep(600,.05);render();window.scrollTo(0,0)}}
-  else if(a==="unit"){if(!vUnlocked(el.dataset.u)){toast("🔒 上一区域准确率需 ≥80% 才能解锁");vBeep(160,.15,"sawtooth",.05);return}vUnit=el.dataset.u;vPhase="brief";vBeep(600,.05);render();window.scrollTo(0,0)}
+  else if(a==="unit"){if(!vUnlocked(el.dataset.u)){toast("🔒 上一区域准确率需 ≥80% 才能解锁（手册 12.3）");vBeep(160,.15,"sawtooth",.05);return}vUnit=el.dataset.u;vPhase="brief";vBeep(600,.05);render();window.scrollTo(0,0)}
   else if(a==="mode"){vMode=el.dataset.m;render()}
   else if(a==="start"){if(!state.identity){toast('请先在「数据」页填写姓名和学号');openIdentityModal();return}vStart()}
   else if(a==="back"){vPhase="select";render();window.scrollTo(0,0)}
@@ -497,7 +497,7 @@ function vocabAction(el){
       const idx=VERKEYS().indexOf(target);
       let acc=0;for(let i=0;i<idx-1;i++)acc+=VD()[VERKEYS()[i]].words.length;
       const pl=VD()[VERKEYS()[idx-1]].words.length;
-      toast("🔒 "+VD()[target].no+" 未解锁：上一区域准确率需 ≥80%（先通关 "+VD()[VERKEYS()[idx-1]].no+"（序号 "+(acc+1)+"–"+(acc+pl)+"））");
+      toast("🔒 "+VD()[target].no+" 未解锁：上一区域准确率需 ≥80%（手册 12.3；先通关 "+VD()[VERKEYS()[idx-1]].no+"（序号 "+(acc+1)+"–"+(acc+pl)+"））");
       vBeep(160,.15,"sawtooth",.05);return;
     }
     vUnit=target;vPhase="brief";render();window.scrollTo(0,0);
