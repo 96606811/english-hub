@@ -1203,20 +1203,162 @@ function viewPoints(){
   return h;
 }
 
+/* ===== 总结跟随每日专属题：内置文章用手写总结，每日新文章从原文自动归纳 ===== */
+/* 高频词族库：k=词根(带词性)，pos=各形式的词性；文章中出现哪个形式就归纳哪个转换 */
+const FAMILIES=[
+  {k:'differ',cn:'不同',pos:{differ:'动',different:'形',differently:'副',difference:'名'}},
+  {k:'succeed',cn:'成功',pos:{succeed:'动',success:'名',successful:'形',successfully:'副'}},
+  {k:'produce',cn:'生产；产生',pos:{produce:'动',product:'名',production:'名',productive:'形'}},
+  {k:'develop',cn:'发展',pos:{develop:'动',development:'名',developing:'形',developed:'形'}},
+  {k:'important',cn:'重要',pos:{important:'形',importance:'名',importantly:'副'}},
+  {k:'able',cn:'能够；能力',pos:{able:'形',ability:'名',enable:'动',disable:'动'}},
+  {k:'use',cn:'使用',pos:{use:'动',useful:'形',useless:'形',usefully:'副'}},
+  {k:'help',cn:'帮助',pos:{help:'动',helpful:'形',helplessly:'副',helpless:'形'}},
+  {k:'care',cn:'关心；小心',pos:{care:'动',careful:'形',carefully:'副',careless:'形'}},
+  {k:'danger',cn:'危险',pos:{danger:'名',dangerous:'形',dangerously:'副',endanger:'动'}},
+  {k:'pollute',cn:'污染',pos:{pollute:'动',pollution:'名',polluted:'形',pollutant:'名'}},
+  {k:'protect',cn:'保护',pos:{protect:'动',protection:'名',protective:'形',protected:'形'}},
+  {k:'create',cn:'创造',pos:{create:'动',creation:'名',creative:'形',creatively:'副'}},
+  {k:'invent',cn:'发明',pos:{invent:'动',invention:'名',inventor:'名',inventive:'形'}},
+  {k:'communicate',cn:'交流',pos:{communicate:'动',communication:'名',communicative:'形'}},
+  {k:'educate',cn:'教育',pos:{educate:'动',education:'名',educational:'形',educator:'名'}},
+  {k:'inform',cn:'告知',pos:{inform:'动',information:'名',informative:'形',informed:'形'}},
+  {k:'decide',cn:'决定',pos:{decide:'动',decision:'名',decisive:'形',decidedly:'副'}},
+  {k:'choose',cn:'选择',pos:{choose:'动',choice:'名',chosen:'形'}},
+  {k:'grow',cn:'生长；增长',pos:{grow:'动',growth:'名',growing:'形',grown:'形'}},
+  {k:'know',cn:'知道',pos:{know:'动',knowledge:'名',known:'形',unknown:'形'}},
+  {k:'strong',cn:'强壮',pos:{strong:'形',strength:'名',strengthen:'动',strongly:'副'}},
+  {k:'wise',cn:'明智',pos:{wise:'形',wisdom:'名',wisely:'副'}},
+  {k:'free',cn:'自由',pos:{free:'形',freedom:'名',freely:'副'}},
+  {k:'happy',cn:'快乐',pos:{happy:'形',happiness:'名',happily:'副'}},
+  {k:'healthy',cn:'健康',pos:{healthy:'形',health:'名',healthily:'副'}},
+  {k:'wealthy',cn:'富有',pos:{wealthy:'形',wealth:'名'}},
+  {k:'popular',cn:'流行',pos:{popular:'形',popularity:'名',popularize:'动'}},
+  {k:'similar',cn:'相似',pos:{similar:'形',similarity:'名',similarly:'副'}},
+  {k:'tradition',cn:'传统',pos:{tradition:'名',traditional:'形',traditionally:'副'}},
+  {k:'culture',cn:'文化',pos:{culture:'名',cultural:'形',culturally:'副'}},
+  {k:'nature',cn:'自然',pos:{nature:'名',natural:'形',naturally:'副'}},
+  {k:'science',cn:'科学',pos:{science:'名',scientist:'名',scientific:'形',scientifically:'副'}},
+  {k:'technology',cn:'技术',pos:{technology:'名',technological:'形'}},
+  {k:'society',cn:'社会',pos:{society:'名',social:'形',socially:'副',socialize:'动'}},
+  {k:'economy',cn:'经济',pos:{economy:'名',economic:'形',economical:'形',economically:'副'}},
+  {k:'environment',cn:'环境',pos:{environment:'名',environmental:'形',environmentally:'副'}},
+  {k:'research',cn:'研究',pos:{research:'动',researcher:'名'}},
+  {k:'live',cn:'居住；生活',pos:{live:'动',life:'名',living:'形',alive:'形'}},
+  {k:'die',cn:'死亡',pos:{die:'动',death:'名',dead:'形',deadly:'形'}},
+  {k:'arrive',cn:'到达',pos:{arrive:'动',arrival:'名'}},
+  {k:'explain',cn:'解释',pos:{explain:'动',explanation:'名',explanatory:'形'}},
+  {k:'compare',cn:'比较',pos:{compare:'动',comparison:'名',comparable:'形',comparatively:'副'}},
+  {k:'connect',cn:'连接',pos:{connect:'动',connection:'名',connected:'形'}},
+  {k:'add',cn:'增加',pos:{add:'动',addition:'名',additional:'形',additionally:'副'}},
+  {k:'benefit',cn:'好处',pos:{benefit:'名',beneficial:'形',beneficially:'副'}},
+  {k:'effect',cn:'效果；影响',pos:{affect:'动',effect:'名',effective:'形',effectively:'副'}},
+  {k:'support',cn:'支持',pos:{support:'动',supporter:'名',supportive:'形'}},
+  {k:'lead',cn:'引导；导致',pos:{lead:'动',leader:'名',leadership:'名',leading:'形'}},
+  {k:'perform',cn:'表现；表演',pos:{perform:'动',performance:'名',performer:'名'}},
+  {k:'solve',cn:'解决',pos:{solve:'动',solution:'名'}},
+  {k:'discover',cn:'发现',pos:{discover:'动',discovery:'名'}},
+  {k:'explore',cn:'探索',pos:{explore:'动',exploration:'名',explorer:'名'}},
+  {k:'improve',cn:'改善',pos:{improve:'动',improvement:'名',improved:'形'}},
+  {k:'manage',cn:'管理',pos:{manage:'动',management:'名',manager:'名'}},
+  {k:'achieve',cn:'实现',pos:{achieve:'动',achievement:'名'}},
+  {k:'require',cn:'需要；要求',pos:{require:'动',requirement:'名',required:'形'}},
+  {k:'invite',cn:'邀请',pos:{invite:'动',invitation:'名'}},
+  {k:'discuss',cn:'讨论',pos:{discuss:'动',discussion:'名'}},
+  {k:'describe',cn:'描述',pos:{describe:'动',description:'名',descriptive:'形'}},
+  {k:'appear',cn:'出现；似乎',pos:{appear:'动',appearance:'名',disappear:'动'}},
+  {k:'possible',cn:'可能',pos:{possible:'形',possibility:'名',possibly:'副',impossible:'形'}},
+  {k:'probable',cn:'很可能',pos:{probable:'形',probability:'名',probably:'副'}},
+  {k:'real',cn:'真实',pos:{real:'形',reality:'名',really:'副',realize:'动'}},
+  {k:'act',cn:'行动',pos:{act:'动',action:'名',active:'形',actively:'副',activity:'名',actor:'名'}},
+  {k:'actual',cn:'实际',pos:{actual:'形',actually:'副'}}
+];
+/* 高频短语库：文中出现即归纳（含占位符的条目自动跳过） */
+const PHRASE_BANK=[
+  ['millions of','数百万的'],['a variety of','各种各样的'],['a number of','许多'],
+  ['plenty of','大量的'],['a wide range of','各种各样的'],['a range of','一系列'],
+  ['at least','至少'],['at the same time','同时'],['in fact','事实上'],
+  ['in addition','此外'],['as well as','以及；和'],['because of','因为'],
+  ['instead of','而不是'],['according to','根据'],['depend on','依靠；取决于'],
+  ['play a role in','在……中起作用'],['lead to','导致'],['result in','导致'],
+  ['result from','由……引起'],['focus on','集中于'],['deal with','处理'],
+  ['cope with','应对'],['contribute to','促成；有助于'],['be known as','作为……而闻名'],
+  ['be famous for','因……而闻名'],['be full of','充满'],['be filled with','充满'],
+  ['be interested in','对……感兴趣'],['take care of','照顾'],['look forward to','期待'],
+  ['keep away from','远离'],['not only but also','不仅……而且'],['such as','例如'],
+  ['for example','例如'],['even though','即使'],['even if','即使'],
+  ['so that','以便'],['no matter','无论'],['as long as','只要'],
+  ['ever since','自从'],['turn out','结果是'],['carry out','执行；实施'],
+  ['make sure','确保'],['give up','放弃'],['pick up','捡起；学会'],
+  ['get along with','与……相处'],['look after','照顾'],['run out of','用完'],
+  ['come up with','想出'],['keep pace with','跟上'],['have access to','能接触到'],
+  ['be aware of','意识到'],['be capable of','能够'],['be faced with','面临'],
+  ['be involved in','涉及；参与'],['be associated with','与……相关'],['be based on','基于'],
+  ['be concerned about','关心'],['be connected to','与……相连'],['be covered with','覆盖着'],
+  ['be divided into','被分成'],['be engaged in','从事于'],['be equipped with','配备有'],
+  ['be located in','位于'],['be related to','与……有关'],['be rich in','富含'],
+  ['be satisfied with','对……满意'],['be similar to','与……相似'],['be suitable for','适合'],
+  ['be willing to','愿意'],['more and more','越来越多'],['one of the','……之一']
+];
+const _sumCache={};
+function rxWord(w){return new RegExp('\\b'+w.replace(/[^a-z']/g,'')+'\\b','i')}
+function autoSummary(a){
+  if(_sumCache[a.id])return _sumCache[a.id];
+  const passage=a.passage||'';
+  const text=' '+passage.toLowerCase()+' ';
+  const sents=passage.split(/(?<=[.!?])\s+/);
+  const pickEx=w=>{const st=sents.find(x=>rxWord(w).test(x))||'';return st.length>64?st.slice(0,61)+'...':st};
+  const trans=[],phrases=[];
+  FAMILIES.forEach(f=>{
+    if(trans.length>=6)return;
+    const keys=Object.keys(f.pos);
+    const found=keys.filter(x=>rxWord(x).test(text));
+    if(!found.length)return;
+    found.sort((x,y)=>text.indexOf(x)-text.indexOf(y));
+    const items=found.length>1?found:[f.k].concat(found);
+    for(let i=1;i<items.length&&trans.length<6;i++){
+      const a1=items[i-1],b1=items[i];
+      if(f.pos[a1]&&f.pos[b1])trans.push([a1,b1,f.pos[a1]+'→'+f.pos[b1],pickEx(b1)]);
+    }
+  });
+  PHRASE_BANK.forEach(ph=>{
+    if(phrases.length>=6)return;
+    const p=ph[0];
+    if(/sth|\.\.\.| [AB] /.test(p))return;
+    if(new RegExp(p.replace(/'/g,"\\'").replace(/ +/g,'\\s+'),'i').test(text))phrases.push([p,ph[1]]);
+  });
+  const title=a.title||a.topic||a.id;
+  const r={id:a.id,name:title.length>24?title.slice(0,23)+'…':title,trans:trans,phrases:phrases,auto:true};
+  _sumCache[a.id]=r;return r;
+}
+/* 今日总结列表：与「我的专属题」完全同步（含错满 2 次换文后的替换），按关卡顺序 */
+function sumListFor(){
+  return myAssignment().map((a,i)=>{
+    const c=SUMMARY.find(x=>x.id===a.id);
+    const s=Object.assign({},c||autoSummary(a));
+    s.no=i+1;s.articleId=a.id;s.topic=a.topic||'';
+    if(!s.name)s.name=a.title||a.topic||a.id;
+    return s;
+  });
+}
 function viewSummary(){
-  let h='<div class="card"><div class="section-title">📝 词性转换与短语总结 <span class="tag">高考高频</span></div><div class="hint">按文章归纳词形变化与固定搭配。开启「自测」后中文释义会被遮住，点击即可显示。</div></div>';
+  const list=sumListFor();
+  const total=list.reduce((n,s)=>n+s.trans.length+s.phrases.length,0);
+  let h='<div class="card"><div class="section-title">📝 词性转换与短语总结 <span class="tag">跟随每日专属题</span></div><div class="hint">总结与练习页「我的专属题」自动同步：每天练哪几篇，就展示哪几篇的词性转换与高频短语，第二天自动更换。开启「自测」后中文释义会被遮住，点击即可显示。</div></div>';
   h+='<div class="card"><div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn sm '+(summaryFilter==='all'?'primary':'ghost')+'" data-sum="all">全部</button>';
-  SUMMARY.forEach(s=>{h+='<button class="btn sm '+(summaryFilter===s.id?'primary':'ghost')+'" data-sum="'+s.id+'">'+s.name+'</button>'});
-  h+='</div><div class="row" style="margin-top:10px"><span class="hint">共 '+SUMMARY.reduce((n,s)=>n+s.trans.length+s.phrases.length,0)+' 条</span><button class="btn ghost sm" id="sumQuiz">'+(summaryQuiz?'关闭自测':'开启自测（遮住中文）')+'</button></div></div>';
-  SUMMARY.filter(s=>summaryFilter==='all'||s.id===summaryFilter).forEach(s=>{
-    h+='<div class="card"><div class="section-title">'+s.name+' <span class="tag">'+s.trans.length+' 组转换 · '+s.phrases.length+' 个短语</span></div>';
+  list.forEach(s=>{h+='<button class="btn sm '+(summaryFilter===s.id?'primary':'ghost')+'" data-sum="'+s.id+'">第'+s.no+'关 · '+(s.name.length>12?esc(s.name.slice(0,11))+'…':esc(s.name))+'</button>'});
+  h+='</div><div class="row" style="margin-top:10px"><span class="hint">今日 '+list.length+' 篇 · 共 '+total+' 条</span><button class="btn ghost sm" id="sumQuiz">'+(summaryQuiz?'关闭自测':'开启自测（遮住中文）')+'</button></div></div>';
+  list.filter(s=>summaryFilter==='all'||summaryFilter===s.id||!list.find(x=>x.id===summaryFilter)).forEach(s=>{
+    const nm=(summaryFilter==='all'||summaryFilter===s.id)?'第'+s.no+'关 · '+s.name:s.name;
+    h+='<div class="card"><div class="section-title">'+esc(nm)+' <span class="tag">'+s.trans.length+' 组转换 · '+s.phrases.length+' 个短语'+(s.auto?' · 自动归纳':'')+'</span></div>';
     h+='<div class="hint" style="font-weight:600;margin-bottom:2px">词性转换</div><table class="sum-table"><tr><th>原词</th><th>转换后</th><th>类型</th><th>例句提示</th></tr>';
-    s.trans.forEach(t=>{h+='<tr><td class="sum-en">'+esc(t[0])+'</td><td class="sum-en">'+esc(t[1])+'</td><td>'+esc(t[2])+'</td><td class="hint">'+esc(t[3])+'</td></tr>'});
+    (s.trans||[]).forEach(t=>{h+='<tr><td class="sum-en">'+esc(t[0])+'</td><td class="sum-en">'+esc(t[1])+'</td><td>'+esc(t[2])+'</td><td class="hint">'+esc(t[3])+'</td></tr>'});
     h+='</table>';
     h+='<div class="hint" style="font-weight:600;margin:12px 0 2px">高频短语</div><table class="sum-table"><tr><th>英文</th><th>中文</th></tr>';
-    s.phrases.forEach((p,i)=>{h+='<tr><td class="sum-en">'+esc(p[0])+'</td><td class="'+(summaryQuiz?'hide-cn':'')+'" data-cn="'+s.id+'-'+i+'">'+esc(p[1])+'</td></tr>'});
+    (s.phrases||[]).forEach((p,i)=>{h+='<tr><td class="sum-en">'+esc(p[0])+'</td><td class="'+(summaryQuiz?'hide-cn':'')+'" data-cn="'+s.id+'-'+i+'">'+esc(p[1])+'</td></tr>'});
     h+='</table></div>';
   });
+  if(!list.length)h+='<div class="card"><div class="hint">今天还没有分配文章，去练习页看看「我的专属题」。</div></div>';
   return h;
 }
 
