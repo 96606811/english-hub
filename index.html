@@ -1726,7 +1726,7 @@ function openStudentDetail(sid){
     const done=list.filter(x=>teacherSectorAcc(s,x.k)>=80).length;
     return '<div style="margin-top:9px"><div class="hint" style="margin-bottom:4px"><b>'+st.ic+' '+st.n+'</b> · 已通关 '+done+'/'+list.length+'</div><div class="row" style="flex-wrap:wrap;gap:6px">'+list.map(sc=>{
       const acc=teacherSectorAcc(s,sc.k);
-      return '<button class="btn ghost sm" data-lv="vocab" data-lv-id="'+esc(sc.k)+'" data-lv-sid="'+esc(id.sid||'')+'">'+esc(sc.no)+' '+(acc>=80?'✅':'🔒')+' '+acc+'%</button>';
+      return '<button class="btn ghost sm" data-lv="vocab" data-lv-id="'+esc(sc.k)+'" data-lv-sid="'+esc(id.sid||'')+'">'+(sc.no?esc(sc.no)+' ':'')+(acc>=80?'✅':'🔒')+' '+acc+'%</button>';
     }).join('')+'</div></div>';
   }).join('');
   h+='<div class="card"><div class="section-title">🕹 词汇关卡 <span class="tag">'+secs.length+' 个区域 · 点击看词表与进度</span></div>'+grp+'</div>';
@@ -1842,7 +1842,7 @@ function openLevelContent(kind,id,sid){
     if(!src)return;
     const s=(sid&&state.roster[sid])||{};
     const acc=teacherSectorAcc(s,id);
-    let h='<div class="sheet"><div class="sheet-head"><h3>🎯 词汇关卡 · '+esc(srcSet.ic+' '+srcSet.n)+' · '+esc(src.no||id)+' '+esc(src.en||'')+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
+    let h='<div class="sheet"><div class="sheet-head"><h3>🎯 词汇关卡 · '+esc(srcSet.ic+' '+srcSet.n)+' · '+(src.no?esc(src.no)+' ':'')+esc(src.en||'')+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
     h+='<div class="hint" style="margin-bottom:8px">'+esc(src.cn||'')+' · 共 '+src.words.length+' 词'+(sid?' · 该生最佳准确率 '+acc+'%'+(acc>=80?'（已达 80%）':'（未达 80%）'):'')+'</div>';
     h+=src.words.map((w,i)=>'<div class="hint" style="padding:3px 0;font-size:13px">'+(i+1)+'. <b>'+esc(w[0])+'</b>'+(w[1]?' <span class="muted">['+esc(w[1])+']</span>':'')+' — '+esc(w[2])+'</div>').join('');
     h+='</div></div>';
@@ -2079,6 +2079,6 @@ render();
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261207h"></script>
+<script src="vocab-module.js?v=20261207i"></script>
 </body>
 </html>

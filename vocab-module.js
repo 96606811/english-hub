@@ -275,10 +275,10 @@ function vSelectHTML(){
   Object.keys(VD()).forEach(k=>{
     const u=VD()[k],b=v.best[k];
     if(!vUnlocked(k)){
-      h+='<div class="v-card lk"><span class="no">'+u.no+'</span><span class="rk" style="color:#7c8a6e;text-shadow:none">🔒</span>'+
+      h+='<div class="v-card lk">'+(u.no?'<span class="no">'+u.no+'</span>':"")+'<span class="rk" style="color:#7c8a6e;text-shadow:none">🔒</span>'+
          '<h4 style="color:#7c8a6e">'+u.en+'</h4><p>上一区域准确率 ≥80% 后解锁（手册 12.3）</p></div>';
     }else{
-      h+='<div class="v-card" data-vact="unit" data-u="'+k+'"><span class="no">'+u.no+'</span>'+(b?'<span class="rk">'+b+'</span>':"")+
+      h+='<div class="v-card" data-vact="unit" data-u="'+k+'">'+(u.no?'<span class="no">'+u.no+'</span>':"")+(b?'<span class="rk">'+b+'</span>':"")+
          '<h4>'+u.en+'</h4><p>'+u.cn+' · '+u.words.length+' 题'+(vUnitAcc(v,k)?' · 最佳'+vUnitAcc(v,k)+'%':'')+'</p></div>';
     }
   });
@@ -291,7 +291,7 @@ function vBriefHTML(){
   const m1=isAdv?"🔗 搭配配对":"🎯 英汉配对",m2=isAdv?"🔊 听音选答":"🔊 听音辨义";
   let h='<div class="vops"><div class="vo-title">▚ MISSION BRIEFING</div>';
   h+='<div class="vo-panel"><div style="display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px">'+
-    '<span class="vo-badge">'+u.no+'</span> <b style="font-family:Consolas,monospace;letter-spacing:1px">'+u.en+'</b> <span class="v-meta">'+u.cn+'</span>'+(b?' <span class="vo-badge g">最佳 '+b+'</span>':"")+
+    (u.no?'<span class="vo-badge">'+u.no+'</span> ':"")+'<b style="font-family:Consolas,monospace;letter-spacing:1px">'+u.en+'</b> <span class="v-meta">'+u.cn+'</span>'+(b?' <span class="vo-badge g">最佳 '+b+'</span>':"")+
     '<button class="vo-btn ghost" data-vact="back" style="margin-left:auto;padding:6px 12px;font-size:12px">◀ 返回</button></div>'+
     '<div class="v-hint">共 <b style="color:#8dff9a">'+u.words.length+'</b> 个目标。'+(isAdv?'将「搭配提示」与「正确答案」精准配对并全部消灭':'将英汉目标精准配对并全部消灭')+'；误判损失生命值，归零即任务失败。通关按评级发放勋章与战功，并兑换积分。</div>'+
     '<div style="display:flex;gap:9px;margin-top:12px;flex-wrap:wrap">'+
@@ -306,7 +306,7 @@ function vBriefHTML(){
 function vPlayHTML(){
   const u=VD()[vUnit];
   let h='<div class="vops"><div class="vo-title">▚ ENGAGING</div>';
-  h+='<div class="vo-panel" style="margin-bottom:10px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:9px;flex-wrap:wrap"><span class="vo-badge">'+u.no+'</span>'+
+  h+='<div class="vo-panel" style="margin-bottom:10px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:9px;flex-wrap:wrap">'+(u.no?'<span class="vo-badge">'+u.no+'</span>':"")+
     '<b style="font-family:Consolas,monospace;font-size:13px;letter-spacing:1px">'+(vMode==="match"?(vVer==="adv"?"搭配配对 · 精准打击":"英汉配对 · 精准打击"):(vVer==="adv"?"听音选答 · 空中支援":"听音辨义 · 空中支援"))+'</b>'+
     '<button class="vo-btn ghost" data-vact="abort" style="margin-left:auto;padding:6px 12px;font-size:12px">✕ 撤离</button></div>'+
     '<div class="v-hud" id="vhud">'+vHudHTML()+'</div></div>'+
@@ -497,7 +497,7 @@ function vocabAction(el){
       const idx=VERKEYS().indexOf(target);
       let acc=0;for(let i=0;i<idx-1;i++)acc+=VD()[VERKEYS()[i]].words.length;
       const pl=VD()[VERKEYS()[idx-1]].words.length;
-      toast("🔒 "+VD()[target].no+" 未解锁：上一区域准确率需 ≥80%（手册 12.3；先通关 "+VD()[VERKEYS()[idx-1]].no+"（序号 "+(acc+1)+"–"+(acc+pl)+"））");
+      toast("🔒 "+(VD()[target].no||VD()[target].en)+" 未解锁：上一区域准确率需 ≥80%（手册 12.3；先通关 "+(VD()[VERKEYS()[idx-1]].no||VD()[VERKEYS()[idx-1]].en)+"（序号 "+(acc+1)+"–"+(acc+pl)+"））");
       vBeep(160,.15,"sawtooth",.05);return;
     }
     vUnit=target;vPhase="brief";render();window.scrollTo(0,0);
