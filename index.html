@@ -1905,8 +1905,42 @@ function changePinModal(){
 }
 
 /* ======================= 阅读弹窗 ======================= */
-/* 阅读打卡音频：speechSynthesis 分句排队朗读，可播放/停止 */
+/* 阅读打卡音频：speechSynthesis 分句排队朗读，可播放/停止；不支持时引导换 Edge/Chrome */
 let readAloudOn=false,readAloudQueue=[];
+function speechSupported(){return 'speechSynthesis' in window&&'SpeechSynthesisUtterance' in window}
+function speechVoices(){try{return speechSynthesis.getVoices()||[]}catch(e){return []}}
+function ensureSpeechVoices(cb){
+  if(!speechSupported()){cb(false);return}
+  if(speechVoices().length){cb(true);return}
+  let done=false;
+  const finish=()=>{if(done)return;done=true;cb(speechVoices().length>0)};
+  try{speechSynthesis.addEventListener('voiceschanged',finish,{once:true})}catch(e){}
+  setTimeout(finish,1200);
+}
+function fallbackCopy(u){
+  const t=document.createElement('textarea');t.value=u;t.style.position='fixed';t.style.opacity='0';
+  document.body.appendChild(t);t.select();
+  try{document.execCommand('copy');toast('已复制地址，请粘贴到 Edge/Chrome 打开')}
+  catch(e){toast('请手动复制地址栏网址')}
+  t.remove();
+}
+function copyPageUrl(){
+  const u=location.href;
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(()=>toast('已复制地址，可粘贴到 Edge/Chrome 打开')).catch(()=>fallbackCopy(u))}
+  else fallbackCopy(u);
+}
+function openInBrowser(kind){
+  const u=location.href,scheme=kind==='edge'?'microsoft-edge:':'googlechrome:';
+  let w=null;
+  try{w=window.open(scheme+u,'_blank','noopener')}catch(e){}
+  if(!w){const a=document.createElement('a');a.href=scheme+u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
+  toast('已尝试用 '+(kind==='edge'?'Edge':'Chrome')+' 打开；若未弹出请复制地址手动打开');
+}
+function showSpeechCompat(silent){
+  const t=$('#readAloudTip');
+  if(t)t.innerHTML='当前浏览器不支持语音朗读，请改用 <b>Microsoft Edge</b> 或 <b>Chrome</b>：<button type="button" class="btn ghost sm" id="openEdge" style="margin-left:6px;padding:2px 8px">在 Edge 打开</button><button type="button" class="btn ghost sm" id="openChrome" style="margin-left:4px;padding:2px 8px">在 Chrome 打开</button><button type="button" class="btn ghost sm" id="copyPageUrl" style="margin-left:4px;padding:2px 8px">复制地址</button>';
+  if(!silent)toast('当前浏览器不支持语音朗读，请改用 Edge 或 Chrome');
+}
 function readAloudStop(){
   readAloudOn=false;readAloudQueue=[];
   try{speechSynthesis.cancel()}catch(e){}
@@ -1915,24 +1949,27 @@ function readAloudStop(){
   if(t)t.textContent='音频朗读全文（可随时停止）';
 }
 function readAloudStart(text){
-  try{
-    if(!('speechSynthesis' in window)){toast('当前浏览器不支持语音朗读');return}
-    speechSynthesis.cancel();readAloudQueue=[];
-    const sents=text.replace(/\s+/g,' ').split(/(?<=[.!?])\s+/).filter(x=>x.trim());
-    readAloudOn=true;
-    const b=$('#readAloudBtn'),t=$('#readAloudTip');
-    if(b)b.textContent='⏹ 停止朗读';
-    if(t)t.textContent='正在朗读…';
-    sents.forEach((sn,i)=>{
-      const u=new SpeechSynthesisUtterance(sn.trim());
-      u.lang='en-US';u.rate=.85;
-      const vs=speechSynthesis.getVoices();
-      const v=vs.find(x=>/en[-_]US|en[-_]GB/i.test(x.lang));
-      if(v)u.voice=v;
-      if(i===sents.length-1)u.onend=()=>{readAloudStop()};
-      readAloudQueue.push(u);speechSynthesis.speak(u);
-    });
-  }catch(e){toast('朗读启动失败')}
+  if(!speechSupported()){showSpeechCompat();return}
+  ensureSpeechVoices(ok=>{
+    if(!ok){showSpeechCompat();return}
+    try{
+      speechSynthesis.cancel();readAloudQueue=[];
+      const sents=text.replace(/\s+/g,' ').split(/(?<=[.!?])\s+/).filter(x=>x.trim());
+      const vs=speechVoices(),v=vs.find(x=>/^en[-_]US/i.test(x.lang))||vs.find(x=>/^en[-_]GB/i.test(x.lang))||vs.find(x=>/^en/i.test(x.lang));
+      readAloudOn=true;
+      const b=$('#readAloudBtn'),t=$('#readAloudTip');
+      if(b)b.textContent='⏹ 停止朗读';
+      if(t)t.textContent='正在朗读…';
+      sents.forEach((sn,i)=>{
+        const u=new SpeechSynthesisUtterance(sn.trim());
+        u.lang='en-US';u.rate=.85;
+        if(v)u.voice=v;
+        if(i===sents.length-1)u.onend=()=>{readAloudStop()};
+        u.onerror=()=>{readAloudStop();showSpeechCompat()};
+        readAloudQueue.push(u);speechSynthesis.speak(u);
+      });
+    }catch(e){readAloudStop();showSpeechCompat()}
+  });
 }
 
 /* 阅读打卡门槛：读到末尾 + 累计阅读时长超过 4 分钟（计时仅在文章弹窗打开、页面可见时进行） */
@@ -1946,6 +1983,7 @@ function openArticle(id){
   m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>'+esc(a.title)+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="article-meta" style="margin-bottom:14px"><span class="badge">'+a.topic+'</span><span class="hint">'+a.source+'</span><span class="hint">'+a.words+' 词</span></div><div class="read-progress"><i></i></div><div id="readClock" class="hint" style="margin-top:8px">'+(done?'✓ 今日已打卡 · 累计阅读 '+fmtDur(readElapsed(id)):'⏱ 阅读计时 <b>0:00</b> / 需超过 '+fmtDur(READ_MIN_SEC))+'</div><div style="display:flex;align-items:center;gap:10px;margin:10px 0"><button class="btn ghost sm" id="readAloudBtn" style="white-space:nowrap">🔊 播放朗读</button><span class="hint" id="readAloudTip">音频朗读全文（可随时停止）</span></div><div class="read-hint" id="readHint">'+(done?'✓ 今日已打卡':(state.identity?'⬇️ 请向下滑动，读完整篇文章后解锁打卡':'⬇️ 请先读完整篇文章，再填写姓名学号打卡'))+'</div><div class="passage">'+paras(a.passage)+'</div><button class="btn primary" id="checkInBtn" style="width:100%;margin-top:18px;padding:13px" disabled>'+(done?'✓ 今日已打卡':'📖 请先读完整篇文章')+'</button></div></div>';
   m.classList.remove('hidden');
   $('#closeModal').onclick=closeModal;
+  ensureSpeechVoices(ok=>{if(!ok)showSpeechCompat(true)});
   if(done)return;
   readActiveId=id;
   const body=m.querySelector('.sheet-body'),bar=m.querySelector('.read-progress i'),hint=$('#readHint'),btn=$('#checkInBtn'),clock=$('#readClock');
@@ -2061,6 +2099,9 @@ $('#main').addEventListener('change',e=>{
 $('#modal').addEventListener('click',e=>{
   const lv=e.target.closest('[data-lv]');if(lv){openLevelContent(lv.dataset.lv,lv.dataset.lvId,lv.dataset.lvSid);return}
   if(e.target.id==='readAloudBtn'){readAloudOn?readAloudStop():(function(){const a=ARTICLES.find(x=>x.id===(window._openArticleId||''));if(a)readAloudStart(a.passage)})();return}
+  if(e.target.id==='openEdge'){openInBrowser('edge');return}
+  if(e.target.id==='openChrome'){openInBrowser('chrome');return}
+  if(e.target.id==='copyPageUrl'){copyPageUrl();return}
   if(e.target.id==='modal')closeModal()});
 document.querySelector('.topbar').addEventListener('click',e=>{if(e.target.id==='teacherTopBtn'){openTeacherLoginModal()}});
 document.addEventListener('keydown',e=>{
