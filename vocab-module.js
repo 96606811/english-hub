@@ -57,6 +57,7 @@ document.head.insertAdjacentHTML("beforeend",`<style id="vocabStyle">
 .vops .hero-card:nth-child(2n) .art span{animation-delay:-.7s}
 .vops .hero-card:nth-child(3n) .art span{animation-delay:-1.4s}
 @keyframes hfloat{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-8px) rotate(4deg)}}
+@keyframes vblink{0%,100%{opacity:1}50%{opacity:.35}}
 .vops .hero-card .art::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 130%,rgba(255,255,255,.4),transparent 62%)}
 .vops .hero-card .nm{padding:6px 6px 2px;font-weight:800;font-size:13px;color:#fff5cf;text-align:center}
 .vops .hero-card .ti{font-size:10px;color:#9fb3d9;text-align:center;padding-bottom:5px}
@@ -199,6 +200,8 @@ function speakEn(t){try{if(!("speechSynthesis" in window))return;speechSynthesis
 const vSpeak=t=>speakEn(String(t).replace(/_{2,}/g," "));
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function vfmt(ms){const s=Math.floor(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
+/* 每轮 PK 时限：7 分钟（420000ms）。超时自动结束本轮并判为未完成（不参与排名） */
+const PK_TIME_MS=7*60*1000;
 const seedCode=()=>Math.random().toString(36).slice(2,6).toUpperCase();
 
 /* ---------- 模块状态 ---------- */
@@ -232,7 +235,7 @@ function pkNeed(){return (pk&&pk.mode==='net')?1:(pk?pk.count:3)}
 /* 把房间里的玩家快照同步到本机会话 */
 function pkSyncPlayers(){
   if(!pk.roomData||!pk.roomData.players)return;
-  pk.players=pk.roomData.players.map(p=>({hero:p.hero,sid:p.sid,name:p.name,acc:(typeof p.acc==='number'?p.acc:null),timeMs:p.timeMs||0,hit:p.hit||0,miss:p.miss||0,done:p.done||0,total:p.total||0,win:!!p.win,seed:p.seed||'',combo:p.combo||0}));
+  pk.players=pk.roomData.players.map(p=>({hero:p.hero,sid:p.sid,name:p.name,acc:(typeof p.acc==='number'?p.acc:null),timeMs:p.timeMs||0,hit:p.hit||0,miss:p.miss||0,done:p.done||0,total:p.total||0,win:!!p.win,timeout:!!p.timeout,seed:p.seed||'',combo:p.combo||0}));
 }
 const pkRoomPrefix='pkroom_';
 const pkRoomSid=code=>pkRoomPrefix+String(code||'').toUpperCase();
@@ -272,7 +275,7 @@ async function pkRoomSubmit(){
   if(!pk.room)return;
   const row=await pkRoomReq('GET',pk.room);if(!row)return;
   const room=row.data.pk,me=room.players[pk.mode==='net'?pk.mySlot:0],r=pk.players[pk.mode==='net'?pk.mySlot:0];
-  if(me&&r)Object.assign(me,{hero:r.hero,acc:r.acc,timeMs:r.timeMs,hit:r.hit,miss:r.miss,done:r.done,total:r.total,win:r.win,seed:r.seed,combo:r.combo});
+  if(me&&r)Object.assign(me,{hero:r.hero,acc:r.acc,timeMs:r.timeMs,hit:r.hit,miss:r.miss,done:r.done,total:r.total,win:r.win,timeout:!!r.timeout,seed:r.seed,combo:r.combo});
   await pkRoomReq('PATCH',pk.room,{data:row.data,updated_at:new Date().toISOString()});
   pk.roomData=room;
 }
@@ -288,7 +291,7 @@ async function pkRoomPoll(){
 }
 function pkRanking(){
   const src=(pk.mode==='net'&&pk.roomData&&pk.roomData.players.length>=2)?pk.roomData.players:pk.players;
-  const q=src.filter(p=>p&&typeof p.acc==='number'&&p.acc>=80&&p.win!==false).slice().sort((a,b)=>a.timeMs-b.timeMs);
+  const q=src.filter(p=>p&&typeof p.acc==='number'&&p.acc>=80&&p.win!==false&&!p.timeout).slice().sort((a,b)=>a.timeMs-b.timeMs);
   return {qualified:q,winners:q.slice(0,2),src:src};
 }
 
@@ -359,7 +362,7 @@ function vLobbyHTML(){
   const ready=chosen.length>=need&&(m!=='net'||!!(pk&&pk.room));
   h+='<div class="v-opts-bar"><button class="vo-btn" data-vact="toSelect" '+(ready?'':'disabled')+'>▶ '+(m==='net'?'选择关卡并等待玩家':'选择关卡')+'</button>'+
     (!ready?'<span class="v-hint">'+(chosen.length<need?'先选择 '+(m==='net'?'1':'')+' 位英雄':(m==='net'?'请先创建或加入房间':''))+'</span>':'')+'</div></div>';
-  h+='<div class="vo-panel"><div class="v-hint">⚔ 对战规则：每位召唤师在同一关卡作答，但各自的词汇顺序随机打乱。结算时先筛选准确率 <b style="color:#f0c674">≥80%</b> 的召唤师，再按<b style="color:#f0c674">用时从短到长</b>排序，<b style="color:#f0c674">前两名</b>解锁下一关。规则见《英语学习台·完整部署指令手册》12.3。</div></div>';
+  h+='<div class="vo-panel"><div class="v-hint">⚔ 对战规则：每位召唤师在同一关卡作答，但各自的词汇顺序随机打乱。<b style="color:#ff9a8a">每轮限时 7 分钟</b>，超时自动结束且不计入排名。结算时先筛选准确率 <b style="color:#f0c674">≥80%</b> 的召唤师，再按<b style="color:#f0c674">用时从短到长</b>排序，<b style="color:#f0c674">前两名</b>解锁下一关。规则见《英语学习台·完整部署指令手册》12.3。</div></div>';
   return h;
 }
 function vSelectHTML(){
@@ -381,7 +384,7 @@ function vBriefHTML(){
   let h=vTitleHTML()+'<div class="vo-panel"><div style="display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px">'+
     '<span class="vo-badge">'+u.en+'</span>'+(b?' <span class="vo-badge g">最佳 '+b+'</span>':'')+
     '<button class="vo-btn ghost" data-vact="backSelect" style="margin-left:auto;padding:6px 12px;font-size:12px">◀ 返回</button></div>'+
-    '<div class="v-hint">本关 <b style="color:#8dff9a">'+u.words.length+'</b> 个目标。'+(isAdv?'将「搭配提示」与「正确答案」配对':'将英汉目标精准配对')+'；误判扣血。通关评级 S≥95% / A≥95% / B≥80% / 低于80% 打回。</div>'+
+    '<div class="v-hint">本关 <b style="color:#8dff9a">'+u.words.length+'</b> 个目标。'+(isAdv?'将「搭配提示」与「正确答案」配对':'将英汉目标精准配对')+'；误判扣血。<b style="color:#ff9a8a">每轮限时 7 分钟</b>，超时自动结束、不计入排名。通关评级 S≥95% / A≥95% / B≥80% / 低于80% 打回。</div>'+
     '<div class="v-opts-bar"><button class="vo-btn '+(vMode==="match"?"on":"ghost")+'" data-vact="mode" data-m="match">'+m1+'</button>'+
     '<button class="vo-btn '+(vMode==="audio"?"on":"ghost")+'" data-vact="mode" data-m="audio">'+m2+'</button>'+
     '<button class="vo-btn" data-vact="startPK">▶ 开始对战</button></div></div>';
@@ -394,7 +397,7 @@ function vReadyHTML(){
   const me=pk.players[pk.cur],hero=heroOf(me.hero);
   let h=vTitleHTML()+'<div class="vo-panel v-ready"><div class="av" style="background:'+hero.bg+'">'+hero.emoji+'</div>'+
     '<div class="vo-sub">玩家 '+(pk.cur+1)+' / '+pk.count+' 就位</div><h3>'+hero.name+' · '+hero.skill+'</h3>'+
-    '<div class="v-hint" style="margin-bottom:14px">轮到你出战！本关词汇顺序已重新洗牌（词序代号 <b style="color:#f0c674">'+me.seed+'</b>）。准确率 ≥80% 且用时最短的前两名解锁下一关。</div>'+
+    '<div class="v-hint" style="margin-bottom:14px">轮到你出战！本关词汇顺序已重新洗牌（词序代号 <b style="color:#f0c674">'+me.seed+'</b>）。<b style="color:#ff9a8a">每轮限时 7 分钟</b>，超时自动结束且不计入排名；准确率 ≥80% 且用时最短的前两名解锁下一关。</div>'+
     '<button class="vo-btn" data-vact="goPlay">⚔ 开始战斗</button></div>';
   return h;
 }
@@ -408,9 +411,11 @@ function vPlayHTML(){
   return h;
 }
 function vHudHTML(){
+  const used=Math.max(0,Date.now()-vs.t0),left=Math.max(0,PK_TIME_MS-used),urgent=left<=60000;
   return '<div class="st"><small>HP</small><b>'+vs.hp+'</b></div><div class="v-hp"><i style="width:'+Math.max(0,vs.hp)+'%"></i><span>'+vs.hp+'</span></div>'+
     '<div class="st"><small>命中</small><b>'+vs.hit+'</b></div><div class="st combo"><small>连击</small><b>'+vs.combo+'</b></div>'+
-    '<div class="st"><small>用时</small><b>'+vfmt(Date.now()-vs.t0)+'</b></div><div class="st"><small>进度</small><b>'+Math.round(vs.done/vs.total*100)+'%</b></div>';
+    '<div class="st" title="每轮限时 7 分钟，超时自动结束"><small>剩余</small><b style="'+(urgent?'color:#ff6b6b;animation:vblink 1s infinite':'')+'">'+vfmt(left)+'</b></div>'+
+    '<div class="st"><small>进度</small><b>'+Math.round(vs.done/vs.total*100)+'%</b></div>';
 }
 function vMatchHTML(){
   const lh=vVer==="adv"?"▸ 拓展提示":(vVer==="book"?"▸ 课本单词":"▸ 英文目标"),rh=vVer==="adv"?"▸ 派生链/短语释义":(vVer==="book"?"▸ 中文释义":"▸ 中文情报");
@@ -426,24 +431,25 @@ function vAudioHTML(){
   return h+'</div>';
 }
 function meRow(p,i){
-  const hero=heroOf(p.hero),ok=p.acc>=80&&p.win!==false;
+  const hero=heroOf(p.hero),ok=p.acc>=80&&p.win!==false&&!p.timeout;
   return '<div style="display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid '+(ok?'rgba(240,198,116,.5)':'rgba(255,255,255,.12)')+';border-radius:8px;margin-bottom:6px;background:rgba(0,0,0,.2)">'+
     '<span style="font-size:20px">'+hero.emoji+'</span><div style="flex:1"><div style="font-size:12px;font-weight:800;color:#fff5cf">'+(i+1)+'. '+esc(p.name||'玩家')+' · '+hero.name+'</div>'+
-    '<div class="v-meta">准确率 '+(typeof p.acc==='number'?p.acc+'%':'—')+' · 用时 '+vfmt(p.timeMs||0)+' · 词序 '+esc(p.seed||'—')+'</div></div>'+
-    '<span class="vo-badge '+(ok?'g':'r')+'">'+(ok?'达标':'未达标')+'</span></div>';
+    '<div class="v-meta">准确率 '+(typeof p.acc==='number'?p.acc+'%':'—')+' · 用时 '+vfmt(p.timeMs||0)+(p.timeout?' · <b style="color:#ff6b6b">⏰超时</b>':'')+' · 词序 '+esc(p.seed||'—')+'</div></div>'+
+    '<span class="vo-badge '+(ok?'g':'r')+'">'+(p.timeout?'⏰超时':(ok?'达标':'未达标'))+'</span></div>';
 }
 function vInterimHTML(){
-  const me=pk.players[pk.cur],hero=heroOf(me.hero),ok=me.acc>=80&&me.win!==false;
+  const me=pk.players[pk.cur],hero=heroOf(me.hero),ok=me.acc>=80&&me.win!==false&&!me.timeout;
   let h=vTitleHTML()+'<div class="vo-panel"><div class="vo-sub">▸ 本局战报 · 玩家 '+(pk.cur+1)+'</div>'+
     '<div style="text-align:center;margin-bottom:10px"><div style="font-size:44px">'+hero.emoji+'</div><h3 style="color:#ffd76a;margin:4px 0">'+hero.name+'</h3></div>'+
     '<div class="v-stats" style="text-align:center">准确率 <b>'+me.acc+'%</b> ｜ 用时 <b>'+vfmt(me.timeMs)+'</b> ｜ 命中 <b>'+me.hit+'/'+me.total+'</b> ｜ 词序 <b>'+me.seed+'</b></div>';
+  if(me.timeout)h+='<div class="v-unlock" style="border-color:#ff6b6b;color:#ffb0a5">⏰ 本轮用时达到 7 分钟上限，已自动结束，本轮不计入排名。</div>';
   if(pk.mode==='net'){
-    h+='<div class="v-unlock">'+(ok?'✅ 成绩已提交，等待其他召唤师…':'⚠ 准确率未达 80%，已提交但无法参与排名')+'</div>';
+    h+='<div class="v-unlock">'+(me.timeout?'⏰ 超时成绩已提交，无法参与排名':(ok?'✅ 成绩已提交，等待其他召唤师…':'⚠ 准确率未达 80%，已提交但无法参与排名'))+'</div>';
     const rs=pk.roomData&&pk.roomData.players?pk.roomData.players:[];
     rs.forEach((p,i)=>{h+=meRow(p,i)});
     h+='<div style="text-align:center;margin-top:10px"><button class="vo-btn ghost" data-vact="pkRefresh">🔄 刷新战况</button></div>';
   }else{
-    h+='<div class="v-unlock">'+(ok?'✅ 准确率 ≥80%，已参与排名':'⚠ 准确率未达 80%，无法参与排名')+'</div>';
+    h+='<div class="v-unlock">'+(me.timeout?'⏰ 超时，无法参与排名':(ok?'✅ 准确率 ≥80%，已参与排名':'⚠ 准确率未达 80%，无法参与排名'))+'</div>';
     h+='<div style="text-align:center;margin-top:10px">'+(pk.cur<pk.count-1?'<button class="vo-btn" data-vact="nextPlayer">▶ 下一位召唤师</button>':'<button class="vo-btn" data-vact="showResult">🏆 查看战绩</button>')+'</div>';
   }
   return h+'</div>';
@@ -474,9 +480,13 @@ function vResultHTML(){
 function vStart(){
   const u=VD()[vUnit],me=pk.players[pk.cur];
   me.seed=seedCode();
-  vs={hp:100,score:0,combo:0,bestCombo:0,hit:0,miss:0,done:0,total:u.words.length,queue:shuffle(u.words),wave:[],waveCn:[],doneIds:{},selEn:null,q:null,t0:Date.now(),seed:me.seed};
+  vs={hp:100,score:0,combo:0,bestCombo:0,hit:0,miss:0,done:0,total:u.words.length,queue:shuffle(u.words),wave:[],waveCn:[],doneIds:{},selEn:null,q:null,t0:Date.now(),seed:me.seed,ended:false};
   vPhase="play";stopVTimer();
-  vTimer=setInterval(()=>{if(vPhase==="play"&&vs){const el=$("#vhud");if(el)el.innerHTML=vHudHTML()}},1000);
+  vTimer=setInterval(()=>{
+    if(vPhase!=="play"||!vs||vs.ended)return;
+    if(Date.now()-vs.t0>=PK_TIME_MS){vEnd(false,true);return}
+    const el=$("#vhud");if(el)el.innerHTML=vHudHTML();
+  },500);
   if(vMode==="match")vNextWave();else vNextQ();
   render();
 }
@@ -517,12 +527,18 @@ function vPickOpt(id){
   else{vs.miss++;recordMiss(vs.q.item[0]);vs.combo=0;vs.hp-=15;vBad();toast("✖ 误击！目标为 ["+vs.q.item[0]+"]")}
   vPaint();setTimeout(()=>{if(vs.hp<=0)vEnd(false);else if(vs.done>=vs.total)vEnd(true);else vNextQ()},vs.q.picked!==vs.q.item[0]?1100:650);
 }
-function vEnd(win){
-  stopVTimer();if(win)vWin();else vFail();
-  const elapsed=Date.now()-vs.t0,acc=vs.hit+vs.miss?Math.round(vs.hit/(vs.hit+vs.miss)*100):0;
+function vEnd(win,timedOut){
+  if(vs&&vs.ended)return; // 防止超时与手动结束重复触发
+  if(vs)vs.ended=true;
+  stopVTimer();
+  const to=!!timedOut;
+  if(to)win=false; // 超时一律判为未完成，不参与排名
+  if(win)vWin();else vFail();
+  const elapsed=Math.min(Date.now()-vs.t0,PK_TIME_MS),acc=vs.hit+vs.miss?Math.round(vs.hit/(vs.hit+vs.miss)*100):0;
   const me=pk.players[pk.cur];
-  Object.assign(me,{acc:acc,timeMs:elapsed,hit:vs.hit,miss:vs.miss,done:vs.done,total:vs.total,win:win,combo:vs.bestCombo,seed:vs.seed});
+  Object.assign(me,{acc:acc,timeMs:elapsed,hit:vs.hit,miss:vs.miss,done:vs.done,total:vs.total,win:win,timeout:to,combo:vs.bestCombo,seed:vs.seed});
   pk.justDone=pk.cur;vPhase="interim";
+  if(to)toast('⏰ 时间到！本轮超过 7 分钟，自动结束（本轮不计入排名）');
   if(pk.mode==='net'){pk.submitting=true;pkRoomSubmit().then(()=>{pk.submitting=false;render();pkRoomPoll()}).catch(()=>{pk.submitting=false;render()})}
   save();render();window.scrollTo(0,0);
 }
@@ -621,7 +637,7 @@ function vocabAction(el){
     if(pk.mode==='net'){
       /* 房间模式：玩家名单来自房间快照，刷新后各打各的 */
       pkSyncPlayers();
-      if(pk.roomData){pk.roomData.unit=vUnit;pk.roomData.players.forEach(p=>{p.acc=null;p.timeMs=0;p.hit=0;p.miss=0;p.done=0;p.total=0;p.win=false;p.seed=''});
+      if(pk.roomData){pk.roomData.unit=vUnit;pk.roomData.players.forEach(p=>{p.acc=null;p.timeMs=0;p.hit=0;p.miss=0;p.done=0;p.total=0;p.win=false;p.timeout=false;p.seed=''});
         pkRoomReq('PATCH',pk.room,{data:pk.roomData,updated_at:new Date().toISOString()}).catch(()=>{});}
       if(typeof pk.mySlot!=='number')pk.mySlot=0;
       pk.cur=pk.mySlot;vStart();
@@ -636,11 +652,11 @@ function vocabAction(el){
   else if(a==="pkAgain"){
     if(pk.mode==='net'){
       pkSyncPlayers();
-      if(pk.roomData){pk.roomData.players.forEach(p=>{p.acc=null;p.timeMs=0;p.hit=0;p.miss=0;p.done=0;p.total=0;p.win=false;p.seed=''});
+      if(pk.roomData){pk.roomData.players.forEach(p=>{p.acc=null;p.timeMs=0;p.hit=0;p.miss=0;p.done=0;p.total=0;p.win=false;p.timeout=false;p.seed=''});
         pkRoomReq('PATCH',pk.room,{data:pk.roomData,updated_at:new Date().toISOString()}).catch(()=>{});}
       pk.cur=pk.mySlot||0;vStart();
     }else{
-      pk.players=pk.heroes.map((hid,i)=>({hero:hid,sid:state.identity.sid,name:'玩家'+(i+1)+' · '+heroOf(hid).name,acc:null,timeMs:0,hit:0,miss:0,done:0,total:0,win:false,seed:''}));
+      pk.players=pk.heroes.map((hid,i)=>({hero:hid,sid:state.identity.sid,name:'玩家'+(i+1)+' · '+heroOf(hid).name,acc:null,timeMs:0,hit:0,miss:0,done:0,total:0,win:false,timeout:false,seed:''}));
       pk.cur=0;vPhase="ready";render();window.scrollTo(0,0);
     }
   }
@@ -665,7 +681,7 @@ function vocabAction(el){
 window.viewVocab=viewVocab;
 window.vocabAction=vocabAction;
 window._vdbg={VERKEYS:VERKEYS,vocab:vocab,vEnd:vEnd,vStart:vStart,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,
-  HEROES:HEROES,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize};
+  HEROES:HEROES,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS};
 if(!state.vocab)save();
 if(activeTab==="vocab")render();
 })();
