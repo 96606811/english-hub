@@ -164,12 +164,19 @@ main{flex:1;padding:18px 16px calc(96px + env(safe-area-inset-bottom,0px))}
 /* modal & toast */
 .modal{position:fixed;inset:0;z-index:50;background:rgba(17,24,39,.55);display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
 /* ===== 登录首页（选择身份） ===== */
-.login-page{position:fixed;inset:0;z-index:60;background:linear-gradient(160deg,#4f46e5 0%,#6d63f3 55%,#8b7cf7 100%);display:flex;align-items:flex-start;justify-content:center;padding:22px 16px 38px;overflow-y:auto}
+.login-page{position:fixed;inset:0;z-index:60;background:linear-gradient(160deg,#4f46e5 0%,#6d63f3 55%,#8b7cf7 100%);display:flex;align-items:flex-start;justify-content:center;padding:22px 16px 38px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
 .login-page.hidden{display:none}
 .lp-card{background:#fff;border-radius:20px;box-shadow:0 18px 48px rgba(0,0,0,.25);padding:24px 22px 16px;width:100%;max-width:1060px;box-sizing:border-box}
 .lp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:stretch}
 @media(max-width:920px){.lp-grid{grid-template-columns:1fr}}
-.lp-panel{border:1px solid var(--line);border-radius:16px;border-top:4px solid var(--primary);padding:14px 14px 16px;background:#fff;display:flex;flex-direction:column;min-width:0;box-sizing:border-box}
+.lp-panel{border:1px solid var(--line);border-radius:16px;border-top:4px solid var(--primary);padding:14px 14px 16px;background:#fff;display:flex;flex-direction:column;min-width:0;box-sizing:border-box;-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
+.lp-panel *{-webkit-user-drag:none}
+.lp-panel input,.lp-panel select,.lp-panel textarea{user-select:auto;-webkit-user-select:auto}
+.lp-pi{-webkit-user-drag:none;pointer-events:none}
+.card>.section-title,.card>.row,.stat-card,.org-row,.sheet-head,.sheet .hint,th{user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
+img,svg{-webkit-user-drag:none}
+#modal{overscroll-behavior:contain}
+.sheet{overflow-x:hidden}
 .lp-panel.p-tea{border-top-color:#0d9488}
 .lp-panel.p-adm{border-top-color:#b45309}
 .lp-panel.on{background:#fafaff;box-shadow:0 6px 18px rgba(79,70,229,.14)}
@@ -182,6 +189,11 @@ main{flex:1;padding:18px 16px calc(96px + env(safe-area-inset-bottom,0px))}
 .lp-panel .hint{line-height:1.6}
 .lp-panel .btn{white-space:nowrap}
 .lp-panel .lp-quick .btn{margin:0 6px 7px 0}
+.rank-mine{display:flex;gap:10px;margin:8px 0 4px}
+.rank-box{flex:1;background:var(--soft);border-radius:12px;padding:12px 8px;text-align:center;min-width:0}
+.rk-n{font-size:26px;font-weight:800;color:var(--primary);line-height:1.15}
+.rk-l{font-size:12px;font-weight:700;margin-top:2px}
+.rk-s{font-size:11px;color:var(--muted)}
 .lp-brand{display:flex;align-items:center;gap:12px;margin-bottom:14px}
 .lp-logo{width:46px;height:46px;border-radius:13px;background:linear-gradient(135deg,#4f46e5,#6d63f3);color:#fff;font-size:24px;font-weight:800;display:flex;align-items:center;justify-content:center}
 .lp-title{font-size:20px;font-weight:800;color:#1f2937}
@@ -794,9 +806,17 @@ function newCid(){return 'c'+Date.now().toString(36)+Math.floor(Math.random()*90
 function classById(id){return (ORG.classes||[]).find(c=>c.id===id)||null}
 function className(id){const c=classById(id);return c?c.name:''}
 /* 学生所属班级：优先本机分班表，其次学生端上报的班级；不认识的班级一律视为未分班（保证可见） */
+function autoClassIdBySid(sid){
+  const sd=String(sid||'');const p=/^21/.test(sd)?'21':(/^22/.test(sd)?'22':'');
+  if(!p)return '';
+  const c=(ORG.classes||[]).find(x=>String(x.name||'').replace(/[^0-9]/g,'')===p);
+  return c?c.id:'';
+}
 function classOf(sid){
   const m=ORG.studentClass&&ORG.studentClass[sid];
   if(m&&classById(m))return m;
+  const auto=autoClassIdBySid(sid);
+  if(auto)return auto;
   const r=state.roster[sid],c=(r&&r.identity&&r.identity.class)||'';
   return c&&classById(c)?c:'';
 }
@@ -1377,10 +1397,70 @@ function openDetail(type,val){
   showDetail(title,body);
 }
 
+function pointsRankPool(){
+  const out=[];
+  Object.keys(state.roster||{}).forEach(function(sid){
+    if(String(sid).indexOf('pkroom_')===0)return;
+    const r=state.roster[sid];
+    if(!r||!r.identity)return;
+    out.push({sid:sid,name:r.identity.name||'未命名',points:r.points||0,cid:classOf(sid),cls:classLabelOf(sid)});
+  });
+  out.sort(function(a,b){return b.points-a.points||String(a.sid).localeCompare(String(b.sid))});
+  let last=null,rank=0;
+  out.forEach(function(o,i){if(last===null||o.points!==last){rank=i+1;last=o.points}o.rank=rank});
+  return out;
+}
+function rankSectionHTML(){
+  const pool=pointsRankPool();
+  if(!pool.length)return '';
+  const total=pool.length;
+  let h='';
+  if(!staffAuthed()){
+    const sid=state.identity?state.identity.sid:'';
+    const me=pool.filter(function(o){return o.sid===sid})[0];
+    const inCls=(me&&me.cid)?pool.filter(function(o){return o.cid===me.cid}):[];
+    let cRank=0;if(me&&me.cid){inCls.forEach(function(o,i){if(o.sid===sid)cRank=i+1})}
+    h+='<div class="card"><div class="section-title">🏆 我的排名 <span class="tag">按当前积分 · 实时</span></div>';
+    if(me){
+      h+='<div class="rank-mine">';
+      h+='<div class="rank-box"><div class="rk-n">'+me.rank+'</div><div class="rk-l">全校排名</div><div class="rk-s">共 '+total+' 人</div></div>';
+      h+=me.cid
+        ? '<div class="rank-box"><div class="rk-n">'+cRank+'</div><div class="rk-l">班级排名 · '+esc(me.cls)+'</div><div class="rk-s">共 '+inCls.length+' 人</div></div>'
+        : '<div class="rank-box"><div class="rk-n">—</div><div class="rk-l">班级排名</div><div class="rk-s">未分班</div></div>';
+      h+='</div>';
+    }else{
+      h+='<div class="hint" style="margin-top:6px">登录学生身份后，这里显示你在班级与全校的名次。</div>';
+    }
+    h+='<div class="section-title" style="font-size:13px;margin-top:12px">🥇 全校 TOP 10</div>';
+    h+='<table class="sum-table"><tr><th>名次</th><th>学生</th><th>班级</th><th>积分</th></tr>';
+    pool.slice(0,10).forEach(function(o){h+='<tr'+(o.sid===sid?' style="background:var(--soft)"':'')+'><td><b>'+o.rank+'</b></td><td>'+esc(o.name)+(o.sid===sid?' <span class="tag">我</span>':'')+'</td><td style="font-size:11px">'+esc(o.cls)+'</td><td><b>'+o.points+'</b>⭐</td></tr>'});
+    h+='</table></div>';
+  }else{
+    const map={};
+    pool.forEach(function(o){if(!o.cid)return;if(!map[o.cid])map[o.cid]={cid:o.cid,name:o.cls,n:0,sum:0};map[o.cid].n++;map[o.cid].sum+=o.points});
+    const cls=Object.keys(map).map(function(k){const c=map[k];return {cid:c.cid,name:c.name,n:c.n,sum:c.sum,avg:Math.round(c.sum/c.n)}}).sort(function(a,b){return b.avg-a.avg||b.sum-a.sum});
+    h+='<div class="card"><div class="section-title">🏆 班级排名 <span class="tag">按人均积分</span></div>';
+    if(cls.length){
+      h+='<table class="sum-table"><tr><th>名次</th><th>班级</th><th>人数</th><th>总积分</th><th>人均</th></tr>';
+      cls.forEach(function(c,i){h+='<tr'+(classFilter===c.cid?' style="background:var(--soft)"':'')+'><td><b>'+(i+1)+'</b></td><td>'+esc(c.name)+'</td><td>'+c.n+'</td><td>'+c.sum+'⭐</td><td><b>'+c.avg+'</b></td></tr>'});
+      h+='</table>';
+    }else{
+      h+='<div class="hint">还没有分班数据：建好「二21班 / 二22班」后，学号 21 / 22 开头的学生自动归班，这里就会出现班级排名。</div>';
+    }
+    h+='</div>';
+    h+='<div class="card"><div class="section-title">🥇 全校排名 <span class="tag">共 '+total+' 人 · 前 20</span></div>';
+    h+='<table class="sum-table"><tr><th>名次</th><th>学生</th><th>班级</th><th>积分</th></tr>';
+    pool.slice(0,20).forEach(function(o){h+='<tr><td><b>'+o.rank+'</b></td><td>'+esc(o.name)+' <span class="muted" style="font-size:11px">'+esc(o.sid)+'</span></td><td style="font-size:11px">'+esc(o.cls)+'</td><td><b>'+o.points+'</b>⭐</td></tr>'});
+    h+='</table></div>';
+  }
+  return h;
+}
 function viewPoints(){
   let h='<div class="hero-points"><div style="font-size:13px;opacity:.9">我的积分</div><div class="n">'+state.points+'</div><div style="font-size:12px;opacity:.9">累计获得 '+state.totalEarned+' 积分</div></div>';
+  if(!staffAuthed())h+=rankSectionHTML();
   if(staffAuthed()){
     h+=classBarHTML();
+    h+=rankSectionHTML();
     const VP={S:15,A:10,B:8};
     const rows=visibleRoster().map(x=>{
       const days=Object.keys(x.daily||{});
@@ -1612,7 +1692,7 @@ function drawLoginPage(){
 
   /* ===== ① 学生 ===== */
   h+='<section class="lp-panel p-stu'+(curRole==='student'?' on':'')+'" data-panel="student">';
-  h+='<div class="lp-ph" data-focus="lpName"><span class="lp-pi">👨‍🎓</span><div class="lp-pht"><div class="lp-pn">学生</div><div class="lp-pd">刷题 · 打卡 · 攒积分</div></div>'+(curRole==='student'?'<span class="lp-now">当前</span>':'')+'</div>';
+  h+='<div class="lp-ph" data-focus="lpName"><span class="lp-pi" draggable="false">👨‍🎓</span><div class="lp-pht"><div class="lp-pn">学生</div><div class="lp-pd">刷题 · 打卡 · 攒积分</div></div>'+(curRole==='student'?'<span class="lp-now">当前</span>':'')+'</div>';
   h+='<div class="lp-form"><div class="hint" style="margin-bottom:10px">姓名 + 学号登录，学号为 21 或 22 开头的四位数；初始密码 985211，首次登录须改为 4–12 位数字。</div>';
   h+='<input id="lpName" placeholder="姓名（账号）" autocomplete="off"><input id="lpSid" placeholder="学号（如 2101）" inputmode="numeric" maxlength="4" autocomplete="off">';
   if(ORG.classes.length){
@@ -1631,7 +1711,7 @@ function drawLoginPage(){
   /* ===== ② 教师 ===== */
   const t=currentTeacher(),cls=(t?classesForTeacher(t):[]).map(c=>className(c)).filter(Boolean);
   h+='<section class="lp-panel p-tea'+(curRole==='teacher'?' on':'')+'" data-panel="teacher">';
-  h+='<div class="lp-ph" data-focus="lpPhone"><span class="lp-pi">👩‍🏫</span><div class="lp-pht"><div class="lp-pn">教师</div><div class="lp-pd">管理班级 · 查看学情</div></div>'+(curRole==='teacher'?'<span class="lp-now">当前</span>':'')+'</div>';
+  h+='<div class="lp-ph" data-focus="lpPhone"><span class="lp-pi" draggable="false">👩‍🏫</span><div class="lp-pht"><div class="lp-pn">教师</div><div class="lp-pd">管理班级 · 查看学情</div></div>'+(curRole==='teacher'?'<span class="lp-now">当前</span>':'')+'</div>';
   h+='<div class="lp-form"><div class="hint" style="margin-bottom:10px">教师账号 + 密码登录，一位老师可管理多个班级。'+(t?('当前账号：'+esc(t.name||'教师')+' · 管理 '+cls.length+' 个班级'):'账号由管理员开设')+'</div>';
   h+='<input id="lpPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="教师账号" style="letter-spacing:2px"><input id="lpPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="密码" style="text-align:center;letter-spacing:3px"><button class="btn primary" id="lpTeaGo">登录教师身份</button>';
   if(cls.length)h+='<div class="hint" style="margin-top:8px">我的班级：'+esc(cls.join('、'))+'</div>';
@@ -1640,7 +1720,7 @@ function drawLoginPage(){
 
   /* ===== ③ 管理员 ===== */
   h+='<section class="lp-panel p-adm'+(curRole==='admin'?' on':'')+'" data-panel="admin">';
-  h+='<div class="lp-ph" data-focus="lpAdmAcct"><span class="lp-pi">🛡</span><div class="lp-pht"><div class="lp-pn">管理员</div><div class="lp-pd">全部班级 · 账号授权</div></div>'+(curRole==='admin'?'<span class="lp-now">当前</span>':'')+'</div>';
+  h+='<div class="lp-ph" data-focus="lpAdmAcct"><span class="lp-pi" draggable="false">🛡</span><div class="lp-pht"><div class="lp-pn">管理员</div><div class="lp-pd">全部班级 · 账号授权</div></div>'+(curRole==='admin'?'<span class="lp-now">当前</span>':'')+'</div>';
   h+='<div class="lp-form"><div class="hint" style="margin-bottom:10px">可查看全部班级、开设教师账号并分配班级。默认 <b>admin</b> / <b>admin888</b>，登录后请立即修改。</div>';
   h+='<input id="lpAdmAcct" autocomplete="off" placeholder="管理员账号"><input id="lpAdmPin" type="password" autocomplete="off" placeholder="管理员密码"><button class="btn primary" id="lpAdmGo">登录管理员身份</button>';
   if(adminAuthed)h+='<div class="hint" style="margin-top:8px">✅ 管理员已登录（本机保持）</div><div class="row" style="gap:8px;margin-top:8px"><button class="btn ghost sm" id="lpAdmBack" style="flex:1">进入管理员后台</button><button class="btn ghost sm" id="lpAdmOut" style="flex:1">退出管理员</button></div>';
@@ -1885,6 +1965,7 @@ function viewTeacher(){
   const scope=classFilter==='all'?'全部班级':(classFilter==='none'?'未分班':className(classFilter));
   let h='<div class="card"><div class="row"><div class="section-title" style="margin:0">'+(adminAuthed?'🛡 管理员后台':'👩‍🏫 教师后台')+' <span class="tag">'+(adminAuthed?'全部班级':esc(teacherName()))+'</span></div><button class="btn ghost sm" id="teacherLogout">退出</button></div><div class="hint" style="margin-top:6px">当前范围：<b>'+esc(scope)+'</b> · '+roster.length+' 人'+(adminAuthed?' · 管理员可查看所有班级':' · 仅显示已授权班级与未分班学生')+'</div></div>';
   h+=classBarHTML();
+  if(adminAuthed)h+=orgManageHTML();
   h+='<div class="grid2">';
   const totalMin=Math.round(roster.reduce((a,s)=>a+(s.totalSeconds||0),0)/60);
   h+='<div class="card stat-card"><div class="stat-num">'+roster.length+'</div><div class="stat-unit">学生总数 · 今日活跃 '+active+'</div></div>';
@@ -1901,7 +1982,6 @@ function viewTeacher(){
   h+='<div class="card"><div class="row" style="margin-bottom:10px"><div class="section-title" style="margin:0">📋 学生列表</div><div class="hint" style="font-size:11px;margin-top:2px">点任意学生行或「👁 查看」即可查看该生积分明细、词汇/练习/阅读进度与记录；行内 ✏️ 改学号 / 🗑 删除</div><div style="display:flex;gap:4px"><button class="sort-btn" data-sort="points">积分↓</button><button class="sort-btn" data-sort="correct">练习正确率↓</button><button class="sort-btn" data-sort="vocab">词汇正确率↓</button><button class="sort-btn" data-sort="checkin">打卡↓</button></div></div>';
   h+='<input id="teacherSearch" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13px;margin-bottom:10px" placeholder="🔍 搜索姓名 / 学号 / 班级" value="'+esc(teacherQuery)+'">';
   h+='<div id="rosterTable">'+rosterRows()+'</div></div>';
-  if(adminAuthed)h+=orgManageHTML();
   const cloudTip=cloudReady()?('☁️ 云端同步：'+(cloudState==='on'?'已连接':cloudState==='syncing'?'同步中…':cloudState==='error'?'连接失败':'待同步')+' · 学生做题后自动汇总，点「刷新云端」立即拉取'):('☁️ 云端未配置：当前仅本机数据，学生手机做题不会汇总到这里');
   h+='<div class="card"><div class="section-title">📤 数据操作</div><div class="row" style="flex-wrap:wrap;gap:8px">'+'<button class="btn primary sm" id="cloudRefresh">🔄 刷新云端</button><button class="btn ghost sm" id="exportCSV">导出当前范围 CSV</button><button class="btn ghost sm" id="importBtn">导入学生报告</button>'+(adminAuthed?'':'<button class="btn ghost sm" id="changePin">修改教师手机号/密码</button>')+'</div><div class="hint" style="margin-top:10px">'+cloudTip+'</div></div>';
   return h;
@@ -1912,8 +1992,10 @@ function orgManageHTML(){
   const base=roleStudents();
   let h='<div class="card"><div class="section-title">🛡 班级与教师管理 <span class="tag">仅管理员</span></div>';
   h+='<div class="hint" style="margin-bottom:8px">管理员可查看全部班级；一位老师可同时管理多个班级（点班级名即授权/取消）。配置保存在本机，可用「导出配置」在另一台设备「导入配置」。</div>';
+  h+='<div class="row" style="gap:8px;flex-wrap:wrap;margin:2px 0 12px;padding:9px;background:var(--soft);border-radius:10px"><button class="btn primary sm" id="adminPinBtn">🔑 修改管理员密码</button><button class="btn ghost sm" id="orgExport">导出配置</button><button class="btn ghost sm" id="orgImport">导入配置</button></div>';
   h+='<div class="section-title" style="font-size:13px;margin-top:6px">🏷 班级 <span class="tag">'+ORG.classes.length+' 个</span></div>';
-  h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0 10px"><input id="newClassName" placeholder="如 高一(3)班" style="flex:1;min-width:130px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><button class="btn primary sm" id="addClassBtn">＋ 新建班级</button></div>';
+  h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0 6px"><input id="newClassName" placeholder="如 二21班" style="flex:1;min-width:130px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><button class="btn primary sm" id="addClassBtn">＋ 新建班级</button><button class="btn ghost sm" id="autoClassBtn">⚡ 建二21/二22班</button></div>';
+  h+='<div class="hint" style="margin-bottom:10px;font-size:11px">自动归班规则：班级名里的数字即学号前缀——有「二21班」时，学号 21 开头的学生自动归入；「二22班」同理。手动分班优先于该规则。</div>';
   if(!ORG.classes.length)h+='<div class="hint" style="margin-bottom:8px">还没有班级。新建后可用「批量分班」按学号前缀一次性归班。</div>';
   ORG.classes.forEach(c=>{
     const n=base.filter(o=>classOf(o.sid)===c.id).length;
@@ -1927,9 +2009,22 @@ function orgManageHTML(){
     const chips=ORG.classes.map(c=>'<button class="cls-chip'+(classesForTeacher(t).indexOf(c.id)>=0?' on':'')+'" data-tclass="'+esc(t.phone)+'|'+esc(c.id)+'">'+esc(c.name)+'</button>').join('');
     h+='<div class="org-row"><div style="flex:1;min-width:0"><b>'+esc(t.name||'未命名老师')+'</b> <span class="muted" style="font-size:11px">'+esc(t.phone)+'</span><div class="org-chips">'+(chips||'<span class="hint">暂无班级可分配</span>')+'</div></div><div style="display:flex;flex-direction:column;gap:4px"><button class="btn ghost sm" data-rent="'+esc(t.phone)+'">改名</button><button class="btn ghost sm" data-resetteacher="'+esc(t.phone)+'">重置密码</button><button class="btn ghost sm" data-delteacher="'+esc(t.phone)+'" style="color:var(--accent)">删除</button></div></div>';
   });
-  h+='<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn ghost sm" id="adminPinBtn">🔑 修改管理员密码</button><button class="btn ghost sm" id="orgExport">导出配置</button><button class="btn ghost sm" id="orgImport">导入配置</button></div>';
   h+='</div>';
   return h;
+}
+function autoCreatePrefixClasses(){
+  if(!adminAuthed)return;
+  const want=[['二21班','21'],['二22班','22']];
+  const added=[];
+  want.forEach(function(pair){
+    const nm=pair[0],pre=pair[1];
+    const has=(ORG.classes||[]).some(function(c){return String(c.name||'').replace(/[^0-9]/g,'')===pre});
+    if(!has){ORG.classes.push({id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:nm});added.push(nm)}
+  });
+  saveOrg();render();
+  const n21=roleStudents().filter(function(o){return /^21/.test(String(o.sid))}).length;
+  const n22=roleStudents().filter(function(o){return /^22/.test(String(o.sid))}).length;
+  toast((added.length?('已创建 '+added.join('、')+'；'):'二21班 / 二22班 已存在；')+'21 开头 '+n21+' 人、22 开头 '+n22+' 人已自动归班');
 }
 function openBatchClassModal(cid){
   const c=classById(cid);if(!c||!adminAuthed)return;
@@ -2459,6 +2554,7 @@ $('#main').addEventListener('click',e=>{
     ORG.teachers=ORG.teachers.filter(x=>x.phone!==t.phone);saveOrg();render();toast('教师已删除');return;
   }
   if(e.target.id==='adminPinBtn'){openAdminPinModal();return}
+  if(e.target.id==='autoClassBtn'){autoCreatePrefixClasses();return}
   if(e.target.id==='orgExport'){exportOrg();return}
   if(e.target.id==='orgImport'){openOrgImport();return}
   if(e.target.id==='teacherLoginHome'){showLoginPage('switch');return}
