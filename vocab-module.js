@@ -1,197 +1,190 @@
 /* ============================================================
- * 英语学习台 · 词汇闯关模块（VOCAB OPS · 三角洲行动风格）
- * 界面：三角洲军事 HUD（深色战术底 / 扫描线 / 网格 / 切角面板）
- * 依赖：index.html 主脚本的全局 state/save/addPoints/toast/esc/$/today
- *       vocab-data.js 的全局 UNITS（35 个区域 × 100 词）
- * 数据：state.vocab = {best:{sec:S..}, merit, medals:{S,A,B,C}, hit, miss, mistakes:{}}
- *       随 syncRoster 快照自动进入花名册，教师后台可直接查看。
+ * 英语学习台 · 词汇闯关模块（HONOR OF KINGS · 王者峡谷风格）
+ * 界面：王者峡谷（金色+深蓝 / 英雄出场动画 / 领奖台）
+ * 玩法：2~3 名召唤师各选不同英雄 → 同一关（各自乱序词序）PK
+ *      结算：先筛准确率 ≥80%，再按用时升序，前两名解锁下一关
+ * 依赖：index.html 主脚本全局 state/save/addPoints/toast/esc/$/today/render/CLOUD/cloudHeaders
+ * 数据：state.vocab={basic/adv/book:{best,bestAcc,merit,medals,hit,miss,mistakes}}
  * ============================================================ */
 (function(){
 "use strict";
 
-/* ---------- 样式（动态注入，.vops 作用域隔离，不改学习台全局样式） ---------- */
+/* ---------- 样式（动态注入，.vops 作用域隔离） ---------- */
 document.head.insertAdjacentHTML("beforeend",`<style id="vocabStyle">
-/* ===== VOCAB OPS 三角洲主题（仅作用于 .vops 内部） ===== */
-.vops{
-  position:relative;color:#d8e2cc;background:#0a0d0a;border:1px solid #2c3424;border-radius:14px;
-  padding:14px 14px 18px;overflow:hidden;margin-bottom:14px;
-  font-family:"Segoe UI","Microsoft YaHei",Arial,sans-serif;
-}
-.vops::before{ /* 扫描线 + 战术网格 */
-  content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
-  background:
-    repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 1px,transparent 1px 3px),
-    linear-gradient(rgba(141,255,154,.045) 1px,transparent 1px),
-    linear-gradient(90deg,rgba(141,255,154,.045) 1px,transparent 1px);
-  background-size:auto,26px 26px,26px 26px;
-}
+.vops{position:relative;color:#f3e9d2;background:radial-gradient(circle at 14% 0%,rgba(240,198,116,.10),transparent 42%),radial-gradient(circle at 88% 12%,rgba(229,72,77,.09),transparent 46%),linear-gradient(180deg,#111a30,#0a0f1d);border:1px solid rgba(240,198,116,.38);border-radius:16px;padding:15px 15px 18px;overflow:hidden;margin-bottom:14px;box-shadow:0 8px 28px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.03);font-family:"Microsoft YaHei","Segoe UI",Arial,sans-serif}
+.vops::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 4px),linear-gradient(rgba(240,198,116,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(240,198,116,.03) 1px,transparent 1px);background-size:auto,30px 30px,30px 30px}
 .vops>*{position:relative;z-index:1}
-.vops ::selection{background:rgba(255,176,0,.3)}
-.vops .vo-title{
-  font-family:Consolas,"Courier New",monospace;font-weight:800;color:#ffb000;
-  letter-spacing:4px;font-size:17px;margin-bottom:12px;text-shadow:0 0 12px rgba(255,176,0,.35);
-}
-.vops .vo-title::after{content:"▊";margin-left:6px;animation:voblink 1s steps(1) infinite;color:#8dff9a}
-@keyframes voblink{0%,100%{opacity:1}50%{opacity:0}}
+.vops ::selection{background:rgba(240,198,116,.32)}
+.vops .vo-title{font-weight:900;font-size:20px;letter-spacing:3px;margin-bottom:12px;background:linear-gradient(180deg,#fff5cf,#f0c674 55%,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 22px rgba(240,198,116,.32);line-height:1.3}
+.vops .vo-title small{display:block;font-size:11px;letter-spacing:2px;color:#9fb3d9;-webkit-text-fill-color:#9fb3d9;font-weight:600;margin-top:2px;text-shadow:none}
+.vops .vo-sub{font-size:11px;color:#9fb3d9;letter-spacing:2px;margin-bottom:8px}
+.vops .vo-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #f0c674;background:linear-gradient(180deg,#f7d98a,#d3a531);color:#231a05;font-weight:800;font-size:13px;padding:9px 16px;cursor:pointer;font-family:inherit;letter-spacing:1px;border-radius:8px;box-shadow:0 3px 12px rgba(240,198,116,.22);transition:.15s;-webkit-tap-highlight-color:transparent}
+.vops .vo-btn:active{transform:scale(.97)}
+.vops .vo-btn.ghost{background:rgba(255,255,255,.03);color:#f0c674;box-shadow:none}
+.vops .vo-btn.ghost:hover{background:rgba(240,198,116,.12)}
+.vops .vo-btn.on{background:linear-gradient(180deg,#fff0be,#f0c674)}
+.vops .vo-btn:disabled{opacity:.45;cursor:not-allowed}
+.vops .vo-panel{background:rgba(8,14,28,.62);border:1px solid rgba(240,198,116,.26);border-radius:12px;padding:13px;margin-bottom:12px;box-shadow:inset 0 0 20px rgba(0,0,0,.3)}
+.vops .vo-badge{display:inline-block;font-size:11px;font-weight:800;color:#231a05;background:linear-gradient(180deg,#f7d98a,#d3a531);padding:2px 9px;border-radius:20px;letter-spacing:1px}
+.vops .vo-badge.g{background:linear-gradient(180deg,#a9f0b5,#4caf60);color:#06270d}
+.vops .vo-badge.r{background:linear-gradient(180deg,#ff9a8a,#e5484d);color:#fff}
+.vops .v-hint{font-size:11px;color:#9fb3d9;line-height:1.7}
+.vops .v-meta{font-size:11px;color:#9fb3d9}
+/* 版本切换 */
 .vops .v-vers{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
-.vops .v-vers .vo-btn{flex:1;min-width:120px;justify-content:center}
-.vops .vo-panel{
-  background:#12160f;border:1px solid #2c3424;border-radius:4px;padding:13px;margin-bottom:12px;
-  clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));
-}
-.vops .vo-sub{font-family:Consolas,monospace;font-size:11px;color:#7c8a6e;letter-spacing:2px}
-.vops .vo-badge{
-  display:inline-block;font-family:Consolas,monospace;font-size:11px;font-weight:800;
-  color:#0a0d0a;background:#ffb000;padding:2px 8px;letter-spacing:1px;
-  clip-path:polygon(0 0,calc(100% - 8px) 0,100% 100%,8px 100%);
-}
-.vops .vo-badge.g{background:#8dff9a}
-.vops .vo-badge.r{background:#ff5544;color:#fff}
+.vops .v-vers .vo-btn{flex:1;min-width:110px}
 /* 指挥官档案 */
 .vops .v-profile{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.vops .v-insignia{
-  width:48px;height:48px;flex:0 0 48px;border:2px solid #ffb000;border-radius:4px;
-  display:flex;align-items:center;justify-content:center;font-size:22px;background:#181d13;
-  clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));
-}
-.vops .v-rankname{font-family:Consolas,monospace;font-weight:800;font-size:16px;color:#ffb000;letter-spacing:1px}
-.vops .v-meta{font-size:11px;color:#7c8a6e;margin-top:2px}
-.vops .v-prog{height:5px;background:#1a2013;border:1px solid #2c3424;margin-top:6px;overflow:hidden}
-.vops .v-prog i{display:block;height:100%;background:linear-gradient(90deg,#ff7a00,#ffb000);transition:.4s}
+.vops .v-insignia{width:52px;height:52px;flex:0 0 52px;border:2px solid #f0c674;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;background:radial-gradient(circle,#3a2f10,#121a2e);box-shadow:0 0 18px rgba(240,198,116,.3)}
+.vops .v-rankname{font-weight:800;font-size:16px;color:#f0c674;letter-spacing:1px}
+.vops .v-prog{height:6px;background:rgba(255,255,255,.06);border-radius:6px;margin-top:6px;overflow:hidden}
+.vops .v-prog i{display:block;height:100%;background:linear-gradient(90deg,#e5484d,#f0c674);transition:.4s}
 .vops .v-merit{text-align:right;margin-left:auto}
-.vops .v-merit b{font-family:Consolas,monospace;font-size:22px;color:#ffb000;text-shadow:0 0 10px rgba(255,176,0,.4)}
-.vops .v-merit small{display:block;font-size:9px;color:#7c8a6e;letter-spacing:2px}
-/* 勋章 / 错词 */
+.vops .v-merit b{font-size:22px;color:#f0c674;text-shadow:0 0 10px rgba(240,198,116,.4)}
+.vops .v-merit small{display:block;font-size:9px;color:#9fb3d9;letter-spacing:2px}
 .vops .v-medals{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-.vops .v-medals span{border:1px solid #2c3424;background:#181d13;color:#d8e2cc;font-size:11px;padding:3px 10px;font-family:Consolas,monospace}
+.vops .v-medals span{border:1px solid rgba(240,198,116,.3);background:rgba(240,198,116,.06);font-size:11px;padding:3px 10px;border-radius:20px}
 .vops .v-mistakes{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.vops .v-mistakes span{border:1px solid #5a2620;background:#1c0f0c;color:#ff9a8a;font-size:11px;padding:3px 9px;cursor:pointer;font-family:Consolas,monospace}
-.vops .v-mistakes span:active{transform:scale(.95)}
-/* 区域卡片 */
-.vops .v-jump{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
-.vops .v-jump input{
-  flex:1;min-width:150px;background:#181d13;border:1px solid #2c3424;color:#d8e2cc;
-  padding:9px 12px;font-size:14px;font-family:Consolas,monospace;outline:none;
-}
-.vops .v-jump input:focus{border-color:#ffb000}
+.vops .v-mistakes span{border:1px solid rgba(229,72,77,.4);background:rgba(229,72,77,.1);color:#ffb0a5;font-size:11px;padding:3px 9px;border-radius:20px;cursor:pointer}
+/* 英雄大厅 */
+.vops .v-heroes{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px}
+.vops .hero-card{position:relative;border:1px solid rgba(240,198,116,.3);border-radius:12px;overflow:hidden;cursor:pointer;background:#111a30;transition:.18s;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.vops .hero-card:hover{transform:translateY(-3px);border-color:#f0c674;box-shadow:0 10px 24px rgba(240,198,116,.2)}
+.vops .hero-card.on{border-color:#ffd76a;box-shadow:0 0 0 2px #ffd76a,0 0 26px rgba(255,215,106,.45)}
+.vops .hero-card.dis{opacity:.4;cursor:not-allowed;filter:grayscale(.6)}
+.vops .hero-card .art{height:88px;display:flex;align-items:center;justify-content:center;font-size:44px;position:relative;overflow:hidden}
+.vops .hero-card .art span{animation:hfloat 2.8s ease-in-out infinite;filter:drop-shadow(0 5px 8px rgba(0,0,0,.55))}
+.vops .hero-card:nth-child(2n) .art span{animation-delay:-.7s}
+.vops .hero-card:nth-child(3n) .art span{animation-delay:-1.4s}
+@keyframes hfloat{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-8px) rotate(4deg)}}
+.vops .hero-card .art::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 130%,rgba(255,255,255,.4),transparent 62%)}
+.vops .hero-card .nm{padding:6px 6px 2px;font-weight:800;font-size:13px;color:#fff5cf;text-align:center}
+.vops .hero-card .ti{font-size:10px;color:#9fb3d9;text-align:center;padding-bottom:5px}
+.vops .hero-card .stars{position:absolute;top:5px;right:6px;font-size:10px;color:#ffd76a;text-shadow:0 0 6px rgba(255,215,106,.8);letter-spacing:1px}
+.vops .hero-card .pick{position:absolute;top:5px;left:6px;font-size:10px;font-weight:800;color:#231a05;background:#ffd76a;padding:1px 6px;border-radius:20px}
+/* 玩家槽位 */
+.vops .v-slots{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.vops .v-slot{flex:1;min-width:130px;border:1px dashed rgba(240,198,116,.45);border-radius:10px;padding:8px;display:flex;align-items:center;gap:8px;min-height:56px;background:rgba(0,0,0,.2)}
+.vops .v-slot.filled{border-style:solid;border-color:#f0c674;background:rgba(240,198,116,.08)}
+.vops .v-slot .av{width:36px;height:36px;flex:0 0 36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px}
+.vops .v-slot .who{font-size:12px;font-weight:800;color:#fff5cf}
+.vops .v-slot .st{font-size:10px;color:#9fb3d9;margin-top:2px}
+.vops .v-slot.active{box-shadow:0 0 0 2px #ffd76a,0 0 18px rgba(255,215,106,.4)}
+/* 选项条 */
+.vops .v-opts-bar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.vops .v-opts-bar label{font-size:12px;color:#9fb3d9}
+.vops .v-code{background:rgba(0,0,0,.35);border:1px solid rgba(240,198,116,.4);color:#ffd76a;padding:9px 12px;border-radius:8px;font-family:Consolas,monospace;font-size:15px;letter-spacing:3px;font-weight:800;width:120px;text-align:center;outline:none;text-transform:uppercase}
+.vops .v-input{background:rgba(0,0,0,.35);border:1px solid rgba(240,198,116,.4);color:#f3e9d2;padding:9px 12px;border-radius:8px;font-size:13px;outline:none}
+/* 关卡卡片 */
 .vops .v-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px}
-.vops .v-card{
-  border:1px solid #2c3424;background:#12160f;padding:12px;cursor:pointer;transition:.15s;position:relative;
-  clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));
-}
-.vops .v-card:hover{border-color:#ffb000;background:#181d13}
+.vops .v-card{border:1px solid rgba(240,198,116,.3);background:#111a30;padding:12px;cursor:pointer;transition:.15s;position:relative;border-radius:10px}
+.vops .v-card:hover{border-color:#f0c674;background:#18233e}
 .vops .v-card:active{transform:scale(.98)}
-.vops .v-card .no{font-size:10px;font-weight:800;color:#0a0d0a;background:#ffb000;display:inline-block;padding:2px 7px;font-family:Consolas,monospace;letter-spacing:1px}
-.vops .v-card h4{margin:7px 0 2px;font-size:13px;color:#d8e2cc;font-family:Consolas,monospace}
-.vops .v-card p{font-size:11px;color:#7c8a6e}
-.vops .v-card .rk{position:absolute;top:10px;right:12px;font-size:11px;font-weight:800;color:#8dff9a;font-family:Consolas,monospace;text-shadow:0 0 8px rgba(141,255,154,.4)}
+.vops .v-card h4{margin:5px 0 2px;font-size:13px;color:#fff5cf}
+.vops .v-card p{font-size:11px;color:#9fb3d9}
+.vops .v-card .rk{position:absolute;top:9px;right:10px;font-size:11px;font-weight:800;color:#8dff9a;text-shadow:0 0 8px rgba(141,255,154,.4)}
 .vops .v-card.lk{opacity:.55;border-style:dashed;cursor:not-allowed}
-.vops .v-card.lk .no{background:#3a4530;color:#7c8a6e}
-/* 按钮 */
-.vops .vo-btn{
-  display:inline-flex;align-items:center;gap:6px;border:1px solid #ffb000;background:#ffb000;color:#0a0d0a;
-  font-weight:800;font-size:13px;padding:9px 16px;cursor:pointer;font-family:inherit;letter-spacing:1px;
-  clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));
-  -webkit-tap-highlight-color:transparent;
-}
-.vops .vo-btn:active{transform:scale(.97)}
-.vops .vo-btn.ghost{background:transparent;color:#ffb000}
-.vops .vo-btn.ghost:hover{background:#2a2007}
-.vops .vo-btn.on{background:#ffb000;color:#0a0d0a}
-/* 词库总览 */
-.vops .v-wordlist{max-height:44vh;overflow:auto;-webkit-overflow-scrolling:touch;margin-top:8px}
-.vops .v-wordlist table{width:100%;font-size:12px;border-collapse:collapse}
-.vops .v-wordlist td{padding:5px 6px;border-bottom:1px dashed #2c3424}
-.vops .v-wordlist .w{color:#8dff9a;font-family:Consolas,monospace;font-weight:600}
-.vops .v-wordlist .ph{color:#7c8a6e;font-family:Consolas,monospace}
+.vops .v-card.lk h4{color:#9fb3d9}
 /* HUD */
 .vops .v-hud{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
-.vops .v-hud .st{
-  border:1px solid #2c3424;background:#12160f;padding:6px 10px;font-family:Consolas,monospace;
-  font-size:13px;min-width:58px;text-align:center;
-  clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px));
-}
-.vops .v-hud .st small{display:block;font-size:9px;color:#7c8a6e;letter-spacing:2px}
-.vops .v-hud .st b{color:#ffb000}
+.vops .v-hud .st{border:1px solid rgba(240,198,116,.3);background:rgba(8,14,28,.7);padding:6px 10px;font-size:13px;min-width:58px;text-align:center;border-radius:8px}
+.vops .v-hud .st small{display:block;font-size:9px;color:#9fb3d9;letter-spacing:2px}
+.vops .v-hud .st b{color:#f0c674}
 .vops .v-hud .st.combo b{color:#8dff9a}
-.vops .v-hp{flex:1;min-width:110px;height:22px;border:1px solid #2c3424;background:#12160f;position:relative;overflow:hidden}
-.vops .v-hp i{display:block;height:100%;background:linear-gradient(90deg,#ff5544,#ff7a00);transition:.3s}
-.vops .v-hp span{position:absolute;right:7px;top:3px;font-size:11px;color:#ffb000;font-weight:700;font-family:Consolas,monospace}
+.vops .v-hp{flex:1;min-width:110px;height:20px;border:1px solid rgba(240,198,116,.3);background:rgba(8,14,28,.7);position:relative;overflow:hidden;border-radius:10px}
+.vops .v-hp i{display:block;height:100%;background:linear-gradient(90deg,#e5484d,#f0c674);transition:.3s}
+.vops .v-hp span{position:absolute;right:7px;top:2px;font-size:11px;color:#fff5cf;font-weight:700}
+.vops .v-turnbar{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.vops .v-turnbar .av{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px}
 /* 配对战区 */
 .vops .v-cols{display:flex;gap:9px;margin-top:10px}
 .vops .v-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px;max-height:56vh;overflow:auto;-webkit-overflow-scrolling:touch}
-.vops .v-head{font-size:11px;color:#7c8a6e;letter-spacing:3px;padding-bottom:4px;border-bottom:1px solid #2c3424;white-space:nowrap;font-family:Consolas,monospace}
-.vops .v-tile{
-  border:1px solid #2c3424;background:#12160f;padding:10px 11px;font-size:13px;cursor:pointer;line-height:1.35;
-  transition:.12s;word-break:break-word;-webkit-tap-highlight-color:transparent;
-  clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));
-}
-.vops .v-tile:hover{border-color:#ffb000;background:#181d13}
+.vops .v-head{font-size:11px;color:#9fb3d9;letter-spacing:3px;padding-bottom:4px;border-bottom:1px solid rgba(240,198,116,.25);white-space:nowrap;font-family:Consolas,monospace}
+.vops .v-tile{border:1px solid rgba(240,198,116,.26);background:rgba(8,14,28,.75);padding:10px 11px;font-size:13px;cursor:pointer;line-height:1.35;transition:.12s;word-break:break-word;border-radius:8px;-webkit-tap-highlight-color:transparent}
+.vops .v-tile:hover{border-color:#f0c674;background:rgba(240,198,116,.09)}
 .vops .v-tile:active{transform:scale(.98)}
 .vops .v-tile.en{font-family:Consolas,monospace;color:#8dff9a;font-weight:600}
-.vops .v-tile .ph{color:#7c8a6e;font-size:11px;font-weight:400;font-family:Consolas,monospace}
-.vops .v-tile.sel{border-color:#ffb000;background:#2a2007;box-shadow:0 0 0 1px #ffb000}
-.vops .v-tile.done{border-color:#2e5a34;background:#0f1f12;color:#4f7a55;cursor:default;opacity:.8}
+.vops .v-tile .ph{color:#9fb3d9;font-size:11px;font-weight:400;font-family:Consolas,monospace}
+.vops .v-tile.sel{border-color:#ffd76a;background:rgba(240,198,116,.16);box-shadow:0 0 0 1px #ffd76a}
+.vops .v-tile.done{border-color:#2e5a34;background:rgba(20,60,28,.4);color:#5f8a66;cursor:default;opacity:.8}
 .vops .v-tile.done::after{content:"✔ 已消灭";font-size:10px;color:#8dff9a;margin-left:8px;font-family:Consolas,monospace}
-.vops .v-tile.err{border-color:#ff5544;background:#2a0f0c;animation:voshake .3s}
+.vops .v-tile.err{border-color:#e5484d;background:rgba(229,72,77,.2);animation:voshake .3s}
 @keyframes voshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 /* 听音辨义 */
-.vops .v-speaker{
-  width:88px;height:88px;border-radius:50%;border:2px solid #ffb000;background:#181d13;font-size:36px;
-  display:flex;align-items:center;justify-content:center;cursor:pointer;margin:0 auto;animation:vopulse 2s infinite;
-}
-@keyframes vopulse{0%,100%{box-shadow:0 0 0 0 rgba(255,176,0,.35)}50%{box-shadow:0 0 0 18px rgba(255,176,0,0)}}
+.vops .v-speaker{width:88px;height:88px;border-radius:50%;border:2px solid #f0c674;background:radial-gradient(circle,#3a2f10,#121a2e);font-size:36px;display:flex;align-items:center;justify-content:center;cursor:pointer;margin:0 auto;animation:vopulse 2s infinite}
+@keyframes vopulse{0%,100%{box-shadow:0 0 0 0 rgba(240,198,116,.4)}50%{box-shadow:0 0 0 18px rgba(240,198,116,0)}}
 .vops .v-opts{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}
-.vops .v-opt{
-  border:1px solid #2c3424;background:#12160f;padding:12px;text-align:center;font-size:13px;cursor:pointer;line-height:1.4;
-  clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));
-}
+.vops .v-opt{border:1px solid rgba(240,198,116,.26);background:rgba(8,14,28,.75);padding:12px;text-align:center;font-size:13px;cursor:pointer;line-height:1.4;border-radius:8px}
 .vops .v-opt:active{transform:scale(.98)}
-.vops .v-opt.good{border-color:#8dff9a;background:#0f1f12;color:#8dff9a;font-weight:700}
-.vops .v-opt.bad{border-color:#ff5544;background:#2a0f0c;color:#ff9a8a}
-/* 结算 */
-.vops .v-result{text-align:center;padding:18px 8px}
-.vops .v-result .big{font-size:44px;margin-bottom:4px}
-.vops .v-result h3{font-family:Consolas,monospace;font-size:16px;letter-spacing:2px;color:#d8e2cc;margin:6px 0 10px}
-.vops .v-result h3.fail{color:#ff9a8a}
-.vops .v-rank{
-  font-family:Consolas,monospace;font-size:52px;font-weight:800;color:#ffb000;
-  text-shadow:0 0 24px rgba(255,176,0,.8);animation:voglow 1.6s ease-in-out infinite alternate;
-}
-@keyframes voglow{from{text-shadow:0 0 10px rgba(255,176,0,.3)}to{text-shadow:0 0 28px rgba(255,176,0,.9)}}
-.vops .v-reward{
-  border:1px solid #7a5a00;background:#1a1405;border-radius:4px;padding:10px 14px;margin:10px 0;
-  font-size:13px;text-align:left;color:#d8e2cc;
-}
-.vops .v-reward b{color:#ffb000}
-.vops .v-stats{font-family:Consolas,monospace;font-size:12px;color:#7c8a6e;margin:10px 0;line-height:2}
-.vops .v-stats b{color:#ffb000}
-.vops .v-hint{font-size:11px;color:#7c8a6e;line-height:1.7}
-/* 手机端 */
+.vops .v-opt.good{border-color:#8dff9a;background:rgba(30,80,40,.5);color:#8dff9a;font-weight:700}
+.vops .v-opt.bad{border-color:#e5484d;background:rgba(229,72,77,.2);color:#ffb0a5}
+/* 就绪 / 过渡 */
+.vops .v-ready{text-align:center;padding:20px 8px}
+.vops .v-ready .av{width:96px;height:96px;border-radius:50%;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;font-size:52px;animation:readyIn 2.4s ease-in-out infinite}
+@keyframes readyIn{0%,100%{transform:scale(1) rotate(-4deg);box-shadow:0 0 0 0 rgba(255,215,106,.5)}50%{transform:scale(1.06) rotate(4deg);box-shadow:0 0 0 16px rgba(255,215,106,0)}}
+.vops .v-ready h3{font-size:19px;color:#ffd76a;margin:6px 0}
+/* 领奖台 */
+.vops .v-podium{display:flex;align-items:flex-end;justify-content:center;gap:8px;margin:16px 0 8px}
+.vops .v-pod{flex:1;max-width:132px;text-align:center;border-radius:12px 12px 0 0;padding:10px 6px 14px;animation:podrise .6s ease backwards;box-shadow:0 -4px 18px rgba(0,0,0,.4)}
+.vops .v-pod.p1{background:linear-gradient(180deg,#ffd76a,#8a6a08);order:2;height:158px;animation-delay:.1s}
+.vops .v-pod.p2{background:linear-gradient(180deg,#d8e0ea,#6b7686);order:1;height:126px;animation-delay:.25s}
+.vops .v-pod.p3{background:linear-gradient(180deg,#e0a06a,#8a4f22);order:3;height:104px;animation-delay:.4s}
+@keyframes podrise{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+.vops .v-pod .av{font-size:34px;display:block;margin-bottom:2px}
+.vops .v-pod .rk{font-size:20px}
+.vops .v-pod .nm{font-weight:800;font-size:12px;color:#1a1204}
+.vops .v-pod .sc{font-size:10px;color:#2a2008;margin-top:2px}
+.vops .v-pod.p2 .nm,.vops .v-pod.p3 .nm{color:#101820}
+.vops .v-pod.p2 .sc,.vops .v-pod.p3 .sc{color:#1c2733}
+.vops .v-unlock{border:1px solid #f0c674;border-radius:10px;padding:11px 14px;margin:10px 0;background:rgba(240,198,116,.09);font-size:13px;color:#fff5cf;text-align:center}
+.vops .v-unlock b{color:#ffd76a}
+.vops .v-reward{font-size:12px;color:#9fb3d9;line-height:1.8;margin-top:8px}
+.vops .v-reward b{color:#f0c674}
+.vops .v-stats{font-size:12px;color:#9fb3d9;line-height:1.9;margin:8px 0;font-family:Consolas,monospace}
+.vops .v-stats b{color:#f0c674}
+/* 词表 */
+.vops .v-wordlist{max-height:40vh;overflow:auto;-webkit-overflow-scrolling:touch;margin-top:8px}
+.vops .v-wordlist table{width:100%;font-size:12px;border-collapse:collapse}
+.vops .v-wordlist td{padding:5px 6px;border-bottom:1px dashed rgba(240,198,116,.18)}
+.vops .v-wordlist .w{color:#8dff9a;font-family:Consolas,monospace;font-weight:600}
+.vops .v-wordlist .ph{color:#9fb3d9;font-family:Consolas,monospace}
 @media(max-width:640px){
   .vops{padding:11px 10px 14px}
-  .vops .vo-title{font-size:15px;letter-spacing:3px}
+  .vops .vo-title{font-size:17px}
+  .vops .v-heroes{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:7px}
+  .vops .hero-card .art{height:72px;font-size:36px}
   .vops .v-cols{gap:7px}
   .vops .v-tile{padding:9px 8px;font-size:12.5px;min-height:46px;display:flex;align-items:center}
-  .vops .v-tile.en{font-size:12px}
-  .vops .v-tile.done::after{font-size:9px;margin-left:4px}
   .vops .v-opts{grid-template-columns:1fr}
-  .vops .v-grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+  .vops .v-grid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
   .vops .v-speaker{width:72px;height:72px;font-size:30px}
   .vops .v-hud .st{min-width:50px;font-size:12px;padding:5px 8px}
+  .vops .v-pod{max-width:100px}
 }
 </style>`);
 
 /* ---------- 工具 ---------- */
 const VKEY={S:4,A:3,B:2,C:1};
-const VMEDAL={S:{n:"钻石勋章",m:500,i:"💎"},A:{n:"金质勋章",m:300,i:"🥇"},B:{n:"银质勋章",m:200,i:"🥈"},C:{n:"铜质勋章",m:100,i:"🥉"}};
-const VRANK=[[12000,"特种兵王"],[8000,"军士长"],[5000,"上士"],[3000,"中士"],[1500,"下士"],[500,"上等兵"],[0,"列兵"]];
+const VMEDAL={S:{n:"王者之证",m:500,i:"👑"},A:{n:"星耀勋章",m:300,i:"🌟"},B:{n:"黄金勋章",m:200,i:"🥇"},C:{n:"青铜勋章",m:100,i:"🥉"}};
+const VRANK=[[12000,"荣耀王者"],[8000,"最强王者"],[5000,"星耀"],[3000,"钻石"],[1500,"铂金"],[500,"黄金"],[0,"青铜"]];
 const vRankOf=m=>{let r=VRANK[0][1];VRANK.forEach(x=>{if(m>=x[0])r=x[1]});return r};
-/* ---------- 双版本：基础版(UNITS) / 进阶版(UNITS_ADV) ---------- */
+/* 英雄池（原创，无版权形象） */
+const HEROES=[
+  {id:"blaze",name:"烈焰剑士",title:"峡谷·战士",emoji:"🗡️",bg:"linear-gradient(160deg,#7a1f14,#ff6b3d)",skill:"烈焰斩",stars:5},
+  {id:"frost",name:"寒霜法师",title:"峡谷·法师",emoji:"❄️",bg:"linear-gradient(160deg,#123a63,#5ec8ff)",skill:"冰封千里",stars:5},
+  {id:"shadow",name:"暗影忍者",title:"峡谷·刺客",emoji:"🌑",bg:"linear-gradient(160deg,#2a1246,#b57cff)",skill:"影袭",stars:4},
+  {id:"light",name:"圣光骑士",title:"峡谷·坦克",emoji:"🛡️",bg:"linear-gradient(160deg,#5a4306,#ffd76a)",skill:"圣盾",stars:4},
+  {id:"wind",name:"疾风游侠",title:"峡谷·射手",emoji:"🏹",bg:"linear-gradient(160deg,#12401f,#7dff9b)",skill:"穿云箭",stars:4},
+  {id:"arcane",name:"深渊术士",title:"峡谷·法师",emoji:"🔮",bg:"linear-gradient(160deg,#4a1038,#ff7ec8)",skill:"深渊凝视",stars:5},
+  {id:"thunder",name:"雷霆战斧",title:"峡谷·战士",emoji:"⚡",bg:"linear-gradient(160deg,#4a3a06,#ffe066)",skill:"雷霆一击",stars:3},
+  {id:"bloom",name:"花间精灵",title:"峡谷·辅助",emoji:"🌸",bg:"linear-gradient(160deg,#4a1230,#ff9ec4)",skill:"治愈之花",stars:3}
+];
+const heroOf=id=>HEROES.find(h=>h.id===id)||HEROES[0];
+/* 双版本 */
 const VSETS={};
 if(typeof UNITS!=="undefined")VSETS.basic={d:UNITS,n:"基础版",i:"📘",tag:"英汉配对 · 单词识别"};
 if(typeof UNITS_ADV!=="undefined")VSETS.adv={d:UNITS_ADV,n:"进阶版",i:"🔥",tag:"词汇拓展 · 派生链与高频短语"};
-if(typeof UNITS_BOOK!=="undefined")VSETS.book={d:UNITS_BOOK,n:"课本词汇",i:"📗",tag:"课本同步 · Lesson 1/2/3 + Topic Talk等四部分，≥80% 顺序解锁"};
+if(typeof UNITS_BOOK!=="undefined")VSETS.book={d:UNITS_BOOK,n:"课本词汇",i:"📗",tag:"课本同步 · 四模块"};
 let vVer=VSETS.basic?"basic":(VSETS.adv?"adv":"basic");
 const VD=()=>VSETS[vVer].d;
 const VERKEYS=()=>Object.keys(VD());
@@ -203,303 +196,462 @@ const vBad=()=>vBeep(160,.18,"sawtooth",.06);
 const vWin=()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>vBeep(f,.12),i*110));
 const vFail=()=>[400,300,220,150].forEach((f,i)=>setTimeout(()=>vBeep(f,.16,"sawtooth",.05),i*130));
 function speakEn(t){try{if(!("speechSynthesis" in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=.85;const vs=speechSynthesis.getVoices();const v=vs.find(x=>/en[-_]US|en[-_]GB/i.test(x.lang))||vs[0];if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
-const vSpeak=t=>speakEn(String(t).replace(/_{2,}/g," ")); // 进阶版搭配提示：跳过填空下划线
+const vSpeak=t=>speakEn(String(t).replace(/_{2,}/g," "));
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function vfmt(ms){const s=Math.floor(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
+const seedCode=()=>Math.random().toString(36).slice(2,6).toUpperCase();
 
 /* ---------- 模块状态 ---------- */
-let vPhase="select";          // select | brief | play | result
-let vUnit=null,vMode="match",vJump="",vLast=null; // vLast: 上一局结算摘要
-let vs=null;                  // 战斗中的临时状态
-let vTimer=null;
-function vocab(){ // 返回当前版本数据；旧扁平结构自动迁移为 basic
+let vPhase="lobby"; // lobby|select|brief|ready|play|interim|result
+let vUnit=null,vMode="match",vJump="",vLast=null;
+let vs=null,vTimer=null;
+let pk=null; // PK 会话
+function vocab(){
   if(!state.vocab)state.vocab={};
   const sv=state.vocab;
-  if(sv.best){ // 旧版单结构 → 迁移为基础版
-    state.vocab={basic:{best:sv.best,bestAcc:sv.bestAcc||{},merit:sv.merit||0,medals:sv.medals||{S:0,A:0,B:0,C:0},hit:sv.hit||0,miss:sv.miss||0,mistakes:sv.mistakes||{},finale:!!sv.finale},adv:null};
-  }
+  if(sv.best){state.vocab={basic:{best:sv.best,bestAcc:sv.bestAcc||{},merit:sv.merit||0,medals:sv.medals||{S:0,A:0,B:0,C:0},hit:sv.hit||0,miss:sv.miss||0,mistakes:sv.mistakes||{},finale:!!sv.finale},adv:null}}
   const blank=()=>({best:{},bestAcc:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{}});
-  if(!sv.basic)sv.basic=blank();
-  if(!sv.adv)sv.adv=blank();
-  if(!sv.book)sv.book=blank();
+  if(!sv.basic)sv.basic=blank();if(!sv.adv)sv.adv=blank();if(!sv.book)sv.book=blank();
   const v=sv[vVer];
-  if(!v.medals)v.medals={S:0,A:0,B:0,C:0};
-  if(!v.best)v.best={};
-  if(!v.mistakes)v.mistakes={};
-  if(!v.bestAcc)v.bestAcc={};
+  if(!v.medals)v.medals={S:0,A:0,B:0,C:0};if(!v.best)v.best={};if(!v.mistakes)v.mistakes={};if(!v.bestAcc)v.bestAcc={};
   return v;
 }
-/* 关卡解锁：上一区域准确率必须 ≥80%（兼容旧数据：B/A/S 视为已达标） */
 function vUnitAcc(v,k){if(v.bestAcc&&typeof v.bestAcc[k]==='number')return v.bestAcc[k];const r=v.best&&v.best[k];return (r==='S'||r==='A')?95:(r==='B'?80:0)}
 function vCleared(){const v=vocab();return VERKEYS().filter(k=>vUnitAcc(v,k)>=80).length}
 function vUnlocked(k){if(window.__teacherAuth==="1")return true;const keys=VERKEYS(),i=keys.indexOf(k);if(i<=0)return true;return vUnitAcc(vocab(),keys[i-1])>=80}
 function vSectorOfIndex(n){let acc=0;for(const k of VERKEYS()){const L=VD()[k].words.length;if(n<=acc+L)return k;acc+=L}return VERKEYS()[VERKEYS().length-1]}
 function recordMiss(word){const v=vocab();v.miss++;if(word)v.mistakes[word]=(v.mistakes[word]||0)+1}
+function recordHit(){vocab().hit++}
+
+/* ---------- PK 会话 ---------- */
+function pkNew(mode,count){
+  pk={mode:mode||'local',count:count||3,heroes:[],players:[],cur:0,room:'',roomData:null,submitting:false,justDone:null,mySlot:0};
+}
+/* 本机模式需选满 count 个英雄；房间模式每台设备只需选 1 个 */
+function pkNeed(){return (pk&&pk.mode==='net')?1:(pk?pk.count:3)}
+/* 把房间里的玩家快照同步到本机会话 */
+function pkSyncPlayers(){
+  if(!pk.roomData||!pk.roomData.players)return;
+  pk.players=pk.roomData.players.map(p=>({hero:p.hero,sid:p.sid,name:p.name,acc:(typeof p.acc==='number'?p.acc:null),timeMs:p.timeMs||0,hit:p.hit||0,miss:p.miss||0,done:p.done||0,total:p.total||0,win:!!p.win,seed:p.seed||'',combo:p.combo||0}));
+}
+const pkRoomPrefix='pkroom_';
+const pkRoomSid=code=>pkRoomPrefix+String(code||'').toUpperCase();
+function pkAssets(){return {av:h=>h.emoji,bg:h=>h.bg}}
+async function pkRoomReq(method,code,body){
+  if(!CLOUD.url||!CLOUD.key)throw new Error('云端未配置');
+  const url=CLOUD.url+'/rest/v1/'+CLOUD.table+'?sid=eq.'+encodeURIComponent(pkRoomSid(code));
+  const opt={method,headers:cloudHeaders({'Content-Type':'application/json'})};
+  if(body)opt.body=JSON.stringify(body);
+  const r=await fetch(url,opt);
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  if(method==='GET'){const a=await r.json();return a[0]||null}
+  return true;
+}
+async function pkRoomCreate(code){
+  const me={slot:0,sid:state.identity.sid,name:state.identity.name,hero:pk.heroes[0],acc:null};
+  const data={pk:{code:code,unit:vUnit,set:vVer,count:pk.count,players:[me],createdAt:Date.now()}};
+  const payload={sid:pkRoomSid(code),name:'PK房 '+code,data:data,updated_at:new Date().toISOString()};
+  const r=await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?on_conflict=sid',{method:'POST',headers:cloudHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify(payload)});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  pk.room=code;pk.roomData=data.pk;pk.mySlot=0;pkSyncPlayers();
+}
+async function pkRoomJoin(code){
+  code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);
+  if(code.length<4)throw new Error('请输入 4 位房间号');
+  const row=await pkRoomReq('GET',code);
+  if(!row||!row.data||!row.data.pk)throw new Error('房间不存在');
+  const room=row.data.pk;
+  if(room.players.length>=room.count)throw new Error('房间已满（'+room.count+' 人）');
+  if(room.players.some(p=>p.sid===state.identity.sid))throw new Error('你已加入该房间');
+  room.players.push({slot:room.players.length,sid:state.identity.sid,name:state.identity.name,hero:pk.heroes[0],acc:null});
+  await pkRoomReq('PATCH',code,{data:row.data,updated_at:new Date().toISOString()});
+  pk.room=code;pk.roomData=room;pk.mySlot=room.players.length-1;
+  pkSyncPlayers();
+}
+async function pkRoomSubmit(){
+  if(!pk.room)return;
+  const row=await pkRoomReq('GET',pk.room);if(!row)return;
+  const room=row.data.pk,me=room.players[pk.mode==='net'?pk.mySlot:0],r=pk.players[pk.mode==='net'?pk.mySlot:0];
+  if(me&&r)Object.assign(me,{hero:r.hero,acc:r.acc,timeMs:r.timeMs,hit:r.hit,miss:r.miss,done:r.done,total:r.total,win:r.win,seed:r.seed,combo:r.combo});
+  await pkRoomReq('PATCH',pk.room,{data:row.data,updated_at:new Date().toISOString()});
+  pk.roomData=room;
+}
+async function pkRoomPoll(){
+  if(!pk.room)return;
+  try{
+    const row=await pkRoomReq('GET',pk.room);if(!row)return;
+    pk.roomData=row.data.pk;
+    const ps=pk.roomData.players;
+    pkSyncPlayers();
+    if(ps.length>=2&&ps.every(p=>typeof p.acc==='number')&&vPhase==='interim'){pkFinalize()}
+  }catch(e){}
+}
+function pkRanking(){
+  const src=(pk.mode==='net'&&pk.roomData&&pk.roomData.players.length>=2)?pk.roomData.players:pk.players;
+  const q=src.filter(p=>p&&typeof p.acc==='number'&&p.acc>=80&&p.win!==false).slice().sort((a,b)=>a.timeMs-b.timeMs);
+  return {qualified:q,winners:q.slice(0,2),src:src};
+}
 
 /* ---------- 视图 ---------- */
 function viewVocab(){
-  if(typeof UNITS==="undefined"&&typeof UNITS_ADV==="undefined")return '<div class="vops"><div class="vo-title">▚ 词汇闯关 OPERATION VOCAB</div><div class="v-hint">词库文件 vocab-data.js / vocab-data-adv.js 未加载，请检查站点文件。</div></div>';
-  if(vPhase==="select")return vSelectHTML();
-  if(vPhase==="brief")return vBriefHTML();
-  if(vPhase==="result")return vResultHTML();
-  return vPlayHTML();
+  if(typeof UNITS==="undefined"&&typeof UNITS_ADV==="undefined"&&typeof UNITS_BOOK==="undefined")return '<div class="vops"><div class="vo-title">⚔ 词汇峡谷</div><div class="v-hint">词库文件未加载，请检查站点文件。</div></div>';
+  let h;
+  if(vPhase==="lobby")h=vLobbyHTML();
+  else if(vPhase==="select")h=vSelectHTML();
+  else if(vPhase==="brief")h=vBriefHTML();
+  else if(vPhase==="ready")h=vReadyHTML();
+  else if(vPhase==="interim")h=vInterimHTML();
+  else if(vPhase==="result")h=vResultHTML();
+  else h=vPlayHTML();
+  return '<div class="vops">'+h+'</div>';
 }
-function vSelectHTML(){
+function vTitleHTML(){return '<div class="vo-title">⚔ 王者荣耀 · 词汇峡谷<small>HONOR OF KINGS · VOCAB ARENA</small></div>'}
+function vLobbyHTML(){
   const v=vocab(),total=VERKEYS().length,c=vCleared(),r=vRankOf(vMeritAll());
   const medalSum=Object.values(v.medals).reduce((a,b)=>a+b,0);
-  const setN=Object.values(VSETS).reduce((a,s)=>a+Object.keys(s.d).length,0);
-  let h='<div class="vops"><div class="vo-title">▚ 词汇闯关 OPERATION VOCAB</div>';
-  // 版本切换
-  h+='<div class="v-vers">';
-  Object.keys(VSETS).forEach(k=>{
-    h+='<button class="vo-btn '+(k===vVer?"on":"ghost")+'" data-vact="ver" data-v="'+k+'">'+VSETS[k].i+' '+VSETS[k].n+'</button>';
-  });
-  h+='</div>';
-  // 指挥官档案（战功/军衔双版本合并）
-  h+='<div class="vo-panel"><div class="v-profile">'+
-    '<div class="v-insignia">'+(c>=total?"💎":"★")+'</div>'+
-    '<div style="flex:1;min-width:150px"><div class="v-rankname">'+vRankOf(vMeritAll())+'</div>'+
-    '<div class="v-meta">'+VSETS[vVer].i+' '+VSETS[vVer].n+' · 已通关 <b style="color:#8dff9a">'+c+'/'+total+'</b> 区域 · 勋章 '+medalSum+' 枚 · 全部通关 '+setN+' 区</div>'+
-    '<div class="v-prog"><i style="width:'+Math.round(c/total*100)+'%"></i></div></div>'+
-    '<div class="v-merit"><b>'+vMeritAll()+'</b><small>战功</small></div></div>';
+  let h=vTitleHTML();
+  h+='<div class="v-vers">';Object.keys(VSETS).forEach(k=>{h+='<button class="vo-btn '+(k===vVer?"on":"ghost")+'" data-vact="ver" data-v="'+k+'">'+VSETS[k].i+' '+VSETS[k].n+'</button>'});h+='</div>';
+  h+='<div class="vo-panel"><div class="v-profile"><div class="v-insignia">'+(c>=total?"👑":"★")+'</div>'+
+    '<div style="flex:1;min-width:150px"><div class="v-rankname">'+r+'</div><div class="v-meta">'+VSETS[vVer].i+' '+VSETS[vVer].n+' · 已通关 <b style="color:#8dff9a">'+c+'/'+total+'</b> · 勋章 '+medalSum+' 枚</div>'+
+    '<div class="v-prog"><i style="width:'+Math.round(c/total*100)+'%"></i></div></div><div class="v-merit"><b>'+vMeritAll()+'</b><small>战功</small></div></div>';
   const ms=[];["S","A","B","C"].forEach(k=>{if(v.medals[k])ms.push(VMEDAL[k].i+" "+VMEDAL[k].n+" ×"+v.medals[k])});
   if(ms.length)h+='<div class="v-medals">'+ms.map(x=>"<span>"+x+"</span>").join("")+'</div>';
-  // 教师登录入口已移除（词汇页不再提供登录入口，统一走顶栏教师中心）
-  const mk=Object.entries(v.mistakes).sort((a,b)=>b[1]-a[1]).slice(0,10);
-  if(mk.length)h+='<div style="margin-top:10px"><div class="v-meta" style="margin-bottom:4px">⚠ 常错（点击听发音复习）</div><div class="v-mistakes">'+mk.map(([w,c])=>'<span data-vact="rev" data-w="'+esc(w)+'">'+esc(w)+' ×'+c+'</span>').join("")+'</div></div>';
+  const mk=Object.entries(v.mistakes).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  if(mk.length)h+='<div style="margin-top:8px"><div class="v-meta" style="margin-bottom:4px">⚠ 常错词（点击听发音）</div><div class="v-mistakes">'+mk.map(([w,n])=>'<span data-vact="rev" data-w="'+esc(w)+'">'+esc(w)+' ×'+n+'</span>').join("")+'</div></div>';
   h+='</div>';
-  h+='<div class="vo-panel"><div class="vo-sub">▚ SELECT SECTOR · 选择作战区域（顺序解锁）</div>'+
-     (window.__teacherAuth==="1"?'<div style="background:rgba(255,176,0,.12);border:1px dashed #ffb000;border-radius:8px;padding:7px 10px;margin-bottom:8px;font-size:12px;color:#c98a00">👩‍🏫 教师身份：所有关卡已解锁（教师不受锁限制）。如需查看学生的加锁效果，请退出教师身份后再进入本页。</div>':'')+
-     '<div class="v-jump"><input id="vJump" type="number" min="1" placeholder="输入条目序号快速定位"><button class="vo-btn ghost" data-vact="jump">定位</button></div>'+
-     '<div class="v-grid">';
+  /* 模式 / 人数 */
+  const m=pk&&pk.mode?pk.mode:'local',cnt=pk&&pk.count?pk.count:3;
+  h+='<div class="vo-panel"><div class="vo-sub">▸ 对战设置 · 至少 2 人，最多 3 人</div><div class="v-opts-bar">'+
+    '<label>模式</label><button class="vo-btn '+(m==='local'?"on":"ghost")+'" data-vact="pkMode" data-m="local">📱 本机轮流 PK</button>'+
+    '<button class="vo-btn '+(m==='net'?"on":"ghost")+'" data-vact="pkMode" data-m="net">🌐 多设备房间 PK</button>'+
+    '<label style="margin-left:8px">人数</label><button class="vo-btn '+(cnt===2?"on":"ghost")+'" data-vact="pkCount" data-c="2">2 人</button>'+
+    '<button class="vo-btn '+(cnt===3?"on":"ghost")+'" data-vact="pkCount" data-c="3">3 人</button></div>';
+  if(m==='net')h+='<div class="v-opts-bar" style="margin-top:8px"><label>房间号</label><input id="pkCodeIn" class="v-code" maxlength="4" placeholder="4位代号">'+
+    '<button class="vo-btn ghost" data-vact="pkJoin">加入房间</button><button class="vo-btn ghost" data-vact="pkCreate">创建房间</button>'+
+    (pk&&pk.room?'<span class="vo-badge g">已连接 '+pk.room+'</span>':'')+'</div>';
+  h+='</div>';
+  /* 英雄选择 */
+  const need=pkNeed();
+  h+='<div class="vo-panel"><div class="vo-sub">▸ 选择英雄 · '+(m==='local'?'每位召唤师依次选择不同英雄（共 '+cnt+' 位）':'本设备选择 1 位英雄，其余玩家在各自设备选择')+'</div>';
+  h+='<div class="v-heroes">';
+  HEROES.forEach(hero=>{
+    const picked=(pk&&pk.heroes||[]).indexOf(hero.id);
+    const dis=picked>=0;
+    h+='<div class="hero-card '+(dis?"on":"")+'" data-vact="hero" data-h="'+hero.id+'"><div class="art" style="background:'+hero.bg+'"><span>'+hero.emoji+'</span><span class="stars">'+'★'.repeat(hero.stars)+'</span>'+(dis?'<span class="pick">'+(m==='net'?'你的英雄':'玩家'+(picked+1))+'</span>':'')+'</div><div class="nm">'+hero.name+'</div><div class="ti">'+hero.title+' · '+hero.skill+'</div></div>';
+  });
+  h+='</div>';
+  h+='<div class="v-slots">';
+  const chosen=pk&&pk.heroes?pk.heroes:[];
+  if(m==='net'){
+    const rp=(pk&&pk.roomData&&pk.roomData.players)||[];
+    for(let i=0;i<cnt;i++){
+      const r=rp[i],hid=r?r.hero:chosen[0],hero=hid?heroOf(hid):null;
+      const isMe=i===(pk&&pk.mySlot||0);
+      h+='<div class="v-slot '+(hero?"filled":"")+'"><div class="av" style="background:'+(hero?hero.bg:'rgba(255,255,255,.06)')+'">'+(hero?hero.emoji:"?")+'</div><div><div class="who">玩家 '+(i+1)+(isMe?'（你）':'')+'</div><div class="st">'+(hero?(esc(r&&r.name||'玩家')+' · '+hero.name):'等待加入…')+'</div></div></div>';
+    }
+  }else{
+    for(let i=0;i<cnt;i++){
+      const hid=chosen[i],hero=hid?heroOf(hid):null;
+      h+='<div class="v-slot '+(hero?"filled":"")+'"><div class="av" style="background:'+(hero?hero.bg:'rgba(255,255,255,.06)')+'">'+(hero?hero.emoji:"?")+'</div><div><div class="who">玩家 '+(i+1)+'</div><div class="st">'+(hero?hero.name+' 就位':'待选择英雄')+'</div></div></div>';
+    }
+  }
+  h+='</div>';
+  const ready=chosen.length>=need&&(m!=='net'||!!(pk&&pk.room));
+  h+='<div class="v-opts-bar"><button class="vo-btn" data-vact="toSelect" '+(ready?'':'disabled')+'>▶ '+(m==='net'?'选择关卡并等待玩家':'选择关卡')+'</button>'+
+    (!ready?'<span class="v-hint">'+(chosen.length<need?'先选择 '+(m==='net'?'1':'')+' 位英雄':(m==='net'?'请先创建或加入房间':''))+'</span>':'')+'</div></div>';
+  h+='<div class="vo-panel"><div class="v-hint">⚔ 对战规则：每位召唤师在同一关卡作答，但各自的词汇顺序随机打乱。结算时先筛选准确率 <b style="color:#f0c674">≥80%</b> 的召唤师，再按<b style="color:#f0c674">用时从短到长</b>排序，<b style="color:#f0c674">前两名</b>解锁下一关。规则见《英语学习台·完整部署指令手册》12.3。</div></div>';
+  return h;
+}
+function vSelectHTML(){
+  const v=vocab(),total=VERKEYS().length,c=vCleared();
+  let h=vTitleHTML()+'<div class="vo-panel"><div class="vo-sub">▸ 选择作战关卡 · '+(pk&&pk.mode==='net'?'与房间相同关卡':'顺序解锁')+'</div>';
+  h+='<div class="v-jump" style="display:flex;gap:8px;margin-bottom:10px"><input class="v-input" id="vJump" type="number" min="1" placeholder="输入序号快速定位" style="flex:1"><button class="vo-btn ghost" data-vact="jump">定位</button></div>';
+  h+='<div class="v-grid">';
   Object.keys(VD()).forEach(k=>{
     const u=VD()[k],b=v.best[k];
-    if(!vUnlocked(k)){
-      h+='<div class="v-card lk">'+(u.no?'<span class="no">'+u.no+'</span>':"")+'<span class="rk" style="color:#7c8a6e;text-shadow:none">🔒</span>'+
-         '<h4 style="color:#7c8a6e">'+u.en+'</h4><p>上一区域准确率 ≥80% 后解锁（手册 12.3）</p></div>';
-    }else{
-      h+='<div class="v-card" data-vact="unit" data-u="'+k+'">'+(u.no?'<span class="no">'+u.no+'</span>':"")+(b?'<span class="rk">'+b+'</span>':"")+
-         '<h4>'+u.en+'</h4><p>'+u.cn+' · '+u.words.length+' 题'+(vUnitAcc(v,k)?' · 最佳'+vUnitAcc(v,k)+'%':'')+'</p></div>';
-    }
+    if(!vUnlocked(k))h+='<div class="v-card lk"><span class="rk" style="color:#9fb3d9">🔒</span><h4>'+u.en+'</h4><p>上一关前两名达标后解锁（手册 12.3）</p></div>';
+    else h+='<div class="v-card" data-vact="unit" data-u="'+k+'">'+(b?'<span class="rk">'+b+'</span>':'')+'<h4>'+u.en+'</h4><p>'+u.cn+' · '+u.words.length+' 题'+(vUnitAcc(v,k)?' · 最佳'+vUnitAcc(v,k)+'%':'')+'</p></div>';
   });
-  h+='</div><div class="v-hint" style="margin-top:10px">'+VSETS[vVer].tag+'。⚠ 区域按顺序解锁：当前区域准确率 ≥80% 才开放下一区域（规则见《英语学习台·完整部署指令手册》12.3）。评级规则：S ≥95% 且神速 · A ≥95% · B ≥80% · 低于 80% 打回重做（不评级、无奖励）。通关按评级发放勋章战功并兑换积分（S+15⭐ A+10⭐ B+8⭐），全部区域通关有终极奖励。</div></div></div>';
+  h+='</div><div style="margin-top:12px"><button class="vo-btn ghost" data-vact="backLobby">◀ 返回英雄大厅</button></div></div>';
   return h;
 }
 function vBriefHTML(){
   const u=VD()[vUnit],b=vocab().best[vUnit];
-  const isAdv=vVer==="adv";
-  const m1=isAdv?"🔗 搭配配对":"🎯 英汉配对",m2=isAdv?"🔊 听音选答":"🔊 听音辨义";
-  let h='<div class="vops"><div class="vo-title">▚ MISSION BRIEFING</div>';
-  h+='<div class="vo-panel"><div style="display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px">'+
-    (u.no?'<span class="vo-badge">'+u.no+'</span> ':"")+'<b style="font-family:Consolas,monospace;letter-spacing:1px">'+u.en+'</b> <span class="v-meta">'+u.cn+'</span>'+(b?' <span class="vo-badge g">最佳 '+b+'</span>':"")+
-    '<button class="vo-btn ghost" data-vact="back" style="margin-left:auto;padding:6px 12px;font-size:12px">◀ 返回</button></div>'+
-    '<div class="v-hint">共 <b style="color:#8dff9a">'+u.words.length+'</b> 个目标。'+(isAdv?'将「搭配提示」与「正确答案」精准配对并全部消灭':'将英汉目标精准配对并全部消灭')+'；误判损失生命值，归零即任务失败。通关按评级发放勋章与战功，并兑换积分。</div>'+
-    '<div style="display:flex;gap:9px;margin-top:12px;flex-wrap:wrap">'+
-    '<button class="vo-btn '+(vMode==="match"?"on":"ghost")+'" data-vact="mode" data-m="match">'+m1+'</button>'+
+  const isAdv=vVer==="adv",m1=isAdv?"🔗 搭配配对":"🎯 英汉配对",m2=isAdv?"🔊 听音选答":"🔊 听音辨义";
+  let h=vTitleHTML()+'<div class="vo-panel"><div style="display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px">'+
+    '<span class="vo-badge">'+u.en+'</span>'+(b?' <span class="vo-badge g">最佳 '+b+'</span>':'')+
+    '<button class="vo-btn ghost" data-vact="backSelect" style="margin-left:auto;padding:6px 12px;font-size:12px">◀ 返回</button></div>'+
+    '<div class="v-hint">本关 <b style="color:#8dff9a">'+u.words.length+'</b> 个目标。'+(isAdv?'将「搭配提示」与「正确答案」配对':'将英汉目标精准配对')+'；误判扣血。通关评级 S≥95% / A≥95% / B≥80% / 低于80% 打回。</div>'+
+    '<div class="v-opts-bar"><button class="vo-btn '+(vMode==="match"?"on":"ghost")+'" data-vact="mode" data-m="match">'+m1+'</button>'+
     '<button class="vo-btn '+(vMode==="audio"?"on":"ghost")+'" data-vact="mode" data-m="audio">'+m2+'</button>'+
-    '<button class="vo-btn" data-vact="start">▶ 开始行动</button></div></div>';
-  h+='<div class="vo-panel"><details><summary class="vo-sub" style="cursor:pointer">▚ 内容总览 · 先背再打</summary><div class="v-wordlist"><table>';
+    '<button class="vo-btn" data-vact="startPK">▶ 开始对战</button></div></div>';
+  h+='<div class="vo-panel"><details><summary class="vo-sub" style="cursor:pointer">▸ 内容总览 · 先背再打</summary><div class="v-wordlist"><table>';
   u.words.forEach(([w,ph,cn])=>{h+='<tr><td><span class="w">'+esc(w)+'</span>'+(ph?' <span class="ph">['+esc(ph)+']</span>':"")+'</td><td>'+esc(cn)+'</td></tr>'});
-  h+='</table></div></details></div></div>';
+  h+='</table></div></details></div>';
+  return h;
+}
+function vReadyHTML(){
+  const me=pk.players[pk.cur],hero=heroOf(me.hero);
+  let h=vTitleHTML()+'<div class="vo-panel v-ready"><div class="av" style="background:'+hero.bg+'">'+hero.emoji+'</div>'+
+    '<div class="vo-sub">玩家 '+(pk.cur+1)+' / '+pk.count+' 就位</div><h3>'+hero.name+' · '+hero.skill+'</h3>'+
+    '<div class="v-hint" style="margin-bottom:14px">轮到你出战！本关词汇顺序已重新洗牌（词序代号 <b style="color:#f0c674">'+me.seed+'</b>）。准确率 ≥80% 且用时最短的前两名解锁下一关。</div>'+
+    '<button class="vo-btn" data-vact="goPlay">⚔ 开始战斗</button></div>';
   return h;
 }
 function vPlayHTML(){
-  const u=VD()[vUnit];
-  let h='<div class="vops"><div class="vo-title">▚ ENGAGING</div>';
-  h+='<div class="vo-panel" style="margin-bottom:10px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:9px;flex-wrap:wrap">'+(u.no?'<span class="vo-badge">'+u.no+'</span>':"")+
-    '<b style="font-family:Consolas,monospace;font-size:13px;letter-spacing:1px">'+(vMode==="match"?(vVer==="adv"?"搭配配对 · 精准打击":"英汉配对 · 精准打击"):(vVer==="adv"?"听音选答 · 空中支援":"听音辨义 · 空中支援"))+'</b>'+
+  const u=VD()[vUnit],me=pk.players[pk.cur],hero=heroOf(me.hero);
+  let h=vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px"><div class="v-turnbar"><div class="av" style="background:'+hero.bg+'">'+hero.emoji+'</div>'+
+    '<b style="color:#ffd76a">玩家 '+(pk.cur+1)+' · '+hero.name+'</b><span class="v-meta">词序 '+me.seed+'</span>'+
     '<button class="vo-btn ghost" data-vact="abort" style="margin-left:auto;padding:6px 12px;font-size:12px">✕ 撤离</button></div>'+
     '<div class="v-hud" id="vhud">'+vHudHTML()+'</div></div>'+
-    '<div class="vo-panel" id="vplay">'+(vMode==="match"?vMatchHTML():vAudioHTML())+'</div></div>';
+    '<div class="vo-panel" id="vplay">'+(vMode==="match"?vMatchHTML():vAudioHTML())+'</div>';
   return h;
 }
 function vHudHTML(){
-  return '<div class="st"><small>HP</small><b>'+vs.hp+'</b></div>'+
-    '<div class="v-hp"><i style="width:'+Math.max(0,vs.hp)+'%"></i><span>'+vs.hp+'</span></div>'+
-    '<div class="st"><small>得分</small><b>'+vs.score+'</b></div>'+
-    '<div class="st combo"><small>连击</small><b>'+vs.combo+'</b></div>'+
-    '<div class="st"><small>用时</small><b>'+vfmt(Date.now()-vs.t0)+'</b></div>'+
-    '<div class="st"><small>进度</small><b>'+Math.round(vs.done/vs.total*100)+'%</b></div>';
+  return '<div class="st"><small>HP</small><b>'+vs.hp+'</b></div><div class="v-hp"><i style="width:'+Math.max(0,vs.hp)+'%"></i><span>'+vs.hp+'</span></div>'+
+    '<div class="st"><small>命中</small><b>'+vs.hit+'</b></div><div class="st combo"><small>连击</small><b>'+vs.combo+'</b></div>'+
+    '<div class="st"><small>用时</small><b>'+vfmt(Date.now()-vs.t0)+'</b></div><div class="st"><small>进度</small><b>'+Math.round(vs.done/vs.total*100)+'%</b></div>';
 }
 function vMatchHTML(){
-  const lh=vVer==="adv"?"▚ 拓展提示":(vVer==="book"?"▚ 课本单词":"▚ 英文目标"),rh=vVer==="adv"?"▚ 派生链/短语释义":(vVer==="book"?"▚ 中文释义":"▚ 中文情报");
+  const lh=vVer==="adv"?"▸ 拓展提示":(vVer==="book"?"▸ 课本单词":"▸ 英文目标"),rh=vVer==="adv"?"▸ 派生链/短语释义":(vVer==="book"?"▸ 中文释义":"▸ 中文情报");
   let h='<div class="v-cols"><div class="v-col"><div class="v-head">'+lh+'</div>';
   vs.wave.forEach(w=>{h+='<div class="v-tile en'+(vs.doneIds[w[0]]?" done":(vs.selEn===w[0]?" sel":""))+'" data-vact="en" data-w="'+esc(w[0])+'">'+esc(w[0])+(w[1]?' <span class="ph">['+esc(w[1])+']</span>':"")+'</div>'});
   h+='</div><div class="v-col"><div class="v-head">'+rh+'</div>';
   vs.waveCn.forEach(w=>{h+='<div class="v-tile'+(vs.doneIds[w[0]]?" done":"")+'" data-vact="cn" data-w="'+esc(w[0])+'">'+esc(w[2])+'</div>'});
-  h+='</div></div>';
-  return h;
+  return h+'</div></div>';
 }
 function vAudioHTML(){
-  let h='<div style="text-align:center;padding:8px 0"><div class="v-speaker" data-vact="spk">🔊</div><div class="v-meta" style="margin-top:8px">点喇叭播放 · '+(vVer==="adv"?"听音选派生":(vVer==="book"?"听音选释义":"听音辨义"))+'</div></div><div class="v-opts">';
+  let h='<div style="text-align:center;padding:8px 0"><div class="v-speaker" data-vact="spk">🔊</div><div class="v-meta" style="margin-top:8px">点喇叭播放 · '+(vVer==="adv"?"听音选派生":"听音辨义")+'</div></div><div class="v-opts">';
   vs.q.opts.forEach(w=>{h+='<div class="v-opt'+(vs.q.answered?(w[0]===vs.q.item[0]?" good":(vs.q.picked===w[0]?" bad":"")):"")+'" data-vact="opt" data-w="'+esc(w[0])+'">'+esc(w[2])+'</div>'});
+  return h+'</div>';
+}
+function meRow(p,i){
+  const hero=heroOf(p.hero),ok=p.acc>=80&&p.win!==false;
+  return '<div style="display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid '+(ok?'rgba(240,198,116,.5)':'rgba(255,255,255,.12)')+';border-radius:8px;margin-bottom:6px;background:rgba(0,0,0,.2)">'+
+    '<span style="font-size:20px">'+hero.emoji+'</span><div style="flex:1"><div style="font-size:12px;font-weight:800;color:#fff5cf">'+(i+1)+'. '+esc(p.name||'玩家')+' · '+hero.name+'</div>'+
+    '<div class="v-meta">准确率 '+(typeof p.acc==='number'?p.acc+'%':'—')+' · 用时 '+vfmt(p.timeMs||0)+' · 词序 '+esc(p.seed||'—')+'</div></div>'+
+    '<span class="vo-badge '+(ok?'g':'r')+'">'+(ok?'达标':'未达标')+'</span></div>';
+}
+function vInterimHTML(){
+  const me=pk.players[pk.cur],hero=heroOf(me.hero),ok=me.acc>=80&&me.win!==false;
+  let h=vTitleHTML()+'<div class="vo-panel"><div class="vo-sub">▸ 本局战报 · 玩家 '+(pk.cur+1)+'</div>'+
+    '<div style="text-align:center;margin-bottom:10px"><div style="font-size:44px">'+hero.emoji+'</div><h3 style="color:#ffd76a;margin:4px 0">'+hero.name+'</h3></div>'+
+    '<div class="v-stats" style="text-align:center">准确率 <b>'+me.acc+'%</b> ｜ 用时 <b>'+vfmt(me.timeMs)+'</b> ｜ 命中 <b>'+me.hit+'/'+me.total+'</b> ｜ 词序 <b>'+me.seed+'</b></div>';
+  if(pk.mode==='net'){
+    h+='<div class="v-unlock">'+(ok?'✅ 成绩已提交，等待其他召唤师…':'⚠ 准确率未达 80%，已提交但无法参与排名')+'</div>';
+    const rs=pk.roomData&&pk.roomData.players?pk.roomData.players:[];
+    rs.forEach((p,i)=>{h+=meRow(p,i)});
+    h+='<div style="text-align:center;margin-top:10px"><button class="vo-btn ghost" data-vact="pkRefresh">🔄 刷新战况</button></div>';
+  }else{
+    h+='<div class="v-unlock">'+(ok?'✅ 准确率 ≥80%，已参与排名':'⚠ 准确率未达 80%，无法参与排名')+'</div>';
+    h+='<div style="text-align:center;margin-top:10px">'+(pk.cur<pk.count-1?'<button class="vo-btn" data-vact="nextPlayer">▶ 下一位召唤师</button>':'<button class="vo-btn" data-vact="showResult">🏆 查看战绩</button>')+'</div>';
+  }
+  return h+'</div>';
+}
+function vResultHTML(){
+  const r=pkRanking(),me=pk.mode==='net'?pk.players[pk.mySlot||0]:pk.players[0];
+  let h=vTitleHTML()+'<div class="vo-panel"><div class="vo-sub">▸ 最终战绩 · 前两名解锁下一关</div><div class="v-podium">';
+  const order=[r.qualified[1],r.qualified[0],r.qualified[2]];
+  [1,0,2].forEach((qi,idx)=>{
+    const p=order[idx],cls=['p2','p1','p3'][idx];
+    if(!p){h+='<div class="v-pod '+cls+'"><span class="av">👤</span><span class="rk">'+(idx===0?'🥈':idx===1?'👑':'🥉')+'</span><div class="nm">虚位以待</div><div class="sc">—</div></div>';return}
+    const hero=heroOf(p.hero);
+    h+='<div class="v-pod '+cls+'"><span class="av">'+hero.emoji+'</span><span class="rk">'+(idx===0?'🥈':idx===1?'👑':'🥉')+'</span><div class="nm">'+esc(p.name||'玩家')+'</div><div class="sc">'+p.acc+'% · '+vfmt(p.timeMs)+'</div></div>';
+  });
+  h+='</div>';
+  const unlocked=r.winners.length>=2;
+  const iWin=me&&r.winners.some(w=>w.sid===me.sid);
+  h+='<div class="v-unlock">'+(unlocked?'🏆 <b>'+r.winners.length+' 名召唤师达标晋级</b> · 下一关已解锁！':(!r.qualified.length?'⚠ 无人达到 80%，下一关未解锁':'⚠ 仅 '+r.qualified.length+' 人达标（需 2 人），下一关未解锁'))+
+    (unlocked&&iWin?'<br>✨ 恭喜你进入前两名，积分与勋章已发放！':(unlocked?'<br>你未进入前两名，本局无个人奖励。':''))+'</div>';
+  /* 明细 */
+  r.src.forEach((p,i)=>{h+=meRow(p,i)});
+  h+='<div class="v-opts-bar" style="justify-content:center"><button class="vo-btn" data-vact="pkAgain">⚔ 再战一局</button><button class="vo-btn ghost" data-vact="backLobby">◀ 返回英雄大厅</button></div>';
   h+='</div>';
   return h;
 }
-function vResultHTML(){
-  const r=vLast;
-  let h='<div class="vops"><div class="vo-title">▚ MISSION REPORT</div><div class="vo-panel v-result">'+
-    '<div class="big">'+(r.win?"🎖":"🚁")+'</div>'+
-    '<h3'+(r.win&&r.passed?"":' class="fail"')+'>'+(r.win?(r.passed?"MISSION COMPLETE · 区域清除":"REJECTED · 准确率未达 80%，打回重做"):"MISSION FAILED · 撤退")+'</h3>';
-  if(r.win&&r.passed)h+='<div class="v-rank">'+r.rank+'</div>';
-  h+='<div class="v-reward">'+r.rewardHTML+'</div>'+
-     '<div class="v-stats">用时 <b>'+vfmt(r.elapsed)+'</b> ｜ 消灭 <b>'+r.done+'/'+r.total+'</b> ｜ 命中率 <b>'+r.acc+'%</b><br>最高连击 <b>'+r.bestCombo+'</b> ｜ 本局得分 <b>'+r.score+'</b></div>'+
-     '<div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:6px"><button class="vo-btn" data-vact="again">▶ 再来一次</button><button class="vo-btn ghost" data-vact="back">◀ 返回区域列表</button></div></div></div>';
-  return h;
-}
 
-/* ---------- 战斗逻辑 ---------- */
+/* ---------- 战斗引擎 ---------- */
 function vStart(){
-  const u=VD()[vUnit];
-  vs={hp:100,score:0,combo:0,bestCombo:0,hit:0,miss:0,done:0,total:u.words.length,
-      queue:shuffle(u.words),wave:[],waveCn:[],doneIds:{},selEn:null,
-      q:null,t0:Date.now()};
-  vPhase="play";
-  stopVTimer();
+  const u=VD()[vUnit],me=pk.players[pk.cur];
+  me.seed=seedCode();
+  vs={hp:100,score:0,combo:0,bestCombo:0,hit:0,miss:0,done:0,total:u.words.length,queue:shuffle(u.words),wave:[],waveCn:[],doneIds:{},selEn:null,q:null,t0:Date.now(),seed:me.seed};
+  vPhase="play";stopVTimer();
   vTimer=setInterval(()=>{if(vPhase==="play"&&vs){const el=$("#vhud");if(el)el.innerHTML=vHudHTML()}},1000);
   if(vMode==="match")vNextWave();else vNextQ();
   render();
 }
 function vNextWave(){
   if(vs.done>=vs.total)return vEnd(true);
-  // 尽量挑 8 个答案互不相同的条目，避免配对时出现无法区分的相同答案卡
   const pool=shuffle(vs.queue),pick=[],rest=[],seen={};
   for(const w of pool){if(pick.length<8&&!seen[w[2]]){seen[w[2]]=1;pick.push(w)}else rest.push(w)}
   while(pick.length<8&&rest.length)pick.push(rest.shift());
-  vs.wave=pick;
-  vs.waveCn=shuffle(vs.wave);
-  vs.queue=rest;
-  vs.selEn=null;
-  vPaint();
+  vs.wave=pick;vs.waveCn=shuffle(vs.wave);vs.queue=rest;vs.selEn=null;vPaint();
 }
-function vPaint(){
-  const hud=$("#vhud"),pl=$("#vplay");
-  if(hud)hud.innerHTML=vHudHTML();
-  if(pl)pl.innerHTML=vMode==="match"?vMatchHTML():vAudioHTML();
-}
-function vPickEn(id){
-  if(vs.doneIds[id])return;
-  vs.selEn=id;const w=VD()[vUnit].words.find(x=>x[0]===id);
-  vSpeak(id);vBeep(700,.05);vPaint();
-}
+function vPaint(){const hud=$("#vhud"),pl=$("#vplay");if(hud)hud.innerHTML=vHudHTML();if(pl)pl.innerHTML=vMode==="match"?vMatchHTML():vAudioHTML()}
+function vPickEn(id){if(vs.doneIds[id])return;vs.selEn=id;vSpeak(id);vBeep(700,.05);vPaint()}
 function vPickCn(id){
   if(!vs.selEn||vs.doneIds[id])return;
-  const w=VD()[vUnit].words.find(x=>x[0]===id);
   if(id===vs.selEn){
-    vs.doneIds[id]=true;vs.hit++;recordHit();
-    vs.combo++;vs.bestCombo=Math.max(vs.bestCombo,vs.combo);
-    const gain=100+(vs.combo-1)*20;vs.score+=gain;vs.done++;
-    vGood();speakEn(id);toast("✔ 已消灭 ["+id+"] +"+gain);
-    vs.selEn=null;
+    vs.doneIds[id]=true;vs.hit++;recordHit();vs.combo++;vs.bestCombo=Math.max(vs.bestCombo,vs.combo);
+    const gain=100+(vs.combo-1)*20;vs.score+=gain;vs.done++;vGood();speakEn(id);toast("✔ 已消灭 ["+id+"] +"+gain);vs.selEn=null;
     setTimeout(()=>{if(vs.done>=vs.total)vEnd(true);else if(!vs.wave.some(x=>!vs.doneIds[x[0]]))vNextWave();else vPaint()},350);
   }else{
-    vs.miss++;recordMiss(vs.selEn);
-    vs.combo=0;vs.hp-=15;
-    const bad1=vs.selEn;vs.selEn=null;
-    vs._err={en:bad1,cn:id};
-    vBad();
-    vPaint(true);
+    vs.miss++;recordMiss(vs.selEn);vs.combo=0;vs.hp-=15;const bad1=vs.selEn;vs.selEn=null;vs._err={en:bad1,cn:id};vBad();vPaint();
     const en1=document.querySelector('[data-vact="en"][data-w="'+CSS.escape(bad1)+'"]'),cn1=document.querySelector('[data-vact="cn"][data-w="'+CSS.escape(id)+'"]');
     if(en1)en1.classList.add("err");if(cn1)cn1.classList.add("err");
     setTimeout(()=>{vs._err=null;if(vs.hp<=0)vEnd(false);else vPaint()},380);
-    const hud=$("#vhud");if(hud)hud.innerHTML=vHudHTML();
-    toast("✖ 配对失败 -15 HP");
+    const hud=$("#vhud");if(hud)hud.innerHTML=vHudHTML();toast("✖ 配对失败 -15 HP");
   }
 }
-function recordHit(){vocab().hit++}
 function vNextQ(){
   if(vs.done>=vs.total)return vEnd(true);
-  const u=VD()[vUnit];
-  const item=u.words[Math.floor(Math.random()*u.words.length)];
+  const u=VD()[vUnit],item=u.words[Math.floor(Math.random()*u.words.length)];
   const wrong=shuffle(u.words.filter(w=>w[0]!==item[0])).slice(0,3);
   vs.q={item:item,opts:shuffle([item].concat(wrong)),answered:false,picked:null};
-  vPaint();
-  setTimeout(()=>vSpeak(item[0]),250);
+  vPaint();setTimeout(()=>vSpeak(item[0]),250);
 }
 function vPickOpt(id){
   if(vs.q.answered)return;
   vs.q.answered=true;vs.q.picked=id;
-  if(id===vs.q.item[0]){
-    vs.hit++;recordHit();
-    vs.combo++;vs.bestCombo=Math.max(vs.bestCombo,vs.combo);
-    vs.score+=120+vs.combo*20;vs.done++;
-    vGood();toast("✔ 命中目标 ["+vs.q.item[0]+"]");
-  }else{
-    vs.miss++;recordMiss(vs.q.item[0]);
-    vs.combo=0;vs.hp-=15;vBad();
-    toast("✖ 误击！目标为 ["+vs.q.item[0]+"]");
-  }
-  vPaint();
-  setTimeout(()=>{if(vs.hp<=0)vEnd(false);else if(vs.done>=vs.total)vEnd(true);else vNextQ()},vs.q.answered&&vs.q.picked!==vs.q.item[0]?1100:650);
+  if(id===vs.q.item[0]){vs.hit++;recordHit();vs.combo++;vs.bestCombo=Math.max(vs.bestCombo,vs.combo);vs.score+=120+vs.combo*20;vs.done++;vGood();toast("✔ 命中目标 ["+vs.q.item[0]+"]")}
+  else{vs.miss++;recordMiss(vs.q.item[0]);vs.combo=0;vs.hp-=15;vBad();toast("✖ 误击！目标为 ["+vs.q.item[0]+"]")}
+  vPaint();setTimeout(()=>{if(vs.hp<=0)vEnd(false);else if(vs.done>=vs.total)vEnd(true);else vNextQ()},vs.q.picked!==vs.q.item[0]?1100:650);
 }
 function vEnd(win){
+  stopVTimer();if(win)vWin();else vFail();
+  const elapsed=Date.now()-vs.t0,acc=vs.hit+vs.miss?Math.round(vs.hit/(vs.hit+vs.miss)*100):0;
+  const me=pk.players[pk.cur];
+  Object.assign(me,{acc:acc,timeMs:elapsed,hit:vs.hit,miss:vs.miss,done:vs.done,total:vs.total,win:win,combo:vs.bestCombo,seed:vs.seed});
+  pk.justDone=pk.cur;vPhase="interim";
+  if(pk.mode==='net'){pk.submitting=true;pkRoomSubmit().then(()=>{pk.submitting=false;render();pkRoomPoll()}).catch(()=>{pk.submitting=false;render()})}
+  save();render();window.scrollTo(0,0);
+}
+function pkFinalize(){
   stopVTimer();
-  if(win)vWin();else vFail();
-  const elapsed=Date.now()-vs.t0;
-  const acc=vs.hit+vs.miss?Math.round(vs.hit/(vs.hit+vs.miss)*100):0;
-  let rank="C";
-  if(win)rank=acc>=95?(elapsed<vs.total*4000?"S":"A"):acc>=80?"B":"C";
-  const v=vocab();
-  const prevAcc=vUnitAcc(v,vUnit);
-  if(win&&acc>prevAcc)v.bestAcc[vUnit]=acc;
-  const prev=v.best[vUnit]||"";
-  let gained=0,upgraded=false;
-  const passed=win&&acc>=80; // 低于 80%：打回重做，不评级、不发勋章/战功/积分
-  if(passed){
-    if(!prev||VKEY[rank]>VKEY[prev]){
-      const oldM=prev?VMEDAL[prev].m:0;
-      if(prev)v.medals[prev]--;
-      v.medals[rank]++;
-      gained=VMEDAL[rank].m-oldM;
-      v.merit+=gained;
-      const pts={S:15,A:10,B:8,C:5}[rank];
-      addPoints(pts,"词汇通关 "+VMEDAL[rank].n);
-      upgraded=true;
+  const r=pkRanking(),v=vocab();
+  /* 本机模式：三个玩家同属一个学生，取最佳者；房间模式：仅当自己在前两名才发奖 */
+  const me=pk.mode==='net'?pk.players[pk.mySlot||0]:null;
+  const mySid=me&&me.sid;
+  const iWin=pk.mode==='local'?r.winners.length>=2:(me&&r.winners.some(w=>w.sid===mySid));
+  if(r.winners.length>=2){
+    if(iWin){
+      const mine=pk.mode==='local'?r.winners[0]:me;
+      if(mine.acc>vUnitAcc(v,vUnit))v.bestAcc[vUnit]=mine.acc;
+      const rank=mine.acc>=95?(mine.timeMs<mine.total*4000?"S":"A"):"B";
+      const prev=v.best[vUnit]||"";
+      if(!prev||VKEY[rank]>VKEY[prev]){
+        const oldM=prev?VMEDAL[prev].m:0;if(prev)v.medals[prev]--;v.medals[rank]++;
+        const gained=VMEDAL[rank].m-oldM;v.merit+=gained;
+        addPoints({S:15,A:10,B:8}[rank],"词汇PK通关 "+VMEDAL[rank].n);
+        v.best[vUnit]=rank;
+      }
     }
-    if(!prev||VKEY[rank]>VKEY[prev])v.best[vUnit]=rank;
+    const total=VERKEYS().length;
+    if(vCleared()>=total&&!v.finale){v.finale=true;v.merit+=5000;toast('👑 '+VSETS[vVer].n+'全区域肃清！荣耀王者 +5000 战功')}
   }
-  const before=vRankOf(vMeritAll()-gained);
-  const after=vRankOf(vMeritAll());
-  let rh='';
-  if(!win)rh='行动失败 · 本次无奖励';
-  else if(!passed)rh='⚠ 准确率 '+acc+'% 未达 80% · 本区域打回重做（不评级、无奖励）';
-  else if(gained>0)rh=VMEDAL[rank].i+' 获得 <b>'+VMEDAL[rank].n+'</b> · 战功 +'+gained+(prev?'（评级提升补差）':"")+
-    (before!==after?'<br>🎖 军衔晋升：<b>'+after+'</b>':"")+'<br>⭐ 积分 +'+{S:15,A:10,B:8}[rank]+'<br>🎓 恭喜你通过本关，请进入下一关。';
-  else rh='区域已通关（最佳 '+prev+'）· 本次无新增奖励<br>🎓 恭喜你通过本关，请进入下一关。';
-  // 全清终极奖励（每版本各一次）
-  const total=VERKEYS().length;
-  if(passed&&vCleared()>=total&&!v.finale){v.finale=true;v.merit+=5000;rh+='<br>💎 <b>ALL SECTORS CLEARED</b> '+VSETS[vVer].n+'全区域肃清！授予“王牌指挥官 · 词汇王者”称号 + 5000 战功';toast('💎 '+VSETS[vVer].n+'全区域肃清！王牌指挥官 · 词汇王者 +5000 战功')}
-  vLast={win:win,passed:passed,rank:rank,elapsed:elapsed,acc:acc,done:vs.done,total:vs.total,bestCombo:vs.bestCombo,score:vs.score,rewardHTML:rh};
-  vPhase="result";
-  save();
-  render();window.scrollTo(0,0);
+  vLast={ranking:r,iWin:iWin};save();
+  vPhase='result';render();window.scrollTo(0,0);
 }
 function stopVTimer(){if(vTimer){clearInterval(vTimer);vTimer=null}}
 
-/* ---------- 动作分发（学习台 #main 委托调用） ---------- */
+/* ---------- 动作分发 ---------- */
 function vocabAction(el){
   const a=el.dataset.vact;
-  if(a==="ver"){if(el.dataset.v!==vVer){vVer=el.dataset.v;vPhase="select";vBeep(600,.05);render();window.scrollTo(0,0)}}
-  else if(a==="unit"){if(!vUnlocked(el.dataset.u)){toast("🔒 上一区域准确率需 ≥80% 才能解锁（手册 12.3）");vBeep(160,.15,"sawtooth",.05);return}vUnit=el.dataset.u;vPhase="brief";vBeep(600,.05);render();window.scrollTo(0,0)}
+  if(a==="ver"){if(el.dataset.v!==vVer){vVer=el.dataset.v;vPhase="lobby";vBeep(600,.05);render();window.scrollTo(0,0)}}
+  else if(a==="pkMode"){const md=el.dataset.m;if(!pk||pk.mode!==md){pkNew(md,(pk&&pk.count)||3);if(md==='net'&&!state.identity){toast('请先在数据页填写姓名和学号');openIdentityModal&&openIdentityModal()}}render()}
+  else if(a==="pkCount"){const c=parseInt(el.dataset.c,10);if(pk){pk.count=c;pk.heroes=pk.heroes.slice(0,c);pk.players=[];if(pk.mySlot>=c)pk.mySlot=0}render()}
+  else if(a==="hero"){
+    if(!pk)pkNew('local',3);
+    const hid=el.dataset.h,idx=pk.heroes.indexOf(hid),need=pkNeed();
+    if(pk.mode==='net'){
+      /* 房间模式：每台设备只选 1 位英雄，重复点击取消 */
+      if(idx>=0){pk.heroes=[];pk.roomData&&pk.roomData.players&&(pk.roomData.players[pk.mySlot].hero=null)}
+      else{pk.heroes=[hid];vBeep(660,.05)}
+      pk.players=[];
+    }else{
+      if(idx>=0){pk.heroes.splice(idx,1);pk.players=[]}
+      else{
+        if(pk.heroes.length>=pk.count){toast('最多选 '+pk.count+' 位英雄，请先取消一位');return}
+        pk.heroes.push(hid);pk.players=[];vBeep(660,.05);
+      }
+    }
+    render();
+  }
+  else if(a==="pkCreate"){
+    if(!state.identity){toast('请先在数据页填写姓名和学号');openIdentityModal&&openIdentityModal();return}
+    if(pk.heroes.length<1){toast('请先选择英雄');return}
+    const code=(Math.random().toString(36).slice(2,6)).toUpperCase();
+    toast('正在创建房间…');
+    pkRoomCreate(code).then(()=>{toast('房间号 '+code+' · 分享给其他玩家');render()}).catch(e=>toast('创建失败：'+e.message));
+  }
+  else if(a==="pkJoin"){
+    if(!state.identity){toast('请先在数据页填写姓名和学号');openIdentityModal&&openIdentityModal();return}
+    if(pk.heroes.length<1){toast('请先选择英雄');return}
+    const code=($("#pkCodeIn")||{}).value||'';
+    pkRoomJoin(code).then(()=>{toast('已加入房间 '+pk.room);render()}).catch(e=>toast('加入失败：'+e.message));
+  }
+  else if(a==="pkRefresh"){pkRoomPoll().then(()=>render())}
+  else if(a==="toSelect"){
+    const need=pkNeed();
+    if(!pk||pk.heroes.length<need){toast('请先选择 '+(pk&&pk.mode==='net'?'1 位英雄':(pk?pk.count:3)+' 位不同英雄'));return}
+    if(pk.mode==='net'&&!pk.room){toast('请先创建或加入房间');return}
+    vPhase="select";render();window.scrollTo(0,0);
+  }
+  else if(a==="backLobby"){vPhase="lobby";render();window.scrollTo(0,0)}
+  else if(a==="backSelect"){vPhase="select";render();window.scrollTo(0,0)}
+  else if(a==="unit"){
+    if(!vUnlocked(el.dataset.u)){toast("🔒 上一关需前两名达标（准确率≥80%且用时最短）才能解锁（手册 12.3）");vBeep(160,.15,"sawtooth",.05);return}
+    vUnit=el.dataset.u;
+    /* 房间模式：房主（slot 0）改关卡后同步给房间，其他玩家跟随房主 */
+    if(pk.mode==='net'&&pk.room){
+      if((pk.mySlot||0)===0){
+        pk.roomData.unit=vUnit;
+        pkRoomReq('PATCH',pk.room,{data:pk.roomData,updated_at:new Date().toISOString()}).catch(()=>{});
+      }else if(pk.roomData.unit&&pk.roomData.unit!==vUnit){
+        vUnit=pk.roomData.unit;toast('已切换到房间关卡：'+VD()[vUnit].en);
+      }
+    }
+    vPhase="brief";render();window.scrollTo(0,0);
+  }
   else if(a==="mode"){vMode=el.dataset.m;render()}
-  else if(a==="start"){if(!state.identity){toast('请先在「数据」页填写姓名和学号');openIdentityModal();return}vStart()}
-  else if(a==="back"){vPhase="select";render();window.scrollTo(0,0)}
-  else if(a==="teacher"){if(window.openTeacherLoginModal)window.openTeacherLoginModal()}
-  else if(a==="abort"){if(confirm("确定撤离本次行动？本局进度不计入奖励。")){stopVTimer();vPhase="select";render()}}
-  else if(a==="again"){vStart()}
+  else if(a==="startPK"){
+    if(!state.identity){toast('请先在「数据」页填写姓名和学号');openIdentityModal();return}
+    if(!pk||pk.heroes.length<pkNeed()){toast('请先选择英雄');return}
+    if(pk.mode==='net'&&!pk.room){toast('请先创建或加入房间');return}
+    if(pk.mode==='net'){
+      /* 房间模式：玩家名单来自房间快照，刷新后各打各的 */
+      pkSyncPlayers();
+      if(pk.roomData){pk.roomData.unit=vUnit;pk.roomData.players.forEach(p=>{p.acc=null;p.timeMs=0;p.hit=0;p.miss=0;p.done=0;p.total=0;p.win=false;p.seed=''});
+        pkRoomReq('PATCH',pk.room,{data:pk.roomData,updated_at:new Date().toISOString()}).catch(()=>{});}
+      if(typeof pk.mySlot!=='number')pk.mySlot=0;
+      pk.cur=pk.mySlot;vStart();
+    }else{
+      pk.players=pk.heroes.map((hid,i)=>({hero:hid,sid:state.identity.sid,name:'玩家'+(i+1)+' · '+heroOf(hid).name,acc:null,timeMs:0,hit:0,miss:0,done:0,total:0,win:false,seed:''}));
+      pk.cur=0;vPhase="ready";render();window.scrollTo(0,0);
+    }
+  }
+  else if(a==="goPlay"){vStart()}
+  else if(a==="nextPlayer"){pk.cur++;vPhase="ready";render();window.scrollTo(0,0)}
+  else if(a==="showResult"){pkFinalize()}
+  else if(a==="pkAgain"){
+    if(pk.mode==='net'){
+      pkSyncPlayers();
+      if(pk.roomData){pk.roomData.players.forEach(p=>{p.acc=null;p.timeMs=0;p.hit=0;p.miss=0;p.done=0;p.total=0;p.win=false;p.seed=''});
+        pkRoomReq('PATCH',pk.room,{data:pk.roomData,updated_at:new Date().toISOString()}).catch(()=>{});}
+      pk.cur=pk.mySlot||0;vStart();
+    }else{
+      pk.players=pk.heroes.map((hid,i)=>({hero:hid,sid:state.identity.sid,name:'玩家'+(i+1)+' · '+heroOf(hid).name,acc:null,timeMs:0,hit:0,miss:0,done:0,total:0,win:false,seed:''}));
+      pk.cur=0;vPhase="ready";render();window.scrollTo(0,0);
+    }
+  }
+  else if(a==="abort"){if(confirm("确定撤离本次对战？本局进度不计入奖励。")){stopVTimer();vPhase="lobby";render()}}
   else if(a==="rev"){vSpeak(el.dataset.w)}
   else if(a==="jump"){
     const n=parseInt(($("#vJump")||{}).value,10);
     const total=VERKEYS().reduce((s,k)=>s+VD()[k].words.length,0);
     if(!n||n<1||n>total){toast("序号超出范围（1–"+total+"）");return}
     const target=vSectorOfIndex(n);
-    if(!vUnlocked(target)){
-      const idx=VERKEYS().indexOf(target);
-      let acc=0;for(let i=0;i<idx-1;i++)acc+=VD()[VERKEYS()[i]].words.length;
-      const pl=VD()[VERKEYS()[idx-1]].words.length;
-      toast("🔒 "+(VD()[target].no||VD()[target].en)+" 未解锁：上一区域准确率需 ≥80%（手册 12.3；先通关 "+(VD()[VERKEYS()[idx-1]].no||VD()[VERKEYS()[idx-1]].en)+"（序号 "+(acc+1)+"–"+(acc+pl)+"））");
-      vBeep(160,.15,"sawtooth",.05);return;
-    }
+    if(!vUnlocked(target)){toast("🔒 该关卡未解锁：上一关需前两名达标（手册 12.3）");vBeep(160,.15,"sawtooth",.05);return}
     vUnit=target;vPhase="brief";render();window.scrollTo(0,0);
   }
   else if(vPhase!=="play")return;
@@ -509,12 +661,11 @@ function vocabAction(el){
   else if(a==="opt")vPickOpt(el.dataset.w);
 }
 
-/* 对外暴露：render 分发 + 事件委托接入 */
+/* 对外暴露 */
 window.viewVocab=viewVocab;
 window.vocabAction=vocabAction;
-/* 自动化测试钩子：只读内部状态/触发结算，不影响正常使用 */
-window._vdbg={VERKEYS:VERKEYS,vocab:vocab,vEnd:vEnd,vStart:vStart,vs:()=>vs,setUnit:function(k){vUnit=k},getUnit:function(){return vUnit},last:function(){return vLast},setVs:function(k,v){if(vs)vs[k]=v},vUnlocked:vUnlocked};
-/* 初始化补齐旧数据字段，并在切到词汇页时保证计时刷新 */
+window._vdbg={VERKEYS:VERKEYS,vocab:vocab,vEnd:vEnd,vStart:vStart,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,
+  HEROES:HEROES,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize};
 if(!state.vocab)save();
 if(activeTab==="vocab")render();
 })();
