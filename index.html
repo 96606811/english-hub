@@ -727,7 +727,7 @@ async function cloudPull(){
     if(!res.ok)throw new Error('HTTP '+res.status);
     const rows=await res.json();let n=0;
     rows.forEach(r=>{
-      const sid=r.sid;if(!sid||badKey(sid))return;
+      const sid=r.sid;if(!sid||badKey(sid)||sid.indexOf('pkroom_')===0)return; /* PK 房间不是学生 */
       const d=r.data||{},cur=state.roster[sid]||{};
       DATA_FIELDS.forEach(k=>{if(d[k]!==undefined)cur[k]=d[k]});
       cur.identity=d.identity||{name:r.name||'',sid:sid};
@@ -2133,6 +2133,6 @@ render();
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261207i"></script>
+<script src="vocab-module.js?v=20261209a"></script>
 </body>
 </html>
