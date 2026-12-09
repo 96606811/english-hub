@@ -181,6 +181,20 @@ document.head.insertAdjacentHTML("beforeend",`<style id="vocabStyle">
 .vops .v-simhead b{font-size:13px;color:#ffd76a}.vops .v-simhead small{color:#aebcda;font-size:10px}
 .vops .v-simplayer .v-hud{gap:5px;padding:8px}.vops .v-simplayer .v-hud .st{padding:4px 6px;min-width:40px}.vops .v-simplayer .v-hud .st b{font-size:14px}.vops .v-simplayer .v-hud .st small{font-size:9px}
 .vops .v-simplayer #vplay,.vops .v-simplayer .v-simbody{padding:9px}.vops .v-simplayer .v-cols{gap:5px}.vops .v-simplayer .v-tile{font-size:12px;padding:8px 5px;min-height:42px}.vops .v-simplayer .v-head{font-size:10px}.vops .v-simplayer .v-opts{grid-template-columns:1fr 1fr}.vops .v-simplayer .v-opt{font-size:12px;padding:10px 5px}
+/* 三人全屏战场：整个作答区占满屏幕，三名玩家固定并排，各自分区内部滚动 */
+#main:fullscreen,body.v-focusmode #main{width:100vw;height:100vh;max-width:none;margin:0;padding:0;overflow:hidden;background:#070d1c;color:#fff}
+body.v-focusmode #main{position:fixed;inset:0;z-index:99999}
+#main:fullscreen .vops,body.v-focusmode #main .vops{height:100%;max-width:none;margin:0;padding:8px;display:flex;flex-direction:column;gap:7px;box-sizing:border-box}
+#main:fullscreen .vops>.vo-title,body.v-focusmode #main .vops>.vo-title{display:none}
+#main:fullscreen .vops>.vo-panel,body.v-focusmode #main .vops>.vo-panel{flex:none;margin:0;padding:7px 10px}
+#main:fullscreen .vops>.vo-panel .v-hint,body.v-focusmode #main .vops>.vo-panel .v-hint{margin:0;font-size:12px}
+#main:fullscreen .v-simgrid,body.v-focusmode #main .v-simgrid{flex:1;min-height:0;height:auto;grid-template-columns:repeat(var(--sim-count,3),minmax(0,1fr));gap:7px;align-items:stretch}
+#main:fullscreen .v-simplayer,body.v-focusmode #main .v-simplayer{height:100%;min-height:0;display:flex;flex-direction:column}
+#main:fullscreen .v-simbody,body.v-focusmode #main .v-simbody{flex:1;min-height:0;overflow:auto}
+#main:fullscreen .v-simhead,body.v-focusmode #main .v-simhead{padding:5px 7px}
+#main:fullscreen .v-simplayer .v-hud,body.v-focusmode #main .v-simplayer .v-hud{padding:5px}
+#main:fullscreen .v-simplayer .v-tile,body.v-focusmode #main .v-simplayer .v-tile{min-height:38px;padding:7px 4px}
+@media(max-width:760px){#main:fullscreen .v-simgrid,body.v-focusmode #main .v-simgrid{grid-template-columns:repeat(var(--sim-count,3),minmax(0,1fr));gap:3px}#main:fullscreen .vops,body.v-focusmode #main .vops{padding:3px}#main:fullscreen .v-simplayer .v-tile,body.v-focusmode #main .v-simplayer .v-tile{font-size:10px;padding:5px 2px}}
 .vops .v-unlock{border:1px solid #f0c674;border-radius:10px;padding:11px 14px;margin:10px 0;background:rgba(240,198,116,.09);font-size:13px;color:#fff5cf;text-align:center}
 .vops .v-unlock b{color:#ffd76a}
 .vops .v-reward{font-size:12px;color:#9fb3d9;line-height:1.8;margin-top:8px}
@@ -459,7 +473,7 @@ function vReadyHTML(){
 }
 function vPlayHTML(){
   if(isLocalSim()){
-    let h=vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px"><div class="v-hint">📱 本机 <b style="color:#ffd76a">'+pk.count+' 人同屏同时 PK</b>：点击各自分区作答；所有倒计时同步进行，先完成者等待其他人，全员完成后统一结算。</div><button class="vo-btn ghost" data-vact="abort" style="padding:6px 12px;font-size:12px">✕ 全员撤离</button></div><div class="v-simgrid">';
+    let h=vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div class="v-hint" style="flex:1;min-width:220px">📱 本机 <b style="color:#ffd76a">'+pk.count+' 人同屏同时 PK</b>：三人固定并排，点击各自分区作答；倒计时同步，全员完成后统一结算。</div><button class="vo-btn" data-vact="fullscreen" style="padding:6px 12px;font-size:12px">⛶ '+(document.fullscreenElement||document.body.classList.contains('v-focusmode')?'退出全屏':'全屏三人战')+'</button><button class="vo-btn ghost" data-vact="abort" style="padding:6px 12px;font-size:12px">✕ 撤离</button></div><div class="v-simgrid" style="--sim-count:'+pk.count+'">';
     vsList.forEach((s,i)=>{h+=vSimPlayerHTML(i)});
     return h+'</div>';
   }
@@ -705,6 +719,22 @@ function pkFinalize(){
   vPhase='result';render();window.scrollTo(0,0);
 }
 function stopVTimer(){if(vTimer){clearInterval(vTimer);vTimer=null}}
+function vEnterFullscreen(){
+  try{
+    const main=document.getElementById('main');
+    if(document.fullscreenElement||document.body.classList.contains('v-focusmode'))return;
+    if(main&&main.requestFullscreen)main.requestFullscreen().catch(()=>{document.body.classList.add('v-focusmode');render()});
+    else{document.body.classList.add('v-focusmode');render()}
+  }catch(e){document.body.classList.add('v-focusmode');render()}
+}
+function vExitFullscreen(){
+  try{if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});}catch(e){}
+  document.body.classList.remove('v-focusmode');render();
+}
+function vToggleFullscreen(){
+  if(document.fullscreenElement||document.body.classList.contains('v-focusmode'))vExitFullscreen();else vEnterFullscreen();
+}
+document.addEventListener('fullscreenchange',()=>{if(activeTab==='vocab')render()});
 
 /* ---------- 动作分发 ---------- */
 function vocabAction(el){
@@ -753,7 +783,7 @@ function vocabAction(el){
     if(pk.mode==='net'&&!pk.room){toast('请先创建或加入房间');return}
     vPhase="select";render();window.scrollTo(0,0);
   }
-  else if(a==="backLobby"){vPhase="lobby";render();window.scrollTo(0,0)}
+  else if(a==="backLobby"){vExitFullscreen();vPhase="lobby";render();window.scrollTo(0,0)}
   else if(a==="backSelect"){vPhase="select";render();window.scrollTo(0,0)}
   else if(a==="unit"){
     if(!vUnlocked(el.dataset.u)){toast("🔒 上一关需前两名达标（准确率≥80%且用时最短）才能解锁（手册 12.3）");vBeep(160,.15,"sawtooth",.05);return}
@@ -786,7 +816,8 @@ function vocabAction(el){
       pk.cur=0;vPhase="ready";render();window.scrollTo(0,0);
     }
   }
-  else if(a==="goPlay"){vStart()}
+  else if(a==="goPlay"){vStart();if(isLocalSim())vEnterFullscreen()}
+  else if(a==="fullscreen"){vToggleFullscreen()}
   else if(a==="nextPlayer"){pk.cur++;vPhase="ready";render();window.scrollTo(0,0)}
   else if(a==="showResult"){pkFinalize()}
   else if(a==="pkAgain"){
@@ -800,7 +831,7 @@ function vocabAction(el){
       pk.cur=0;vPhase="ready";render();window.scrollTo(0,0);
     }
   }
-  else if(a==="abort"){if(confirm("确定撤离本次对战？本局进度不计入奖励。")){stopVTimer();vPhase="lobby";render()}}
+  else if(a==="abort"){if(confirm("确定撤离本次对战？本局进度不计入奖励。")){stopVTimer();vExitFullscreen();vPhase="lobby";render()}}
   else if(a==="rev"){vSpeak(el.dataset.w)}
   else if(a==="jump"){
     const n=parseInt(($("#vJump")||{}).value,10);
