@@ -63,6 +63,10 @@ document.head.insertAdjacentHTML("beforeend",`<style id="vocabStyle">
 .vops .hero-card .ti{font-size:10px;color:#9fb3d9;text-align:center;padding-bottom:5px}
 .vops .hero-card .stars{position:absolute;top:5px;right:6px;font-size:10px;color:#ffd76a;text-shadow:0 0 6px rgba(255,215,106,.8);letter-spacing:1px}
 .vops .hero-card .pick{position:absolute;top:5px;left:6px;font-size:10px;font-weight:800;color:#231a05;background:#ffd76a;padding:1px 6px;border-radius:20px}
+.vops .v-hero-pager{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:12px 0 4px;padding:10px;border:1px solid rgba(240,198,116,.28);border-radius:12px;background:rgba(5,10,22,.72)}
+.vops .v-hero-pager .vo-btn{min-width:74px;padding:7px 12px}
+.vops .v-hero-pager .v-pageinfo{min-width:118px;text-align:center;color:#ffd76a;font-weight:700;font-size:13px}
+.vops .v-hero-pager .vo-btn:disabled{opacity:.35;cursor:not-allowed}
 /* 玩家槽位 */
 .vops .v-slots{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .vops .v-slot{flex:1;min-width:130px;border:1px dashed rgba(240,198,116,.45);border-radius:10px;padding:8px;display:flex;align-items:center;gap:8px;min-height:56px;background:rgba(0,0,0,.2)}
@@ -230,17 +234,22 @@ const VKEY={S:4,A:3,B:2,C:1};
 const VMEDAL={S:{n:"王者之证",m:500,i:"👑"},A:{n:"星耀勋章",m:300,i:"🌟"},B:{n:"黄金勋章",m:200,i:"🥇"},C:{n:"青铜勋章",m:100,i:"🥉"}};
 const VRANK=[[12000,"荣耀王者"],[8000,"最强王者"],[5000,"星耀"],[3000,"钻石"],[1500,"铂金"],[500,"黄金"],[0,"青铜"]];
 const vRankOf=m=>{let r=VRANK[0][1];VRANK.forEach(x=>{if(m>=x[0])r=x[1]});return r};
-/* 英雄池（原创，无版权形象） */
-const HEROES=[
-  {id:"blaze",name:"烈焰剑士",title:"峡谷·战士",emoji:"🗡️",bg:"linear-gradient(160deg,#7a1f14,#ff6b3d)",skill:"烈焰斩",stars:5,fx:["#ff6b3d","#ffd76a"]},
-  {id:"frost",name:"寒霜法师",title:"峡谷·法师",emoji:"❄️",bg:"linear-gradient(160deg,#123a63,#5ec8ff)",skill:"冰封千里",stars:5,fx:["#5ec8ff","#d8f6ff"]},
-  {id:"shadow",name:"暗影忍者",title:"峡谷·刺客",emoji:"🌑",bg:"linear-gradient(160deg,#2a1246,#b57cff)",skill:"影袭",stars:4,fx:["#b57cff","#3b185e"]},
-  {id:"light",name:"圣光骑士",title:"峡谷·坦克",emoji:"🛡️",bg:"linear-gradient(160deg,#5a4306,#ffd76a)",skill:"圣盾",stars:4,fx:["#ffd76a","#fff5cf"]},
-  {id:"wind",name:"疾风游侠",title:"峡谷·射手",emoji:"🏹",bg:"linear-gradient(160deg,#12401f,#7dff9b)",skill:"穿云箭",stars:4,fx:["#7dff9b","#d8ffe2"]},
-  {id:"arcane",name:"深渊术士",title:"峡谷·法师",emoji:"🔮",bg:"linear-gradient(160deg,#4a1038,#ff7ec8)",skill:"深渊凝视",stars:5,fx:["#ff7ec8","#7a2a8a"]},
-  {id:"thunder",name:"雷霆战斧",title:"峡谷·战士",emoji:"⚡",bg:"linear-gradient(160deg,#4a3a06,#ffe066)",skill:"雷霆一击",stars:3,fx:["#ffe066","#fffbd6"]},
-  {id:"bloom",name:"花间精灵",title:"峡谷·辅助",emoji:"🌸",bg:"linear-gradient(160deg,#4a1230,#ff9ec4)",skill:"治愈之花",stars:3,fx:["#ff9ec4","#ffd76a"]}
+/* 王者荣耀英雄名录：按官方英雄大厅名单整理（2026-12-09），仅使用姓名与主题表情，不引用游戏原画。 */
+const HERO_NAMES="刀锋宝贝,绯泪,星葵,卡芬妮,索文,莉莉安,皮皮,弗洛伦,洛里昂,安奈特,王维,卢雅那,孙悟空,心魔六耳,元流之子(刺客),大禹,元流之子(辅助),蚩奼,孙权,元流之子(射手),空空儿,苍,影,少司缘,元流之子(坦克),元流之子(法师),敖隐,大司命,云中君,海诺,朵莉亚,亚连,姬小满,狂铁,莱西奥,赵怀真,海月,戈娅,宫本武藏,桑启,暃,金蝉,姜子牙,弈星,梦奇,艾琳,云缨,司空震,澜,夏洛特,阿古朵,蒙恬,廉颇,镜,白起,蒙犽,鲁班大师,西施,马超,曜,瑶,盘古,猪八戒,嫦娥,鬼谷子,李信,上官婉儿,元歌,米莱狄,马可波罗,张良,裴擒虎,杨玉环,公孙离,明世隐,后羿,女娲,苏烈,周瑜,百里玄策,百里守约,铠,芈月,亚瑟,盾山,沈梦溪,伽罗,司马懿,孙策,干将莫邪,狄仁杰,刘备,阿轲,刘邦,东皇太一,大乔,黄忠,诸葛亮,哪吒,太乙真人,蔡文姬,雅典娜,杨戬,钟馗,虞姬,李元芳,张飞,牛魔,橘右京,娜可露露,不知火舞,花木兰,兰陵王,王昭君,韩信,露娜,程咬金,安琪拉,貂蝉,关羽,老夫子,武则天,项羽,达摩,李白,典韦,曹操,甄姬,夏侯惇,吕布,扁鹊,孙膑,钟无艳,高渐离,刘禅,庄周,鲁班七号,孙尚香,嬴政,妲己,墨子,赵云,小乔".split(",");
+const HERO_THEMES=[
+  {emoji:"🗡️",bg:"linear-gradient(160deg,#7a1f14,#ff6b3d)",fx:["#ff6b3d","#ffd76a"]},
+  {emoji:"❄️",bg:"linear-gradient(160deg,#123a63,#5ec8ff)",fx:["#5ec8ff","#d8f6ff"]},
+  {emoji:"🌑",bg:"linear-gradient(160deg,#2a1246,#b57cff)",fx:["#b57cff","#3b185e"]},
+  {emoji:"🛡️",bg:"linear-gradient(160deg,#5a4306,#ffd76a)",fx:["#ffd76a","#fff5cf"]},
+  {emoji:"🏹",bg:"linear-gradient(160deg,#12401f,#7dff9b)",fx:["#7dff9b","#d8ffe2"]},
+  {emoji:"🔮",bg:"linear-gradient(160deg,#4a1038,#ff7ec8)",fx:["#ff7ec8","#7a2a8a"]},
+  {emoji:"⚡",bg:"linear-gradient(160deg,#4a3a06,#ffe066)",fx:["#ffe066","#fffbd6"]},
+  {emoji:"🌸",bg:"linear-gradient(160deg,#4a1230,#ff9ec4)",fx:["#ff9ec4","#ffd76a"]}
 ];
+const HEROES=HERO_NAMES.map((name,i)=>{const t=HERO_THEMES[i%HERO_THEMES.length];return {id:"h"+String(i+1).padStart(3,"0"),name,title:"王者荣耀",emoji:t.emoji,bg:t.bg,skill:"王者归来",stars:3+(i%3),fx:t.fx}});
+const HERO_PAGE_SIZE=12;
+let heroPage=0;
+const heroPages=()=>Math.ceil(HEROES.length/HERO_PAGE_SIZE);
 const heroOf=id=>HEROES.find(h=>h.id===id)||HEROES[0];
 /* 双版本 */
 const VSETS={};
@@ -439,12 +448,14 @@ function vLobbyHTML(){
   const need=pkNeed();
   h+='<div class="vo-panel"><div class="vo-sub">▸ 选择英雄 · '+(m==='local'?'为 '+cnt+' 位召唤师各选 1 位不同英雄，同屏同时开战':'本设备选择 1 位英雄，其余玩家在各自设备选择')+'</div>';
   h+='<div class="v-heroes">';
-  HEROES.forEach(hero=>{
+  if(heroPage>=heroPages())heroPage=heroPages()-1;
+  const pageHeroes=HEROES.slice(heroPage*HERO_PAGE_SIZE,(heroPage+1)*HERO_PAGE_SIZE);
+  pageHeroes.forEach(hero=>{
     const picked=(pk&&pk.heroes||[]).indexOf(hero.id);
     const dis=picked>=0;
     h+='<div class="hero-card '+(dis?"on":"")+'" data-vact="hero" data-h="'+hero.id+'"><div class="art" style="background:'+hero.bg+'"><span>'+hero.emoji+'</span><span class="stars">'+'★'.repeat(hero.stars)+'</span>'+(dis?'<span class="pick">'+(m==='net'?'你的英雄':'玩家'+(picked+1))+'</span>':'')+'</div><div class="nm">'+hero.name+'</div><div class="ti">'+hero.title+' · '+hero.skill+'</div></div>';
   });
-  h+='</div>';
+  h+='</div><div class="v-hero-pager"><button class="vo-btn ghost" data-vact="heroPage" data-p="0" '+(heroPage===0?'disabled':'')+'>⏮ 首页</button><button class="vo-btn ghost" data-vact="heroPage" data-p="'+(heroPage-1)+'" '+(heroPage===0?'disabled':'')+'>← 上一页</button><span class="v-pageinfo">第 '+(heroPage+1)+' / '+heroPages()+' 页 · 共 '+HEROES.length+' 位英雄</span><button class="vo-btn ghost" data-vact="heroPage" data-p="'+(heroPage+1)+'" '+(heroPage>=heroPages()-1?'disabled':'')+'>下一页 →</button><button class="vo-btn ghost" data-vact="heroPage" data-p="'+(heroPages()-1)+'" '+(heroPage>=heroPages()-1?'disabled':'')+'>末页 ⏭</button></div>';
   h+='<div class="v-slots">';
   const chosen=pk&&pk.heroes?pk.heroes:[];
   if(m==='net'){
@@ -783,6 +794,9 @@ function vocabAction(el){
   if(a==="ver"){if(el.dataset.v!==vVer){vVer=el.dataset.v;vPhase="lobby";vBeep(600,.05);render();window.scrollTo(0,0)}}
   else if(a==="pkMode"){const md=el.dataset.m;if(!pk||pk.mode!==md){pkNew(md,(pk&&pk.count)||3);if(md==='net'&&!state.identity){toast('请先在数据页填写姓名和学号');openIdentityModal&&openIdentityModal()}}render()}
   else if(a==="pkCount"){const c=parseInt(el.dataset.c,10);if(pk){pk.count=c;pk.heroes=pk.heroes.slice(0,c);pk.players=[];if(pk.mySlot>=c)pk.mySlot=0}render()}
+  else if(a==="heroPage"){
+    const p=parseInt(el.dataset.p,10);heroPage=Math.max(0,Math.min(heroPages()-1,Number.isFinite(p)?p:0));render();return;
+  }
   else if(a==="hero"){
     if(!pk)pkNew('local',3);
     const hid=el.dataset.h,idx=pk.heroes.indexOf(hid),need=pkNeed();
