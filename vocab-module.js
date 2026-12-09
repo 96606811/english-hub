@@ -181,6 +181,9 @@ document.head.insertAdjacentHTML("beforeend",`<style id="vocabStyle">
 .vops .v-simhead b{font-size:13px;color:#ffd76a}.vops .v-simhead small{color:#aebcda;font-size:10px}
 .vops .v-simplayer .v-hud{gap:5px;padding:8px}.vops .v-simplayer .v-hud .st{padding:4px 6px;min-width:40px}.vops .v-simplayer .v-hud .st b{font-size:14px}.vops .v-simplayer .v-hud .st small{font-size:9px}
 .vops .v-simplayer #vplay,.vops .v-simplayer .v-simbody{padding:9px}.vops .v-simplayer .v-cols{gap:5px}.vops .v-simplayer .v-tile{font-size:12px;padding:8px 5px;min-height:42px}.vops .v-simplayer .v-head{font-size:10px}.vops .v-simplayer .v-opts{grid-template-columns:1fr 1fr}.vops .v-simplayer .v-opt{font-size:12px;padding:10px 5px}
+/* PK 开战闪屏与战斗音效提示 */
+.pk-start-flash{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:100000;pointer-events:none;font-size:clamp(64px,12vw,150px);font-weight:900;color:#ffd76a;text-shadow:0 0 18px #ff6b3d,0 0 50px #b57cff;animation:pkFlash .36s ease-out}
+@keyframes pkFlash{0%{opacity:0;transform:translate(-50%,-50%) scale(1.8)}35%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:.9;transform:translate(-50%,-50%) scale(.94)}}
 /* 三人全屏战场：整个作答区占满屏幕，三名玩家固定并排，各自分区内部滚动 */
 #main:fullscreen,body.v-focusmode #main{width:100vw;height:100vh;max-width:none;margin:0;padding:0;overflow:hidden;background:#070d1c;color:#fff}
 body.v-focusmode #main{position:fixed;inset:0;z-index:99999}
@@ -248,17 +251,46 @@ let vVer=VSETS.basic?"basic":(VSETS.adv?"adv":"basic");
 const VD=()=>VSETS[vVer].d;
 const VERKEYS=()=>Object.keys(VD());
 const vMeritAll=()=>((state.vocab&&state.vocab.basic?state.vocab.basic.merit:0)+(state.vocab&&state.vocab.adv?state.vocab.adv.merit:0)+(state.vocab&&state.vocab.book?state.vocab.book.merit:0));
-let AC=null;
+let AC=null,pkMuted=false,pkBgTimer=null,pkPulseStep=0,pkStartTimers=[];
 function vBeep(f,d=0.08,t="square",v=0.04){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
 /* 王者荣耀真实音效：答对播放技能音，最终胜利播放 Victory 音效 */
 const PK_SFX={hit:new Audio('assets/hok-skill.wav'),win:new Audio('assets/hok-victory.wav')};
 PK_SFX.hit.preload='auto';PK_SFX.win.preload='auto';PK_SFX.hit.volume=.5;PK_SFX.win.volume=.65;
 let _lastHitSfx=0;
 function playHitSfx(){
+  if(pkMuted)return;
   try{const now=Date.now();if(now-_lastHitSfx<100)return;_lastHitSfx=now;const a=PK_SFX.hit.cloneNode(true);a.volume=.5;a.play().catch(()=>{})}catch(e){}
 }
 function playWinSfx(){
+  if(pkMuted)return;
   try{const a=PK_SFX.win.cloneNode(true);a.volume=.65;a.play().catch(()=>{})}catch(e){}
+}
+/* 开战倒计时音 + 低频战斗节奏（Web Audio 合成，不依赖额外音频文件） */
+function pkTone(freq,duration,volume,type='sine',delay=0){
+  if(pkMuted)return;
+  try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume().catch(()=>{});const t=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(volume,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+duration);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+duration+.02)}catch(e){}
+}
+function pkBattlePulse(){
+  if(pkMuted||vPhase!=='play')return;
+  const beat=pkPulseStep++%4;
+  pkTone(beat===0?110:165,.12,beat===0?.035:.018,'triangle');
+  if(beat===0)pkTone(55,.22,.028,'sine');
+}
+function startPkBattleAudio(){
+  stopPkBattleAudio();if(pkMuted)return;
+  pkPulseStep=0;pkTone(440,.12,.08,'square');pkTone(440,.12,.08,'square',.36);pkTone(440,.12,.08,'square',.72);pkTone(880,.28,.12,'square',1.08);
+  playHitSfx();pkBgTimer=setInterval(pkBattlePulse,600);
+}
+function stopPkBattleAudio(){
+  if(pkBgTimer){clearInterval(pkBgTimer);pkBgTimer=null}
+  pkStartTimers.forEach(t=>clearTimeout(t));pkStartTimers=[];
+  const ov=document.getElementById('pkStartFlash');if(ov)ov.remove();
+}
+function showPkStartFlash(){
+  pkStartTimers.forEach(t=>clearTimeout(t));pkStartTimers=[];const old=document.getElementById('pkStartFlash');if(old)old.remove();
+  const host=document.fullscreenElement||document.body;if(!host)return;
+  const ov=document.createElement('div');ov.id='pkStartFlash';ov.className='pk-start-flash';ov.textContent='3';host.appendChild(ov);
+  pkStartTimers.push(setTimeout(()=>{ov.textContent='2'},360),setTimeout(()=>{ov.textContent='1'},720),setTimeout(()=>{ov.textContent='开战！';pkTone(990,.18,.07,'square')},1080),setTimeout(()=>ov.remove(),1600));
 }
 const vGood=()=>playHitSfx();
 const vBad=()=>vBeep(160,.18,"sawtooth",.06);
@@ -473,14 +505,14 @@ function vReadyHTML(){
 }
 function vPlayHTML(){
   if(isLocalSim()){
-    let h=vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div class="v-hint" style="flex:1;min-width:220px">📱 本机 <b style="color:#ffd76a">'+pk.count+' 人同屏同时 PK</b>：三人固定并排，点击各自分区作答；倒计时同步，全员完成后统一结算。</div><button class="vo-btn" data-vact="fullscreen" style="padding:6px 12px;font-size:12px">⛶ '+(document.fullscreenElement||document.body.classList.contains('v-focusmode')?'退出全屏':'全屏三人战')+'</button><button class="vo-btn ghost" data-vact="abort" style="padding:6px 12px;font-size:12px">✕ 撤离</button></div><div class="v-simgrid" style="--sim-count:'+pk.count+'">';
+    let h=vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div class="v-hint" style="flex:1;min-width:220px">📱 本机 <b style="color:#ffd76a">'+pk.count+' 人同屏同时 PK</b>：三人固定并排，点击各自分区作答；倒计时同步，全员完成后统一结算。</div><button class="vo-btn ghost" data-vact="mute" style="padding:6px 12px;font-size:12px">'+(pkMuted?'🔇 音效关':'🔊 音效开')+'</button><button class="vo-btn" data-vact="fullscreen" style="padding:6px 12px;font-size:12px">⛶ '+(document.fullscreenElement||document.body.classList.contains('v-focusmode')?'退出全屏':'全屏三人战')+'</button><button class="vo-btn ghost" data-vact="abort" style="padding:6px 12px;font-size:12px">✕ 撤离</button></div><div class="v-simgrid" style="--sim-count:'+pk.count+'">';
     vsList.forEach((s,i)=>{h+=vSimPlayerHTML(i)});
     return h+'</div>';
   }
   const me=pk.players[pk.cur],hero=heroOf(me.hero);
   return vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px"><div class="v-turnbar"><div class="av" style="background:'+hero.bg+'">'+hero.emoji+'</div>'+
     '<b style="color:#ffd76a">玩家 '+(pk.cur+1)+' · '+hero.name+'</b><span class="v-meta">词序 '+me.seed+'</span>'+
-    '<button class="vo-btn ghost" data-vact="abort" style="margin-left:auto;padding:6px 12px;font-size:12px">✕ 撤离</button></div>'+
+    '<button class="vo-btn ghost" data-vact="mute" style="padding:6px 12px;font-size:12px">'+(pkMuted?'🔇 音效关':'🔊 音效开')+'</button><button class="vo-btn ghost" data-vact="abort" style="margin-left:auto;padding:6px 12px;font-size:12px">✕ 撤离</button></div>'+
     '<div class="v-hud" id="vhud">'+vHudHTML()+'</div></div>'+
     '<div class="vo-panel" id="vplay">'+(vMode==="match"?vMatchHTML():vAudioHTML())+'</div>';
 }
@@ -596,7 +628,7 @@ function vStart(){
       const el=$("#vhud");if(el)el.innerHTML=vHudHTML();
     }
   },500);
-  render();window.scrollTo(0,0);
+  render();window.scrollTo(0,0);startPkBattleAudio();showPkStartFlash();
 }
 function vNextWave(){
   if(vs.done>=vs.total)return vEnd(true);
@@ -678,7 +710,7 @@ function vEnd(win,timedOut,simIndex){
   }
   if(vs&&vs.ended)return; // 防止超时与手动结束重复触发
   if(vs)vs.ended=true;
-  stopVTimer();
+  stopVTimer();stopPkBattleAudio();
   const to=!!timedOut;
   if(to)win=false; // 超时一律判为未完成，不参与排名
   if(win)vWin();else vFail();
@@ -692,7 +724,7 @@ function vEnd(win,timedOut,simIndex){
 }
 function pkFinalize(){
   if(vPhase==='result')return; // 防止重复结算与重复发奖
-  stopVTimer();
+  stopVTimer();stopPkBattleAudio();
   const r=pkRanking(),v=vocab();
   /* 本机模式：三个玩家同属一个学生，取最佳者；房间模式：仅当自己在前两名才发奖 */
   const me=pk.mode==='net'?pk.players[pk.mySlot||0]:null;
@@ -723,9 +755,9 @@ function vEnterFullscreen(){
   try{
     const main=document.getElementById('main');
     if(document.fullscreenElement||document.body.classList.contains('v-focusmode'))return;
-    if(main&&main.requestFullscreen)main.requestFullscreen().catch(()=>{document.body.classList.add('v-focusmode');render()});
-    else{document.body.classList.add('v-focusmode');render()}
-  }catch(e){document.body.classList.add('v-focusmode');render()}
+    if(main&&main.requestFullscreen)main.requestFullscreen().catch(()=>{document.body.classList.add('v-focusmode');render();if(vPhase==='play')showPkStartFlash()});
+    else{document.body.classList.add('v-focusmode');render();if(vPhase==='play')showPkStartFlash()}
+  }catch(e){document.body.classList.add('v-focusmode');render();if(vPhase==='play')showPkStartFlash()}
 }
 function vExitFullscreen(){
   try{if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});}catch(e){}
@@ -734,7 +766,7 @@ function vExitFullscreen(){
 function vToggleFullscreen(){
   if(document.fullscreenElement||document.body.classList.contains('v-focusmode'))vExitFullscreen();else vEnterFullscreen();
 }
-document.addEventListener('fullscreenchange',()=>{if(activeTab==='vocab')render()});
+document.addEventListener('fullscreenchange',()=>{if(activeTab==='vocab'){render();if(vPhase==='play'&&document.fullscreenElement)showPkStartFlash()}});
 
 /* ---------- 动作分发 ---------- */
 function vocabAction(el){
@@ -783,7 +815,7 @@ function vocabAction(el){
     if(pk.mode==='net'&&!pk.room){toast('请先创建或加入房间');return}
     vPhase="select";render();window.scrollTo(0,0);
   }
-  else if(a==="backLobby"){vExitFullscreen();vPhase="lobby";render();window.scrollTo(0,0)}
+  else if(a==="backLobby"){stopPkBattleAudio();vExitFullscreen();vPhase="lobby";render();window.scrollTo(0,0)}
   else if(a==="backSelect"){vPhase="select";render();window.scrollTo(0,0)}
   else if(a==="unit"){
     if(!vUnlocked(el.dataset.u)){toast("🔒 上一关需前两名达标（准确率≥80%且用时最短）才能解锁（手册 12.3）");vBeep(160,.15,"sawtooth",.05);return}
@@ -818,6 +850,7 @@ function vocabAction(el){
   }
   else if(a==="goPlay"){vStart();if(isLocalSim())vEnterFullscreen()}
   else if(a==="fullscreen"){vToggleFullscreen()}
+  else if(a==="mute"){pkMuted=!pkMuted;if(pkMuted)stopPkBattleAudio();else if(vPhase==='play')startPkBattleAudio();render()}
   else if(a==="nextPlayer"){pk.cur++;vPhase="ready";render();window.scrollTo(0,0)}
   else if(a==="showResult"){pkFinalize()}
   else if(a==="pkAgain"){
@@ -831,7 +864,7 @@ function vocabAction(el){
       pk.cur=0;vPhase="ready";render();window.scrollTo(0,0);
     }
   }
-  else if(a==="abort"){if(confirm("确定撤离本次对战？本局进度不计入奖励。")){stopVTimer();vExitFullscreen();vPhase="lobby";render()}}
+  else if(a==="abort"){if(confirm("确定撤离本次对战？本局进度不计入奖励。")){stopVTimer();stopPkBattleAudio();vExitFullscreen();vPhase="lobby";render()}}
   else if(a==="rev"){vSpeak(el.dataset.w)}
   else if(a==="jump"){
     const n=parseInt(($("#vJump")||{}).value,10);
@@ -852,7 +885,7 @@ function vocabAction(el){
 window.viewVocab=viewVocab;
 window.vocabAction=vocabAction;
 window._vdbg={VERKEYS:VERKEYS,vocab:vocab,vEnd:vEnd,vStart:vStart,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,
-  HEROES:HEROES,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m}};
+  HEROES:HEROES,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio};
 if(!state.vocab)save();
 if(activeTab==="vocab")render();
 })();
