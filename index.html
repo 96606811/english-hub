@@ -164,17 +164,31 @@ main{flex:1;padding:18px 16px calc(96px + env(safe-area-inset-bottom,0px))}
 /* modal & toast */
 .modal{position:fixed;inset:0;z-index:50;background:rgba(17,24,39,.55);display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
 /* ===== 登录首页（选择身份） ===== */
-.login-page{position:fixed;inset:0;z-index:60;background:linear-gradient(160deg,#4f46e5 0%,#6d63f3 55%,#8b7cf7 100%);display:flex;align-items:center;justify-content:center;padding:18px;overflow-y:auto}
+.login-page{position:fixed;inset:0;z-index:60;background:linear-gradient(160deg,#4f46e5 0%,#6d63f3 55%,#8b7cf7 100%);display:flex;align-items:flex-start;justify-content:center;padding:22px 16px 38px;overflow-y:auto}
 .login-page.hidden{display:none}
-.lp-card{background:#fff;border-radius:20px;box-shadow:0 18px 48px rgba(0,0,0,.25);padding:26px 22px 18px;width:100%;max-width:420px}
+.lp-card{background:#fff;border-radius:20px;box-shadow:0 18px 48px rgba(0,0,0,.25);padding:24px 22px 16px;width:100%;max-width:1060px;box-sizing:border-box}
+.lp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:stretch}
+@media(max-width:920px){.lp-grid{grid-template-columns:1fr}}
+.lp-panel{border:1px solid var(--line);border-radius:16px;border-top:4px solid var(--primary);padding:14px 14px 16px;background:#fff;display:flex;flex-direction:column;min-width:0;box-sizing:border-box}
+.lp-panel.p-tea{border-top-color:#0d9488}
+.lp-panel.p-adm{border-top-color:#b45309}
+.lp-panel.on{background:#fafaff;box-shadow:0 6px 18px rgba(79,70,229,.14)}
+.lp-ph{display:flex;align-items:center;gap:9px;margin-bottom:10px;cursor:pointer}
+.lp-pi{width:34px;height:34px;border-radius:10px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:19px;flex:0 0 auto}
+.lp-pht{min-width:0;flex:1}
+.lp-pn{font-size:15px;font-weight:800;color:#1f2937;line-height:1.2}
+.lp-pd{font-size:11px;color:var(--muted);margin-top:2px}
+.lp-now{font-size:10px;font-weight:700;color:var(--primary);background:var(--soft);border-radius:20px;padding:3px 8px;flex:0 0 auto}
+.lp-panel .hint{line-height:1.6}
+.lp-panel .btn{white-space:nowrap}
+.lp-panel .lp-quick .btn{margin:0 6px 7px 0}
 .lp-brand{display:flex;align-items:center;gap:12px;margin-bottom:14px}
 .lp-logo{width:46px;height:46px;border-radius:13px;background:linear-gradient(135deg,#4f46e5,#6d63f3);color:#fff;font-size:24px;font-weight:800;display:flex;align-items:center;justify-content:center}
 .lp-title{font-size:20px;font-weight:800;color:#1f2937}
 .lp-sub{font-size:12px;color:var(--muted)}
 .lp-cur{font-size:12px;color:var(--muted);background:var(--soft);border-radius:9px;padding:7px 10px;margin-bottom:12px}
-.lp-roles{display:flex;gap:10px;margin-bottom:14px}
-.lp-role{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:12px 6px;font-size:14px;font-weight:700;color:var(--muted);cursor:pointer;transition:.18s}
-.lp-role.on{border-color:var(--primary);background:var(--soft);color:var(--primary)}
+.lp-grid .lp-form input{margin-bottom:9px}
+.lp-grid .lp-form .btn.primary{width:100%;padding:12px;margin-top:2px}
 .lp-form input{width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px;margin-bottom:10px;box-sizing:border-box}
 .lp-quick{margin-top:12px}
 .lp-foot{font-size:11px;color:var(--muted);text-align:center;margin-top:14px}
@@ -1587,46 +1601,55 @@ function loginCurText(){
 }
 function drawLoginPage(){
   const lp=$('#loginPage');
+  const curRole=adminAuthed?'admin':(teacherAuthed?'teacher':(state.identity?'student':''));
   let h='<div class="lp-card">';
-  h+='<div class="lp-brand"><div class="lp-logo">E</div><div><div class="lp-title">英语学习台</div><div class="lp-sub">高考英语 · 每日进阶</div></div></div>';
+  h+='<div class="lp-brand"><div class="lp-logo">E</div><div><div class="lp-title">英语学习台</div><div class="lp-sub">高考英语 · 每日进阶 · 学生 / 教师 / 管理员分别登录</div></div></div>';
   if(loginMode==='switch'){
     h+='<div class="lp-cur">🏠 身份选择首页 · 当前：'+loginCurText()+'</div>';
-    h+='<button class="btn primary" id="lpHomeBack" style="width:100%;margin-top:8px">✅ 继续使用当前身份 · 返回应用</button>';
+    h+='<button class="btn primary" id="lpHomeBack" style="width:100%;margin:0 0 14px">✅ 继续使用当前身份 · 返回应用</button>';
   }
-  h+='<div class="lp-roles"><button class="lp-role'+(loginRole==='student'?' on':'')+'" id="lpStuTab">👨‍🎓 学生</button><button class="lp-role'+(loginRole==='teacher'?' on':'')+'" id="lpTeaTab">👩‍🏫 教师</button><button class="lp-role'+(loginRole==='admin'?' on':'')+'" id="lpAdmTab">🛡 管理员</button></div>';
-  if(loginRole==='student'){
-    h+='<div class="lp-form"><div class="hint" style="margin-bottom:12px">学生账号为姓名+学号，学号须为 21 或 22 开头的四位数；初始密码为 985211，首次登录后须修改为 4–12 位数字密码。</div>';
-    h+='<input id="lpName" placeholder="姓名（账号）" autocomplete="off"><input id="lpSid" placeholder="学号（如 2101）" inputmode="numeric" maxlength="4" autocomplete="off">';
-    if(ORG.classes.length){
-      h+='<select id="lpClass" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:14px;margin-top:9px;background:#fff"><option value="">选择班级（可留空，由老师分配）</option>'+ORG.classes.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('')+'</select>';
-    }
-    h+='<input id="lpStuPin" type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off" placeholder="学生密码（4–12 位数字）" style="margin-top:9px"><button class="btn primary" id="lpStuGo" style="width:100%;padding:13px">登录学生身份</button>';
-    const ids=Object.keys(state.roster).filter(sid=>sid.indexOf('pkroom_')!==0&&state.roster[sid]&&state.roster[sid].identity);
-    if(ids.length){
-      h+='<div class="lp-quick"><div class="section-title" style="font-size:13px">本机已有学生（点击填入账号，仍需输入密码）</div>';
-      ids.forEach(sid=>{const r=state.roster[sid]||{},nm=(r.identity&&r.identity.name)||sid,cl=classLabelOf(sid);h+='<button class="btn ghost sm" data-lpst="'+esc(sid)+'" style="margin:0 6px 8px 0">'+esc(nm)+' · '+esc(sid)+(cl!=='未分班'?' · '+esc(cl):'')+'</button>'});
-      h+='</div>';
-    }
-    if(loginMode==='switch'&&state.identity)h+='<button class="btn ghost sm" id="lpStuOut" style="width:100%;margin-top:8px">退出学生身份</button>';
-    h+='</div>';
-  }else if(loginRole==='teacher'){
-    const t=currentTeacher(),cls=(t?classesForTeacher(t):[]).map(c=>className(c)).filter(Boolean);
-    h+='<div class="lp-form"><div class="hint" style="margin-bottom:12px">请输入教师账号和密码登录（登录状态本机保持，直到主动退出）。'+(t?('当前账号：'+esc(t.name||'教师')+' · 管理 '+cls.length+' 个班级'):'')+'</div>';
-    h+='<input id="lpPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="教师账号" style="letter-spacing:2px"><input id="lpPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="密码" style="text-align:center;letter-spacing:3px"><button class="btn primary" id="lpTeaGo" style="width:100%;padding:13px">登录教师身份</button>';
-    if(cls.length)h+='<div class="hint" style="margin-top:8px">我的班级：'+esc(cls.join('、'))+'</div>';
-    if(teacherAuthed)h+='<div class="hint" style="margin-top:10px">✅ 教师已登录（本机保持），可直接进入后台，也可切换为学生身份使用。</div><div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost sm" id="lpTeaBack" style="flex:1">进入教师后台</button>'+(loginMode==='switch'?'<button class="btn ghost sm" id="lpTeaOut" style="flex:1">退出教师身份</button>':'')+'</div>';
-    h+='</div>';
-  }else{
-    h+='<div class="lp-form"><div class="hint" style="margin-bottom:12px">管理员可查看全部班级、新建班级、开设教师账号并分配班级（一位老师可管理多个班级）。首次使用默认账号 <b>admin</b> / 密码 <b>admin888</b>，登录后请立即修改。</div>';
-    h+='<input id="lpAdmAcct" autocomplete="off" placeholder="管理员账号"><input id="lpAdmPin" type="password" autocomplete="off" placeholder="管理员密码"><button class="btn primary" id="lpAdmGo" style="width:100%;padding:13px">登录管理员身份</button>';
-    if(adminAuthed)h+='<div class="hint" style="margin-top:10px">✅ 管理员已登录（本机保持）</div><div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost sm" id="lpAdmBack" style="flex:1">进入管理员后台</button><button class="btn ghost sm" id="lpAdmOut" style="flex:1">退出管理员</button></div>';
+  h+='<div class="lp-grid">';
+
+  /* ===== ① 学生 ===== */
+  h+='<section class="lp-panel p-stu'+(curRole==='student'?' on':'')+'" data-panel="student">';
+  h+='<div class="lp-ph" data-focus="lpName"><span class="lp-pi">👨‍🎓</span><div class="lp-pht"><div class="lp-pn">学生</div><div class="lp-pd">刷题 · 打卡 · 攒积分</div></div>'+(curRole==='student'?'<span class="lp-now">当前</span>':'')+'</div>';
+  h+='<div class="lp-form"><div class="hint" style="margin-bottom:10px">姓名 + 学号登录，学号为 21 或 22 开头的四位数；初始密码 985211，首次登录须改为 4–12 位数字。</div>';
+  h+='<input id="lpName" placeholder="姓名（账号）" autocomplete="off"><input id="lpSid" placeholder="学号（如 2101）" inputmode="numeric" maxlength="4" autocomplete="off">';
+  if(ORG.classes.length){
+    h+='<select id="lpClass" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px;font-size:14px;margin-bottom:9px;background:#fff"><option value="">选择班级（可留空，由老师分配）</option>'+ORG.classes.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('')+'</select>';
+  }
+  h+='<input id="lpStuPin" type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off" placeholder="学生密码（4–12 位数字）"><button class="btn primary" id="lpStuGo">登录学生身份</button>';
+  const ids=Object.keys(state.roster).filter(sid=>sid.indexOf('pkroom_')!==0&&state.roster[sid]&&state.roster[sid].identity);
+  if(ids.length){
+    h+='<div class="lp-quick"><div class="section-title" style="font-size:12px;margin-bottom:6px">本机已有学生（点击填入，仍需密码）</div>';
+    ids.forEach(sid=>{const r=state.roster[sid]||{},nm=(r.identity&&r.identity.name)||sid,cl=classLabelOf(sid);h+='<button class="btn ghost sm" data-lpst="'+esc(sid)+'">'+esc(nm)+' · '+esc(sid)+(cl!=='未分班'?' · '+esc(cl):'')+'</button>'});
     h+='</div>';
   }
-  h+='<div class="lp-foot">登录后可随时在学生 / 教师 / 管理员身份间切换</div></div>';
+  if(loginMode==='switch'&&state.identity)h+='<button class="btn ghost sm" id="lpStuOut" style="width:100%;margin-top:6px">退出学生身份</button>';
+  h+='</div></section>';
+
+  /* ===== ② 教师 ===== */
+  const t=currentTeacher(),cls=(t?classesForTeacher(t):[]).map(c=>className(c)).filter(Boolean);
+  h+='<section class="lp-panel p-tea'+(curRole==='teacher'?' on':'')+'" data-panel="teacher">';
+  h+='<div class="lp-ph" data-focus="lpPhone"><span class="lp-pi">👩‍🏫</span><div class="lp-pht"><div class="lp-pn">教师</div><div class="lp-pd">管理班级 · 查看学情</div></div>'+(curRole==='teacher'?'<span class="lp-now">当前</span>':'')+'</div>';
+  h+='<div class="lp-form"><div class="hint" style="margin-bottom:10px">教师账号 + 密码登录，一位老师可管理多个班级。'+(t?('当前账号：'+esc(t.name||'教师')+' · 管理 '+cls.length+' 个班级'):'账号由管理员开设')+'</div>';
+  h+='<input id="lpPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="教师账号" style="letter-spacing:2px"><input id="lpPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="密码" style="text-align:center;letter-spacing:3px"><button class="btn primary" id="lpTeaGo">登录教师身份</button>';
+  if(cls.length)h+='<div class="hint" style="margin-top:8px">我的班级：'+esc(cls.join('、'))+'</div>';
+  if(teacherAuthed)h+='<div class="hint" style="margin-top:8px">✅ 教师已登录（本机保持）</div><div class="row" style="gap:8px;margin-top:8px"><button class="btn ghost sm" id="lpTeaBack" style="flex:1">进入教师后台</button>'+(loginMode==='switch'?'<button class="btn ghost sm" id="lpTeaOut" style="flex:1">退出教师身份</button>':'')+'</div>';
+  h+='</div></section>';
+
+  /* ===== ③ 管理员 ===== */
+  h+='<section class="lp-panel p-adm'+(curRole==='admin'?' on':'')+'" data-panel="admin">';
+  h+='<div class="lp-ph" data-focus="lpAdmAcct"><span class="lp-pi">🛡</span><div class="lp-pht"><div class="lp-pn">管理员</div><div class="lp-pd">全部班级 · 账号授权</div></div>'+(curRole==='admin'?'<span class="lp-now">当前</span>':'')+'</div>';
+  h+='<div class="lp-form"><div class="hint" style="margin-bottom:10px">可查看全部班级、开设教师账号并分配班级。默认 <b>admin</b> / <b>admin888</b>，登录后请立即修改。</div>';
+  h+='<input id="lpAdmAcct" autocomplete="off" placeholder="管理员账号"><input id="lpAdmPin" type="password" autocomplete="off" placeholder="管理员密码"><button class="btn primary" id="lpAdmGo">登录管理员身份</button>';
+  if(adminAuthed)h+='<div class="hint" style="margin-top:8px">✅ 管理员已登录（本机保持）</div><div class="row" style="gap:8px;margin-top:8px"><button class="btn ghost sm" id="lpAdmBack" style="flex:1">进入管理员后台</button><button class="btn ghost sm" id="lpAdmOut" style="flex:1">退出管理员</button></div>';
+  h+='</div></section>';
+
+  h+='</div>';
+  h+='<div class="lp-foot">三个身份互不影响，可分别登录；登录后可随时在右上角切换身份</div></div>';
   lp.innerHTML=h;
-  $('#lpStuTab').onclick=()=>{loginRole='student';drawLoginPage()};
-  $('#lpTeaTab').onclick=()=>{loginRole='teacher';drawLoginPage()};
-  $('#lpAdmTab').onclick=()=>{loginRole='admin';drawLoginPage()};
+  lp.querySelectorAll('.lp-ph').forEach(ph=>ph.onclick=()=>{const id=ph.dataset.focus,el=id?$('#'+id):null;if(el)el.focus()});
   if($('#lpStuGo'))$('#lpStuGo').onclick=()=>{const cl=$('#lpClass')?$('#lpClass').value:'';if(studentLoginTry($('#lpName').value.trim(),$('#lpSid').value.trim(),$('#lpStuPin').value.trim(),cl))hideLoginPage()};
   if($('#lpStuPin'))$('#lpStuPin').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#lpStuGo').click()}};
   if($('#lpTeaGo'))$('#lpTeaGo').onclick=()=>{
