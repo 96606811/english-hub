@@ -52,13 +52,17 @@ document.head.insertAdjacentHTML("beforeend",`<style id="vocabStyle">
 .vops .hero-card:hover{transform:translateY(-3px);border-color:#f0c674;box-shadow:0 10px 24px rgba(240,198,116,.2)}
 .vops .hero-card.on{border-color:#ffd76a;box-shadow:0 0 0 2px #ffd76a,0 0 26px rgba(255,215,106,.45)}
 .vops .hero-card.dis{opacity:.4;cursor:not-allowed;filter:grayscale(.6)}
-.vops .hero-card .art{height:88px;display:flex;align-items:center;justify-content:center;font-size:44px;position:relative;overflow:hidden}
-.vops .hero-card .art span{animation:hfloat 2.8s ease-in-out infinite;filter:drop-shadow(0 5px 8px rgba(0,0,0,.55))}
-.vops .hero-card:nth-child(2n) .art span{animation-delay:-.7s}
-.vops .hero-card:nth-child(3n) .art span{animation-delay:-1.4s}
+.vops .hero-card .art{aspect-ratio:1/1;display:flex;align-items:flex-end;justify-content:center;position:relative;overflow:hidden;background-color:#0a1020;box-shadow:inset 0 -34px 34px -22px rgba(2,5,12,.95);transition:filter .25s}
+.vops .hero-card{animation:heroCardIn .42s cubic-bezier(.2,.8,.3,1) backwards;animation-delay:calc(var(--i,0)*32ms)}
+.vops .hero-card:hover .art{filter:saturate(1.12) brightness(1.07)}
+.vops .hero-card.on .art{animation:heroBreath 3.4s ease-in-out infinite}
+@keyframes heroCardIn{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes heroBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.055)}}
 @keyframes hfloat{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-8px) rotate(4deg)}}
 @keyframes vblink{0%,100%{opacity:1}50%{opacity:.35}}
-.vops .hero-card .art::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 130%,rgba(255,255,255,.4),transparent 62%)}
+.vops .hero-card .art::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.22) 46%,transparent 60%),radial-gradient(circle at 50% 120%,rgba(255,255,255,.22),transparent 60%);opacity:0;transition:opacity .25s}
+.vops .hero-card:hover .art::after{opacity:1;animation:heroShine 1.1s ease}
+@keyframes heroShine{from{background-position:-60% 0,0 0}to{background-position:160% 0,0 0}}
 .vops .hero-card .nm{padding:6px 6px 2px;font-weight:800;font-size:13px;color:#fff5cf;text-align:center}
 .vops .hero-card .ti{font-size:10px;color:#9fb3d9;text-align:center;padding-bottom:5px}
 .vops .hero-card .stars{position:absolute;top:5px;right:6px;font-size:10px;color:#ffd76a;text-shadow:0 0 6px rgba(255,215,106,.8);letter-spacing:1px}
@@ -73,6 +77,8 @@ document.head.insertAdjacentHTML("beforeend",`<style id="vocabStyle">
 .vops .v-slot.filled{border-style:solid;border-color:#f0c674;background:rgba(240,198,116,.08)}
 .vops .v-slot .av{width:36px;height:36px;flex:0 0 36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px}
 .vops .v-slot .who{font-size:12px;font-weight:800;color:#fff5cf}
+.vops .mrow-av{width:30px;height:30px;flex:0 0 30px;border-radius:50%;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.vops .v-interim-face{width:96px;height:96px;margin:0 auto 6px;border-radius:50%;border:2px solid rgba(240,198,116,.75);box-shadow:0 0 22px rgba(240,198,116,.45)}
 .vops .v-slot .st{font-size:10px;color:#9fb3d9;margin-top:2px}
 .vops .v-slot.active{box-shadow:0 0 0 2px #ffd76a,0 0 18px rgba(255,215,106,.4)}
 /* 选项条 */
@@ -135,7 +141,7 @@ document.head.insertAdjacentHTML("beforeend",`<style id="vocabStyle">
 .vops .v-pod.p2{background:linear-gradient(180deg,#d8e0ea,#6b7686);order:1;height:126px;animation-delay:.25s}
 .vops .v-pod.p3{background:linear-gradient(180deg,#e0a06a,#8a4f22);order:3;height:104px;animation-delay:.4s}
 @keyframes podrise{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
-.vops .v-pod .av{font-size:34px;display:block;margin-bottom:2px}
+.vops .v-pod .av{width:46px;height:46px;border-radius:50%;display:block;margin:0 auto 3px;box-shadow:0 3px 10px rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.55)}
 .vops .v-pod .rk{font-size:20px}
 .vops .v-pod .nm{font-weight:800;font-size:12px;color:#1a1204}
 .vops .v-pod .sc{font-size:10px;color:#2a2008;margin-top:2px}
@@ -147,7 +153,7 @@ document.head.insertAdjacentHTML("beforeend",`<style id="vocabStyle">
 .vops .v-winner.runner{width:136px;min-height:160px;animation-delay:.18s}
 .vops .v-winner .fx-ring{position:absolute;left:50%;top:44px;width:86px;height:86px;margin-left:-43px;border:2px solid var(--fx2);border-radius:50%;box-shadow:0 0 18px var(--fx1),inset 0 0 18px var(--fx1);animation:fxSpin 3s linear infinite;opacity:.75}
 .vops .v-winner .fx-ring.r2{width:106px;height:106px;margin-left:-53px;top:34px;border-style:dashed;animation-direction:reverse;animation-duration:5s;opacity:.4}
-.vops .v-winner .w-emoji{position:relative;font-size:46px;line-height:1.1;animation:fxFloat 2s ease-in-out infinite;filter:drop-shadow(0 0 10px var(--fx2))}
+.vops .v-winner .w-emoji{position:relative;width:96px;height:96px;margin:0 auto 6px;border-radius:50%;border:2px solid rgba(255,255,255,.75);box-shadow:0 0 24px var(--fx2),0 8px 22px rgba(0,0,0,.5);animation:fxFloat 2s ease-in-out infinite;filter:drop-shadow(0 0 10px var(--fx2))}
 .vops .v-winner .w-rank{position:relative;font-size:11px;font-weight:900;letter-spacing:2px;color:var(--fx2);margin-bottom:4px}
 .vops .v-winner .w-name{position:relative;font-size:17px;font-weight:900;color:#fff5cf;margin-top:6px;text-shadow:0 0 10px var(--fx1)}
 .vops .v-winner .w-skill{position:relative;font-size:11px;color:var(--fx2);margin-top:2px}
@@ -218,7 +224,7 @@ body.v-focusmode #main{position:fixed;inset:0;z-index:99999}
   .vops{padding:11px 10px 14px}
   .vops .vo-title{font-size:17px}
   .vops .v-heroes{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:7px}
-  .vops .hero-card .art{height:72px;font-size:36px}
+  .vops .hero-card .art{aspect-ratio:1/1}
   .vops .v-cols{gap:7px}
   .vops .v-tile{padding:9px 8px;font-size:12.5px;min-height:46px;display:flex;align-items:center}
   .vops .v-opts{grid-template-columns:1fr}
@@ -234,8 +240,9 @@ const VKEY={S:4,A:3,B:2,C:1};
 const VMEDAL={S:{n:"王者之证",m:500,i:"👑"},A:{n:"星耀勋章",m:300,i:"🌟"},B:{n:"黄金勋章",m:200,i:"🥇"},C:{n:"青铜勋章",m:100,i:"🥉"}};
 const VRANK=[[12000,"荣耀王者"],[8000,"最强王者"],[5000,"星耀"],[3000,"钻石"],[1500,"铂金"],[500,"黄金"],[0,"青铜"]];
 const vRankOf=m=>{let r=VRANK[0][1];VRANK.forEach(x=>{if(m>=x[0])r=x[1]});return r};
-/* 王者荣耀英雄名录：按官方英雄大厅名单整理（2026-12-09），仅使用姓名与主题表情，不引用游戏原画。 */
+/* 王者荣耀英雄名录：按官方英雄大厅名单整理（2026-12-09）。英雄头像取自王者荣耀官网英雄图鉴，仅用于课堂教学演示。 */
 const HERO_NAMES="刀锋宝贝,绯泪,星葵,卡芬妮,索文,莉莉安,皮皮,弗洛伦,洛里昂,安奈特,王维,卢雅那,孙悟空,心魔六耳,元流之子(刺客),大禹,元流之子(辅助),蚩奼,孙权,元流之子(射手),空空儿,苍,影,少司缘,元流之子(坦克),元流之子(法师),敖隐,大司命,云中君,海诺,朵莉亚,亚连,姬小满,狂铁,莱西奥,赵怀真,海月,戈娅,宫本武藏,桑启,暃,金蝉,姜子牙,弈星,梦奇,艾琳,云缨,司空震,澜,夏洛特,阿古朵,蒙恬,廉颇,镜,白起,蒙犽,鲁班大师,西施,马超,曜,瑶,盘古,猪八戒,嫦娥,鬼谷子,李信,上官婉儿,元歌,米莱狄,马可波罗,张良,裴擒虎,杨玉环,公孙离,明世隐,后羿,女娲,苏烈,周瑜,百里玄策,百里守约,铠,芈月,亚瑟,盾山,沈梦溪,伽罗,司马懿,孙策,干将莫邪,狄仁杰,刘备,阿轲,刘邦,东皇太一,大乔,黄忠,诸葛亮,哪吒,太乙真人,蔡文姬,雅典娜,杨戬,钟馗,虞姬,李元芳,张飞,牛魔,橘右京,娜可露露,不知火舞,花木兰,兰陵王,王昭君,韩信,露娜,程咬金,安琪拉,貂蝉,关羽,老夫子,武则天,项羽,达摩,李白,典韦,曹操,甄姬,夏侯惇,吕布,扁鹊,孙膑,钟无艳,高渐离,刘禅,庄周,鲁班七号,孙尚香,嬴政,妲己,墨子,赵云,小乔".split(",");
+const HERO_TITLES=["绝命锋影", "猩红之刺", "琉影龙痕", "幽蓝炮姬", "颠覆之子", "颠覆之子", "飞毛球", "百花剑豪", "永夜之魇", "风之守护", "空山遗客", "蛇焰使者", "齐天大圣", "孙悟空命格", "守望之诺", "鼎镇山河", "守望之诺", "五兵之主", "定旌之谋", "沉舟之志", "笑面诡手", "苍狼末裔", "黯羽东君", "聆愿之祝", "止戈之道", "万妙之心", "凌霄真龙", "肃归之戈", "流云之翼", "命运之引", "人鱼之歌", "追忆之刃", "武道奇才", "战车意志", "火鹰船长", "自在之心", "永夜之心", "沙海飞舟", "剑圣", "萤火之旅", "玉城之子", "渡世行者", "封神者", "天元之弈", "入梦之灵", "精灵之舞", "燎原之心", "雷霆之王", "鲨之猎刃", "玫瑰剑士", "山林之子", "秩序统将", "正义爆轰", "破镜之刃", "最终兵器", "烈炮小子", "神匠", "幻纱之灵", "冷晖之枪", "星辰之子", "鹿灵守心", "破晓之神", "无忧猛士", "寒月公主", "万物有灵", "谋世之战", "惊鸿之笔", "无间傀儡", "筑城者", "远游之枪", "言灵之书", "六合虎拳", "霓裳风华", "幻舞玲珑", "灵魂劫卜", "半神之弓", "至高创世", "不屈铁壁", "铁血都督", "嚣狂之镰", "静谧之眼", "破灭刃锋", "永恒之月", "圣骑之力", "无尽之盾", "爆弹怪猫", "破魔之箭", "寂灭之心", "光明之海", "淬命双剑", "断案大师", "仁德义枪", "信念之刃", "双面君主", "噬灭日蚀", "沧海之曜", "燃魂重炮", "绝代智谋", "桀骜炎枪", "炼金大师", "天籁弦音", "圣域余晖", "根源之目", "虚灵城判", "森之风灵", "王都密探", "禁血狂兽", "精英酋长", "神梦一刀", "鹰之守护", "明媚烈焰", "传说之刃", "暗影刀锋", "冰雪之华", "国士无双", "月光之女", "热烈之斧", "暗夜萝莉", "绝世舞姬", "一骑当千", "万古长明", "女帝", "霸王", "拳僧", "青莲剑仙", "狂战士", "鲜血枭雄", "洛神降临", "不羁之风", "无双之魔", "善恶怪医", "逆流之时", "野蛮之锤", "叛逆吟游", "暴走机关", "逍遥梦幻", "机关造物", "千金重弩", "王者独尊", "魅力之狐", "和平守望", "苍天翔龙", "恋之微风"];
 const HERO_THEMES=[
   {emoji:"🗡️",bg:"linear-gradient(160deg,#7a1f14,#ff6b3d)",fx:["#ff6b3d","#ffd76a"]},
   {emoji:"❄️",bg:"linear-gradient(160deg,#123a63,#5ec8ff)",fx:["#5ec8ff","#d8f6ff"]},
@@ -246,7 +253,10 @@ const HERO_THEMES=[
   {emoji:"⚡",bg:"linear-gradient(160deg,#4a3a06,#ffe066)",fx:["#ffe066","#fffbd6"]},
   {emoji:"🌸",bg:"linear-gradient(160deg,#4a1230,#ff9ec4)",fx:["#ff9ec4","#ffd76a"]}
 ];
-const HEROES=HERO_NAMES.map((name,i)=>{const t=HERO_THEMES[i%HERO_THEMES.length];return {id:"h"+String(i+1).padStart(3,"0"),name,title:"王者荣耀",emoji:t.emoji,bg:t.bg,skill:"王者归来",stars:3+(i%3),fx:t.fx}});
+const HERO_SPRITE='assets/hero-icons.webp',HERO_COLS=12,HERO_ROWS=12;
+/* 官方头像雪碧图：12×12 网格（143 位英雄）。用百分比定位，任意方形尺寸都能精准取到对应头像。 */
+function heroBg(h){const i=Math.max(0,h.icon|0),x=(i%HERO_COLS)/(HERO_COLS-1)*100,y=Math.floor(i/HERO_COLS)/(HERO_ROWS-1)*100;return 'background-image:url('+HERO_SPRITE+'),'+h.bg+';background-size:'+(HERO_COLS*100)+'% '+(HERO_ROWS*100)+'%,cover;background-position:'+x.toFixed(2)+'% '+y.toFixed(2)+'%,center;background-repeat:no-repeat'}
+const HEROES=HERO_NAMES.map((name,i)=>{const t=HERO_THEMES[i%HERO_THEMES.length];return {id:"h"+String(i+1).padStart(3,"0"),name,title:HERO_TITLES[i]||"王者荣耀",emoji:t.emoji,bg:t.bg,skill:"王者归来",stars:3+(i%3),fx:t.fx,icon:i}});
 const HERO_PAGE_SIZE=12;
 let heroPage=0;
 const heroPages=()=>Math.ceil(HEROES.length/HERO_PAGE_SIZE);
@@ -339,7 +349,8 @@ function recordHit(){vocab().hit++}
 
 /* ---------- PK 会话 ---------- */
 function pkNew(mode,count){
-  pk={mode:mode||'local',count:count||3,heroes:[],players:[],cur:0,room:'',roomData:null,submitting:false,justDone:null,mySlot:0};
+  const md=mode||'local',cap=md==='net'?8:3,c=Math.max(2,Math.min(cap,parseInt(count,10)||3));
+  pk={mode:md,count:c,heroes:[],players:[],cur:0,room:'',roomData:null,submitting:false,justDone:null,mySlot:0};
 }
 /* 本机模式需选满 count 个英雄；房间模式每台设备只需选 1 个 */
 function pkNeed(){return (pk&&pk.mode==='net')?1:(pk?pk.count:3)}
@@ -350,7 +361,6 @@ function pkSyncPlayers(){
 }
 const pkRoomPrefix='pkroom_';
 const pkRoomSid=code=>pkRoomPrefix+String(code||'').toUpperCase();
-function pkAssets(){return {av:h=>h.emoji,bg:h=>h.bg}}
 async function pkRoomReq(method,code,body){
   if(!CLOUD.url||!CLOUD.key)throw new Error('云端未配置');
   const url=CLOUD.url+'/rest/v1/'+CLOUD.table+'?sid=eq.'+encodeURIComponent(pkRoomSid(code));
@@ -363,11 +373,12 @@ async function pkRoomReq(method,code,body){
 }
 async function pkRoomCreate(code){
   const me={slot:0,sid:state.identity.sid,name:state.identity.name,hero:pk.heroes[0],acc:null};
-  const data={pk:{code:code,unit:vUnit,set:vVer,count:pk.count,players:[me],createdAt:Date.now()}};
+  const cap=Math.max(2,Math.min(8,parseInt(pk.count,10)||2));
+  const data={pk:{code:code,unit:vUnit,set:vVer,count:cap,players:[me],createdAt:Date.now()}};
   const payload={sid:pkRoomSid(code),name:'PK房 '+code,data:data,updated_at:new Date().toISOString()};
   const r=await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?on_conflict=sid',{method:'POST',headers:cloudHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify(payload)});
   if(!r.ok)throw new Error('HTTP '+r.status);
-  pk.room=code;pk.roomData=data.pk;pk.mySlot=0;pkSyncPlayers();
+  pk.count=cap;pk.room=code;pk.roomData=data.pk;pk.mySlot=0;pkSyncPlayers();
 }
 async function pkRoomJoin(code){
   code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);
@@ -375,11 +386,12 @@ async function pkRoomJoin(code){
   const row=await pkRoomReq('GET',code);
   if(!row||!row.data||!row.data.pk)throw new Error('房间不存在');
   const room=row.data.pk;
-  if(room.players.length>=room.count)throw new Error('房间已满（'+room.count+' 人）');
+  const cap=Math.max(2,Math.min(8,parseInt(room.count,10)||2));
+  if(room.players.length>=cap)throw new Error('房间已满（'+cap+' 人）');
   if(room.players.some(p=>p.sid===state.identity.sid))throw new Error('你已加入该房间');
   room.players.push({slot:room.players.length,sid:state.identity.sid,name:state.identity.name,hero:pk.heroes[0],acc:null});
   await pkRoomReq('PATCH',code,{data:row.data,updated_at:new Date().toISOString()});
-  pk.room=code;pk.roomData=room;pk.mySlot=room.players.length-1;
+  pk.count=cap;pk.room=code;pk.roomData=room;pk.mySlot=room.players.length-1;
   pkSyncPlayers();
 }
 async function pkRoomSubmit(){
@@ -434,12 +446,13 @@ function vLobbyHTML(){
   if(mk.length)h+='<div style="margin-top:8px"><div class="v-meta" style="margin-bottom:4px">⚠ 常错词（点击听发音）</div><div class="v-mistakes">'+mk.map(([w,n])=>'<span data-vact="rev" data-w="'+esc(w)+'">'+esc(w)+' ×'+n+'</span>').join("")+'</div></div>';
   h+='</div>';
   /* 模式 / 人数 */
-  const m=pk&&pk.mode?pk.mode:'local',cnt=pk&&pk.count?pk.count:3;
-  h+='<div class="vo-panel"><div class="vo-sub">▸ 对战设置 · 至少 2 人，最多 3 人</div><div class="v-opts-bar">'+
+  const m=pk&&pk.mode?pk.mode:'local',cnt=pk&&pk.count?pk.count:(m==='net'?4:3);
+  const countOpts=m==='net'?[2,3,4,5,6,7,8]:[2,3];
+  h+='<div class="vo-panel"><div class="vo-sub">▸ 对战设置 · 本机 2–3 人同屏同时开战，多设备 2–8 人房间对战</div><div class="v-opts-bar">'+
     '<label>模式</label><button class="vo-btn '+(m==='local'?"on":"ghost")+'" data-vact="pkMode" data-m="local">📱 本机同时 PK</button>'+
     '<button class="vo-btn '+(m==='net'?"on":"ghost")+'" data-vact="pkMode" data-m="net">🌐 多设备房间 PK</button>'+
-    '<label style="margin-left:8px">人数</label><button class="vo-btn '+(cnt===2?"on":"ghost")+'" data-vact="pkCount" data-c="2">2 人</button>'+
-    '<button class="vo-btn '+(cnt===3?"on":"ghost")+'" data-vact="pkCount" data-c="3">3 人</button></div>';
+    '<label style="margin-left:8px">人数</label>'+countOpts.map(c=>'<button class="vo-btn '+(cnt===c?"on":"ghost")+'" data-vact="pkCount" data-c="'+c+'">'+c+' 人</button>').join('')+'</div>'+
+    (m==='net'?'<div class="v-hint" style="margin-top:6px">🌐 每台设备选 1 位英雄；房主创建房间时锁定人数（2–8 人），其他设备凭 4 位房间号加入，人数跟随房主。</div>':'');
   if(m==='net')h+='<div class="v-opts-bar" style="margin-top:8px"><label>房间号</label><input id="pkCodeIn" class="v-code" maxlength="4" placeholder="4位代号">'+
     '<button class="vo-btn ghost" data-vact="pkJoin">加入房间</button><button class="vo-btn ghost" data-vact="pkCreate">创建房间</button>'+
     (pk&&pk.room?'<span class="vo-badge g">已连接 '+pk.room+'</span>':'')+'</div>';
@@ -450,10 +463,10 @@ function vLobbyHTML(){
   h+='<div class="v-heroes">';
   if(heroPage>=heroPages())heroPage=heroPages()-1;
   const pageHeroes=HEROES.slice(heroPage*HERO_PAGE_SIZE,(heroPage+1)*HERO_PAGE_SIZE);
-  pageHeroes.forEach(hero=>{
+  pageHeroes.forEach((hero,hi)=>{
     const picked=(pk&&pk.heroes||[]).indexOf(hero.id);
     const dis=picked>=0;
-    h+='<div class="hero-card '+(dis?"on":"")+'" data-vact="hero" data-h="'+hero.id+'"><div class="art" style="background:'+hero.bg+'"><span>'+hero.emoji+'</span><span class="stars">'+'★'.repeat(hero.stars)+'</span>'+(dis?'<span class="pick">'+(m==='net'?'你的英雄':'玩家'+(picked+1))+'</span>':'')+'</div><div class="nm">'+hero.name+'</div><div class="ti">'+hero.title+' · '+hero.skill+'</div></div>';
+    h+='<div class="hero-card '+(dis?"on":"")+'" data-vact="hero" data-h="'+hero.id+'" style="--i:'+hi+'"><div class="art" style="'+heroBg(hero)+'"><span class="stars">'+'★'.repeat(hero.stars)+'</span>'+(dis?'<span class="pick">'+(m==='net'?'你的英雄':'玩家'+(picked+1))+'</span>':'')+'</div><div class="nm">'+hero.name+'</div><div class="ti">'+hero.title+'</div></div>';
   });
   h+='</div><div class="v-hero-pager"><button class="vo-btn ghost" data-vact="heroPage" data-p="0" '+(heroPage===0?'disabled':'')+'>⏮ 首页</button><button class="vo-btn ghost" data-vact="heroPage" data-p="'+(heroPage-1)+'" '+(heroPage===0?'disabled':'')+'>← 上一页</button><span class="v-pageinfo">第 '+(heroPage+1)+' / '+heroPages()+' 页 · 共 '+HEROES.length+' 位英雄</span><button class="vo-btn ghost" data-vact="heroPage" data-p="'+(heroPage+1)+'" '+(heroPage>=heroPages()-1?'disabled':'')+'>下一页 →</button><button class="vo-btn ghost" data-vact="heroPage" data-p="'+(heroPages()-1)+'" '+(heroPage>=heroPages()-1?'disabled':'')+'>末页 ⏭</button></div>';
   h+='<div class="v-slots">';
@@ -463,12 +476,12 @@ function vLobbyHTML(){
     for(let i=0;i<cnt;i++){
       const r=rp[i],hid=r?r.hero:chosen[0],hero=hid?heroOf(hid):null;
       const isMe=i===(pk&&pk.mySlot||0);
-      h+='<div class="v-slot '+(hero?"filled":"")+'"><div class="av" style="background:'+(hero?hero.bg:'rgba(255,255,255,.06)')+'">'+(hero?hero.emoji:"?")+'</div><div><div class="who">玩家 '+(i+1)+(isMe?'（你）':'')+'</div><div class="st">'+(hero?(esc(r&&r.name||'玩家')+' · '+hero.name):'等待加入…')+'</div></div></div>';
+      h+='<div class="v-slot '+(hero?"filled":"")+'"><div class="av" style="'+(hero?heroBg(hero):'background:rgba(255,255,255,.06)')+'">'+(hero?'':'?')+'</div><div><div class="who">玩家 '+(i+1)+(isMe?'（你）':'')+'</div><div class="st">'+(hero?(esc(r&&r.name||'玩家')+' · '+hero.name):'等待加入…')+'</div></div></div>';
     }
   }else{
     for(let i=0;i<cnt;i++){
       const hid=chosen[i],hero=hid?heroOf(hid):null;
-      h+='<div class="v-slot '+(hero?"filled":"")+'"><div class="av" style="background:'+(hero?hero.bg:'rgba(255,255,255,.06)')+'">'+(hero?hero.emoji:"?")+'</div><div><div class="who">玩家 '+(i+1)+'</div><div class="st">'+(hero?hero.name+' 就位':'待选择英雄')+'</div></div></div>';
+      h+='<div class="v-slot '+(hero?"filled":"")+'"><div class="av" style="'+(hero?heroBg(hero):'background:rgba(255,255,255,.06)')+'">'+(hero?'':'?')+'</div><div><div class="who">玩家 '+(i+1)+'</div><div class="st">'+(hero?hero.name+' 就位':'待选择英雄')+'</div></div></div>';
     }
   }
   h+='</div>';
@@ -509,7 +522,7 @@ function vBriefHTML(){
 function vReadyHTML(){
   let h=vTitleHTML()+'<div class="vo-panel v-ready"><div class="vo-sub">'+(pk.mode==='local'?'本机 '+pk.count+' 人同时就位':'玩家 '+(pk.cur+1)+' / '+pk.count+' 就位')+'</div>';
   h+='<div class="v-simgrid" style="margin:12px 0">';
-  pk.players.forEach((p,i)=>{const hero=heroOf(p.hero);h+='<div class="v-simplayer"><div class="v-simhead"><div class="av" style="background:'+hero.bg+'">'+hero.emoji+'</div><div><b>玩家 '+(i+1)+' · '+hero.name+'</b><br><small>词序 '+esc(p.seed||'待生成')+' · '+hero.skill+'</small></div></div></div>'});
+  pk.players.forEach((p,i)=>{const hero=heroOf(p.hero);h+='<div class="v-simplayer"><div class="v-simhead"><div class="av" style="'+heroBg(hero)+'"></div><div><b>玩家 '+(i+1)+' · '+hero.name+'</b><br><small>词序 '+esc(p.seed||'待生成')+' · '+hero.skill+'</small></div></div></div>'});
   h+='</div><div class="v-hint" style="margin-bottom:14px">'+(pk.mode==='local'?'所有召唤师点击开始后<strong>同时出战</strong>，每人拥有独立题目、血量和倒计时，互不切换。':'轮到你出战！')+'<b style="color:#ff9a8a">每轮限时 8 分钟</b>，超时自动结束且不计入排名；同一单词错 2 次随机追加 1 个单词；准确率 ≥80% 且用时最短的前两名解锁下一关。</div>'+
     '<button class="vo-btn" data-vact="goPlay">⚔ '+(pk.mode==='local'?'全员同时开始战斗':'开始战斗')+'</button></div>';
   return h;
@@ -521,7 +534,7 @@ function vPlayHTML(){
     return h+'</div>';
   }
   const me=pk.players[pk.cur],hero=heroOf(me.hero);
-  return vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px"><div class="v-turnbar"><div class="av" style="background:'+hero.bg+'">'+hero.emoji+'</div>'+
+  return vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px"><div class="v-turnbar"><div class="av" style="'+heroBg(hero)+'"></div>'+
     '<b style="color:#ffd76a">玩家 '+(pk.cur+1)+' · '+hero.name+'</b><span class="v-meta">词序 '+me.seed+'</span>'+
     '<button class="vo-btn ghost" data-vact="mute" style="padding:6px 12px;font-size:12px">'+(pkMuted?'🔇 音效关':'🔊 音效开')+'</button><button class="vo-btn ghost" data-vact="abort" style="margin-left:auto;padding:6px 12px;font-size:12px">✕ 撤离</button></div>'+
     '<div class="v-hud" id="vhud">'+vHudHTML()+'</div></div>'+
@@ -531,7 +544,7 @@ function vSimPlayerHTML(i){
   const old=vs;vs=vsList[i];simRenderIndex=i;
   const p=pk.players[i],hero=heroOf(p.hero),body=vMode==="match"?vMatchHTML():vAudioHTML();
   simRenderIndex=-1;vs=old;
-  return '<section class="v-simplayer '+(vsList[i].ended?'ended':'')+'" data-simplayer="'+i+'"><div class="v-simhead"><div class="av" style="background:'+hero.bg+'">'+hero.emoji+'</div><div><b>玩家 '+(i+1)+' · '+hero.name+'</b><br><small>词序 '+esc(p.seed)+' · '+hero.skill+'</small></div><span class="vo-badge '+(vsList[i].ended?'g':'')+'" style="margin-left:auto">'+(vsList[i].ended?'已完成':'作战中')+'</span></div><div class="v-hud" id="vhud-'+i+'">'+vSimHudHTML(i)+'</div><div class="v-simbody" id="vplay-'+i+'">'+body+'</div></section>';
+  return '<section class="v-simplayer '+(vsList[i].ended?'ended':'')+'" data-simplayer="'+i+'"><div class="v-simhead"><div class="av" style="'+heroBg(hero)+'"></div><div><b>玩家 '+(i+1)+' · '+hero.name+'</b><br><small>词序 '+esc(p.seed)+' · '+hero.skill+'</small></div><span class="vo-badge '+(vsList[i].ended?'g':'')+'" style="margin-left:auto">'+(vsList[i].ended?'已完成':'作战中')+'</span></div><div class="v-hud" id="vhud-'+i+'">'+vSimHudHTML(i)+'</div><div class="v-simbody" id="vplay-'+i+'">'+body+'</div></section>';
 }
 function vSimHudHTML(i){const old=vs;vs=vsList[i];const h=vHudHTML();vs=old;return h}
 function vHudHTML(){
@@ -557,14 +570,14 @@ function vAudioHTML(){
 function meRow(p,i){
   const hero=heroOf(p.hero),ok=p.acc>=80&&p.win!==false&&!p.timeout;
   return '<div style="display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid '+(ok?'rgba(240,198,116,.5)':'rgba(255,255,255,.12)')+';border-radius:8px;margin-bottom:6px;background:rgba(0,0,0,.2)">'+
-    '<span style="font-size:20px">'+hero.emoji+'</span><div style="flex:1"><div style="font-size:12px;font-weight:800;color:#fff5cf">'+(i+1)+'. '+esc(p.name||'玩家')+' · '+hero.name+'</div>'+
+    '<span class="mrow-av" style="'+heroBg(hero)+'"></span><div style="flex:1"><div style="font-size:12px;font-weight:800;color:#fff5cf">'+(i+1)+'. '+esc(p.name||'玩家')+' · '+hero.name+'</div>'+
     '<div class="v-meta">准确率 '+(typeof p.acc==='number'?p.acc+'%':'—')+' · 用时 '+vfmt(p.timeMs||0)+(p.timeout?' · <b style="color:#ff6b6b">⏰超时</b>':'')+' · 词序 '+esc(p.seed||'—')+'</div></div>'+
     '<span class="vo-badge '+(ok?'g':'r')+'">'+(p.timeout?'⏰超时':(ok?'达标':'未达标'))+'</span></div>';
 }
 function vInterimHTML(){
   const me=pk.players[pk.cur],hero=heroOf(me.hero),ok=me.acc>=80&&me.win!==false&&!me.timeout;
   let h=vTitleHTML()+'<div class="vo-panel"><div class="vo-sub">▸ 本局战报 · 玩家 '+(pk.cur+1)+'</div>'+
-    '<div style="text-align:center;margin-bottom:10px"><div style="font-size:44px">'+hero.emoji+'</div><h3 style="color:#ffd76a;margin:4px 0">'+hero.name+'</h3></div>'+
+    '<div style="text-align:center;margin-bottom:10px"><div class="v-interim-face" style="'+heroBg(hero)+'"></div><h3 style="color:#ffd76a;margin:4px 0">'+hero.name+'</h3></div>'+
     '<div class="v-stats" style="text-align:center">准确率 <b>'+me.acc+'%</b> ｜ 用时 <b>'+vfmt(me.timeMs)+'</b> ｜ 命中 <b>'+me.hit+'/'+me.total+'</b> ｜ 词序 <b>'+me.seed+'</b></div>';
   if(me.timeout)h+='<div class="v-unlock" style="border-color:#ff6b6b;color:#ffb0a5">⏰ 本轮用时达到 8 分钟上限，已自动结束，本轮不计入排名。</div>';
   if(pk.mode==='net'){
@@ -590,7 +603,7 @@ function vResultHTML(){
         '<div class="fx-ring"></div><div class="fx-ring r2"></div>'+
         '<i class="spark s1"></i><i class="spark s2"></i><i class="spark s3"></i><i class="spark s4"></i>'+
         '<div class="w-rank">'+(i?'🥈 亚军英雄':'👑 冠军英雄')+'</div>'+
-        '<div class="w-emoji">'+hero.emoji+'</div><div class="w-name">'+hero.name+'</div>'+
+        '<div class="w-emoji" style="'+heroBg(hero)+'"></div><div class="w-name">'+hero.name+'</div>'+
         '<div class="w-skill">标志技能 · '+hero.skill+'</div><div class="w-player">'+esc(p.name||'玩家')+'</div></div>';
     });
     h+='</div>';
@@ -601,7 +614,7 @@ function vResultHTML(){
     const p=order[idx],cls=['p2','p1','p3'][idx];
     if(!p){h+='<div class="v-pod '+cls+'"><span class="av">👤</span><span class="rk">'+(idx===0?'🥈':idx===1?'👑':'🥉')+'</span><div class="nm">虚位以待</div><div class="sc">—</div></div>';return}
     const hero=heroOf(p.hero);
-    h+='<div class="v-pod '+cls+'"><span class="av">'+hero.emoji+'</span><span class="rk">'+(idx===0?'🥈':idx===1?'👑':'🥉')+'</span><div class="nm">'+esc(p.name||'玩家')+'</div><div class="sc">'+p.acc+'% · '+vfmt(p.timeMs)+'</div></div>';
+    h+='<div class="v-pod '+cls+'"><span class="av" style="'+heroBg(hero)+'"></span><span class="rk">'+(idx===0?'🥈':idx===1?'👑':'🥉')+'</span><div class="nm">'+esc(p.name||'玩家')+'</div><div class="sc">'+p.acc+'% · '+vfmt(p.timeMs)+'</div></div>';
   });
   h+='</div>';
   const unlocked=r.winners.length>=2;
@@ -792,8 +805,8 @@ function vocabAction(el){
     vs=vsList[i];
   }
   if(a==="ver"){if(el.dataset.v!==vVer){vVer=el.dataset.v;vPhase="lobby";vBeep(600,.05);render();window.scrollTo(0,0)}}
-  else if(a==="pkMode"){const md=el.dataset.m;if(!pk||pk.mode!==md){pkNew(md,(pk&&pk.count)||3);if(md==='net'&&!state.identity){toast('请先在数据页填写姓名和学号');openIdentityModal&&openIdentityModal()}}render()}
-  else if(a==="pkCount"){const c=parseInt(el.dataset.c,10);if(pk){pk.count=c;pk.heroes=pk.heroes.slice(0,c);pk.players=[];if(pk.mySlot>=c)pk.mySlot=0}render()}
+  else if(a==="pkMode"){const md=el.dataset.m;if(!pk||pk.mode!==md){const cap=md==='net'?8:3;pkNew(md,Math.max(2,Math.min(cap,(pk&&pk.count)||3)));if(md==='net'&&!state.identity){toast('请先在数据页填写姓名和学号');openIdentityModal&&openIdentityModal()}}render()}
+  else if(a==="pkCount"){const max=pk&&pk.mode==='net'?8:3,c=Math.max(2,Math.min(max,parseInt(el.dataset.c,10)||3));if(pk){if(pk.room){toast('房间人数已锁定，请先撤离房间再修改');return}pk.count=c;pk.heroes=pk.heroes.slice(0,c);pk.players=[];if(pk.mySlot>=c)pk.mySlot=0}render()}
   else if(a==="heroPage"){
     const p=parseInt(el.dataset.p,10);heroPage=Math.max(0,Math.min(heroPages()-1,Number.isFinite(p)?p:0));render();return;
   }
@@ -817,6 +830,7 @@ function vocabAction(el){
   else if(a==="pkCreate"){
     if(!state.identity){toast('请先在数据页填写姓名和学号');openIdentityModal&&openIdentityModal();return}
     if(pk.heroes.length<1){toast('请先选择英雄');return}
+    if(!(pk.count>=2&&pk.count<=8)){toast('多设备人数需为 2–8 人');return}
     const code=(Math.random().toString(36).slice(2,6)).toUpperCase();
     toast('正在创建房间…');
     pkRoomCreate(code).then(()=>{toast('房间号 '+code+' · 分享给其他玩家');render()}).catch(e=>toast('创建失败：'+e.message));
