@@ -505,7 +505,7 @@ function vReadyHTML(){
 }
 function vPlayHTML(){
   if(isLocalSim()){
-    let h=vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div class="v-hint" style="flex:1;min-width:220px">📱 本机 <b style="color:#ffd76a">'+pk.count+' 人同屏同时 PK</b>：三人固定并排，点击各自分区作答；倒计时同步，全员完成后统一结算。</div><button class="vo-btn ghost" data-vact="mute" style="padding:6px 12px;font-size:12px">'+(pkMuted?'🔇 音效关':'🔊 音效开')+'</button><button class="vo-btn" data-vact="fullscreen" style="padding:6px 12px;font-size:12px">⛶ '+(document.fullscreenElement||document.body.classList.contains('v-focusmode')?'退出全屏':'全屏三人战')+'</button><button class="vo-btn ghost" data-vact="abort" style="padding:6px 12px;font-size:12px">✕ 撤离</button></div><div class="v-simgrid" style="--sim-count:'+pk.count+'">';
+    let h=vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div class="v-hint" style="flex:1;min-width:220px">📱 本机 <b style="color:#ffd76a">'+pk.count+' 人同屏同时 PK</b>：全员固定并排，点击各自分区作答；倒计时同步，全员完成后统一结算。</div><button class="vo-btn ghost" data-vact="mute" style="padding:6px 12px;font-size:12px">'+(pkMuted?'🔇 音效关':'🔊 音效开')+'</button><button class="vo-btn" data-vact="fullscreen" style="padding:6px 12px;font-size:12px">⛶ '+(document.fullscreenElement||document.body.classList.contains('v-focusmode')?'退出全屏':'全屏对战')+'</button><button class="vo-btn ghost" data-vact="abort" style="padding:6px 12px;font-size:12px">✕ 撤离</button></div><div class="v-simgrid" style="--sim-count:'+pk.count+'">';
     vsList.forEach((s,i)=>{h+=vSimPlayerHTML(i)});
     return h+'</div>';
   }
@@ -609,6 +609,7 @@ function freshBattle(seed){const u=VD()[vUnit];return {hp:100,score:0,combo:0,be
 function vStart(){
   stopVTimer();
   if(pk.mode==='local'){
+    pkMuted=false; // 本机 PK 每局自动打开音效
     const t0=Date.now();
     vsList=pk.players.map(p=>{p.seed=seedCode();const s=freshBattle(p.seed);s.t0=t0;return s});
     vs=vsList[0];vPhase="play";
@@ -628,7 +629,9 @@ function vStart(){
       const el=$("#vhud");if(el)el.innerHTML=vHudHTML();
     }
   },500);
-  render();window.scrollTo(0,0);startPkBattleAudio();showPkStartFlash();
+  render();window.scrollTo(0,0);
+  if(pk.mode==='local')vEnterFullscreen(); // 2/3 人均强制全屏，浏览器拒绝时用铺满兼容模式
+  startPkBattleAudio();showPkStartFlash();
 }
 function vNextWave(){
   if(vs.done>=vs.total)return vEnd(true);
@@ -768,7 +771,7 @@ function vExitFullscreen(){
 function vToggleFullscreen(){
   if(document.fullscreenElement||document.body.classList.contains('v-focusmode'))vExitFullscreen();else vEnterFullscreen();
 }
-document.addEventListener('fullscreenchange',()=>{if(activeTab==='vocab'){render();if(vPhase==='play'&&document.fullscreenElement)showPkStartFlash()}});
+document.addEventListener('fullscreenchange',()=>{if(activeTab==='vocab'){render();if(isLocalSim()&&vPhase==='play'&&!document.fullscreenElement){document.body.classList.add('v-focusmode');render();showPkStartFlash()}else if(vPhase==='play'&&document.fullscreenElement)showPkStartFlash()}});
 
 /* ---------- 动作分发 ---------- */
 function vocabAction(el){
@@ -850,8 +853,8 @@ function vocabAction(el){
       pk.cur=0;vPhase="ready";render();window.scrollTo(0,0);
     }
   }
-  else if(a==="goPlay"){vStart();if(isLocalSim())vEnterFullscreen()}
-  else if(a==="fullscreen"){vToggleFullscreen()}
+  else if(a==="goPlay"){vStart()}
+  else if(a==="fullscreen"){if(isLocalSim()&&vPhase==='play'){toast('本机 PK 进行中保持全屏；可从「撤离」结束对战');return}vToggleFullscreen()}
   else if(a==="mute"){pkMuted=!pkMuted;if(pkMuted)stopPkBattleAudio();else if(vPhase==='play')startPkBattleAudio();render()}
   else if(a==="nextPlayer"){pk.cur++;vPhase="ready";render();window.scrollTo(0,0)}
   else if(a==="showResult"){pkFinalize()}
