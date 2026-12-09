@@ -191,6 +191,19 @@ document.head.insertAdjacentHTML("beforeend",`<style id="vocabStyle">
 .vops .v-simhead b{font-size:13px;color:#ffd76a}.vops .v-simhead small{color:#aebcda;font-size:10px}
 .vops .v-simplayer .v-hud{gap:5px;padding:8px}.vops .v-simplayer .v-hud .st{padding:4px 6px;min-width:40px}.vops .v-simplayer .v-hud .st b{font-size:14px}.vops .v-simplayer .v-hud .st small{font-size:9px}
 .vops .v-simplayer #vplay,.vops .v-simplayer .v-simbody{padding:9px}.vops .v-simplayer .v-cols{gap:5px}.vops .v-simplayer .v-tile{font-size:12px;padding:8px 5px;min-height:42px}.vops .v-simplayer .v-head{font-size:10px}.vops .v-simplayer .v-opts{grid-template-columns:1fr 1fr}.vops .v-simplayer .v-opt{font-size:12px;padding:10px 5px}
+/* 同步准备室 + 统一倒计时 */
+.vops .v-sync-tip{border:1px solid rgba(240,198,116,.4);background:rgba(240,198,116,.09);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.7;color:#e8eefc;margin-bottom:10px}
+.vops .v-sync-list{display:flex;flex-direction:column;gap:6px}
+.vops .v-sync-row{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(0,0,0,.22)}
+.vops .v-sync-row .av{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;font-size:22px;flex:none}
+.vops .v-sync-row b{display:block;font-size:13px;color:#fff5cf}
+.vops .v-sync-row small{display:block;font-size:10.5px;color:#aebcda}
+.vops .v-sync-row .v-kick{padding:4px 9px;font-size:11px;min-height:0}
+.pk-sync-count{position:fixed;inset:0;z-index:100001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(4,8,18,.9);pointer-events:none;color:#ffd76a;text-align:center;font-family:inherit}
+.pk-sync-count b{font-size:clamp(76px,17vw,190px);line-height:1;font-weight:900;text-shadow:0 0 20px #ff6b3d,0 0 60px #b57cff}
+.pk-sync-count b.pop{animation:pkCountPop .34s cubic-bezier(.2,1.4,.4,1)}
+.pk-sync-count span{font-size:13px;letter-spacing:3px;color:#cfd8ea}
+@keyframes pkCountPop{0%{opacity:.2;transform:scale(1.55)}100%{opacity:1;transform:scale(1)}}
 /* PK 开战闪屏与战斗音效提示 */
 .pk-start-flash{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:100000;pointer-events:none;font-size:clamp(64px,12vw,150px);font-weight:900;color:#ffd76a;text-shadow:0 0 18px #ff6b3d,0 0 50px #b57cff;animation:pkFlash .36s ease-out}
 @keyframes pkFlash{0%{opacity:0;transform:translate(-50%,-50%) scale(1.8)}35%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:.9;transform:translate(-50%,-50%) scale(.94)}}
@@ -321,6 +334,23 @@ function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor
 function vfmt(ms){const s=Math.floor(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
 /* 每轮 PK 时限：8 分钟（480000ms）。超时自动结束本轮并判为未完成（不参与排名） */
 const PK_TIME_MS=8*60*1000;
+/* 同步计时：多设备房间必须全员在同一时刻开赛，否则本局无效（不加分、不解锁） */
+const PK_SYNC_LEAD=6000;   // 全员准备就绪后，统一倒计时 6 秒开赛
+const PK_SYNC_TOL=2500;    // 实际开赛与统一时刻允许的最大偏差（毫秒），超出即判无效
+let pkClockOff=0,pkClockN=0; // 服务端时间 - 本机时间，用响应 Date 头对齐各设备时钟
+function pkClockFrom(res,t0,t1){
+  try{
+    const d=res&&res.headers&&res.headers.get('Date');if(!d)return;
+    const sv=Date.parse(d);if(!sv)return;
+    const sample=sv+Math.round((t1-t0)/2)-t1;
+    if(!pkClockN)pkClockOff=sample;
+    else if(Math.abs(sample-pkClockOff)>8000)pkClockOff=sample; // 时钟跳变直接重置
+    else pkClockOff=Math.round(pkClockOff*0.7+sample*0.3);
+    pkClockN++;
+  }catch(e){}
+}
+/* 统一时间轴：房间开赛时刻与每局用时都以服务端时间为准 */
+const vNow=()=>Date.now()+pkClockOff;
 const seedCode=()=>Math.random().toString(36).slice(2,6).toUpperCase();
 
 /* ---------- 模块状态 ---------- */
@@ -357,7 +387,7 @@ function pkNeed(){return (pk&&pk.mode==='net')?1:(pk?pk.count:3)}
 /* 把房间里的玩家快照同步到本机会话 */
 function pkSyncPlayers(){
   if(!pk.roomData||!pk.roomData.players)return;
-  pk.players=pk.roomData.players.map(p=>({hero:p.hero,sid:p.sid,name:p.name,acc:(typeof p.acc==='number'?p.acc:null),timeMs:p.timeMs||0,hit:p.hit||0,miss:p.miss||0,done:p.done||0,total:p.total||0,win:!!p.win,timeout:!!p.timeout,seed:p.seed||'',combo:p.combo||0}));
+  pk.players=pk.roomData.players.map(p=>({hero:p.hero,sid:p.sid,name:p.name,acc:(typeof p.acc==='number'?p.acc:null),timeMs:p.timeMs||0,hit:p.hit||0,miss:p.miss||0,done:p.done||0,total:p.total||0,win:!!p.win,timeout:!!p.timeout,seed:p.seed||'',combo:p.combo||0,ready:!!p.ready,left:!!p.left,started:!!p.started,syncOk:(typeof p.syncOk==='boolean'?p.syncOk:null),syncSkew:p.syncSkew||0}));
 }
 const pkRoomPrefix='pkroom_';
 const pkRoomSid=code=>pkRoomPrefix+String(code||'').toUpperCase();
@@ -366,15 +396,17 @@ async function pkRoomReq(method,code,body){
   const url=CLOUD.url+'/rest/v1/'+CLOUD.table+'?sid=eq.'+encodeURIComponent(pkRoomSid(code));
   const opt={method,headers:cloudHeaders({'Content-Type':'application/json'})};
   if(body)opt.body=JSON.stringify(body);
+  const qt0=Date.now();
   const r=await fetch(url,opt);
+  pkClockFrom(r,qt0,Date.now());
   if(!r.ok)throw new Error('HTTP '+r.status);
   if(method==='GET'){const a=await r.json();return a[0]||null}
   return true;
 }
 async function pkRoomCreate(code){
-  const me={slot:0,sid:state.identity.sid,name:state.identity.name,hero:pk.heroes[0],acc:null};
+  const me={slot:0,sid:state.identity.sid,name:state.identity.name,hero:pk.heroes[0],acc:null,ready:false,left:false,started:false,syncOk:null,syncSkew:0};
   const cap=Math.max(2,Math.min(8,parseInt(pk.count,10)||2));
-  const data={pk:{code:code,unit:vUnit,set:vVer,count:cap,players:[me],createdAt:Date.now()}};
+  const data={pk:{code:code,unit:vUnit,set:vVer,count:cap,players:[me],createdAt:Date.now(),startAt:0,roundId:''}};
   const payload={sid:pkRoomSid(code),name:'PK房 '+code,data:data,updated_at:new Date().toISOString()};
   const r=await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?on_conflict=sid',{method:'POST',headers:cloudHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify(payload)});
   if(!r.ok)throw new Error('HTTP '+r.status);
@@ -387,9 +419,16 @@ async function pkRoomJoin(code){
   if(!row||!row.data||!row.data.pk)throw new Error('房间不存在');
   const room=row.data.pk;
   const cap=Math.max(2,Math.min(8,parseInt(room.count,10)||2));
-  if(room.players.length>=cap)throw new Error('房间已满（'+cap+' 人）');
-  if(room.players.some(p=>p.sid===state.identity.sid))throw new Error('你已加入该房间');
-  room.players.push({slot:room.players.length,sid:state.identity.sid,name:state.identity.name,hero:pk.heroes[0],acc:null});
+  /* 断线重进：直接恢复自己原来的槽位与英雄，不再占新位置 */
+  const mine=room.players.findIndex(p=>p.sid===state.identity.sid);
+  if(mine>=0){
+    pk.count=cap;pk.room=code;pk.roomData=room;pk.mySlot=mine;
+    if(room.players[mine].hero)pk.heroes=[room.players[mine].hero];
+    pkSyncPlayers();return;
+  }
+  if(room.startAt)throw new Error('本局已同步开赛，请等下一局');
+  if(room.players.filter(p=>!p.left).length>=cap)throw new Error('房间已满（'+cap+' 人）');
+  room.players.push({slot:room.players.length,sid:state.identity.sid,name:state.identity.name,hero:pk.heroes[0],acc:null,ready:false,left:false,started:false,syncOk:null,syncSkew:0});
   await pkRoomReq('PATCH',code,{data:row.data,updated_at:new Date().toISOString()});
   pk.count=cap;pk.room=code;pk.roomData=room;pk.mySlot=room.players.length-1;
   pkSyncPlayers();
@@ -398,24 +437,167 @@ async function pkRoomSubmit(){
   if(!pk.room)return;
   const row=await pkRoomReq('GET',pk.room);if(!row)return;
   const room=row.data.pk,me=room.players[pk.mode==='net'?pk.mySlot:0],r=pk.players[pk.mode==='net'?pk.mySlot:0];
-  if(me&&r)Object.assign(me,{hero:r.hero,acc:r.acc,timeMs:r.timeMs,hit:r.hit,miss:r.miss,done:r.done,total:r.total,win:r.win,timeout:!!r.timeout,seed:r.seed,combo:r.combo});
+  if(me&&r)Object.assign(me,{hero:r.hero,acc:r.acc,timeMs:r.timeMs,hit:r.hit,miss:r.miss,done:r.done,total:r.total,win:r.win,timeout:!!r.timeout,seed:r.seed,combo:r.combo,started:!!r.started,syncOk:(typeof r.syncOk==='boolean'?r.syncOk:null),syncSkew:r.syncSkew||0});
   await pkRoomReq('PATCH',pk.room,{data:row.data,updated_at:new Date().toISOString()});
   pk.roomData=room;
 }
 async function pkRoomPoll(){
-  if(!pk.room)return;
+  if(!pk||!pk.room)return;
   try{
     const row=await pkRoomReq('GET',pk.room);if(!row)return;
     pk.roomData=row.data.pk;
-    const ps=pk.roomData.players;
+    let ps=pk.roomData.players;
     pkSyncPlayers();
-    if(ps.length>=2&&ps.every(p=>typeof p.acc==='number')&&vPhase==='interim'){pkFinalize()}
+    /* 开赛后 15 秒仍未进入战斗的设备，判为「未同时开赛」，不再拖住整局结算 */
+    const st=pk.roomData.startAt||0;
+    const missing=ps.some(p=>!p.left&&p.started!==true&&p.syncOk!==false&&st&&vNow()>st+15000);
+    if(missing){
+      await pkRoomPatchAll(room=>{room.players.forEach(p=>{if(!p.left&&p.started!==true&&p.syncOk!==false&&vNow()>st+15000)p.syncOk=false})});
+      ps=pk.roomData.players;
+    }
+    const live=ps.filter(p=>!p.left);
+    const done=live.every(p=>typeof p.acc==='number'||p.syncOk===false);
+    if(live.length>=2&&done&&vPhase==='interim'){pkFinalize()}
   }catch(e){}
+}
+/* 单局结束后自动轮询整局战况，全员完成或判无效后自动出结果 */
+let pkInterimTimer=null;
+function pkStopInterim(){if(pkInterimTimer){clearInterval(pkInterimTimer);pkInterimTimer=null}}
+function pkInterimPoll(){
+  pkStopInterim();
+  if(!pk||pk.mode!=='net'||!pk.room)return;
+  pkInterimTimer=setInterval(()=>{
+    if(!pk||pk.mode!=='net'||!pk.room||vPhase!=='interim'){pkStopInterim();return}
+    pkRoomPoll();
+  },2500);
 }
 function pkRanking(){
   const src=(pk.mode==='net'&&pk.roomData&&pk.roomData.players.length>=2)?pk.roomData.players:pk.players;
-  const q=src.filter(p=>p&&typeof p.acc==='number'&&p.acc>=80&&p.win!==false&&!p.timeout).slice().sort((a,b)=>a.timeMs-b.timeMs);
+  const q=src.filter(p=>p&&!p.left&&p.syncOk!==false&&typeof p.acc==='number'&&p.acc>=80&&p.win!==false&&!p.timeout).slice().sort((a,b)=>a.timeMs-b.timeMs);
   return {qualified:q,winners:q.slice(0,2),src:src};
+}
+
+/* ---------- 多设备同步开赛 ----------
+   规则：房间里所有在线玩家全部「准备」后，由房主写入同一个 startAt（服务端时间轴），
+   各设备在同一毫秒开打、同一倒计时计时；实际开赛偏差超过 PK_SYNC_TOL 的玩家本局无效。 */
+let pkWaitTimer=null,pkPollTimer=null,pkCountSec=-1;
+function pkStopWait(){if(pkWaitTimer){clearTimeout(pkWaitTimer);pkWaitTimer=null}}
+function pkStopPoll(){if(pkPollTimer){clearInterval(pkPollTimer);pkPollTimer=null}}
+function pkCountdownEl(){
+  let el=document.getElementById('pkSyncCount');
+  if(!el){
+    el=document.createElement('div');el.id='pkSyncCount';el.className='pk-sync-count';
+    el.innerHTML='<b>6</b><span>全员统一计时 · 同一秒开赛</span>';
+    document.body.appendChild(el);
+  }
+  return el;
+}
+function pkDropCountdown(){pkCountSec=-1;const el=document.getElementById('pkSyncCount');if(el)el.remove()}
+/* 房主 = 房间里最靠前的在线玩家，掉线后自动由下一位接替 */
+function pkIsStarter(){
+  if(!pk||!pk.roomData)return false;
+  const ps=pk.roomData.players||[];
+  for(let i=0;i<ps.length;i++){if(!ps[i].left)return i===(pk.mySlot||0)}
+  return false;
+}
+async function pkRoomPatchMe(patch){
+  if(!pk||!pk.room)return null;
+  const row=await pkRoomReq('GET',pk.room);if(!row)return null;
+  const room=row.data.pk,me=room.players[pk.mySlot];
+  if(!me)return null;
+  Object.assign(me,patch||{});
+  await pkRoomReq('PATCH',pk.room,{data:row.data,updated_at:new Date().toISOString()});
+  pk.roomData=room;pkSyncPlayers();return room;
+}
+async function pkRoomPatchAll(fn){
+  if(!pk||!pk.room)return null;
+  const row=await pkRoomReq('GET',pk.room);if(!row)return null;
+  const room=row.data.pk;fn&&fn(room);
+  await pkRoomReq('PATCH',pk.room,{data:row.data,updated_at:new Date().toISOString()});
+  pk.roomData=room;pkSyncPlayers();return room;
+}
+async function pkSetReady(v){
+  if(!pk||pk.mode!=='net'||!pk.room)return;
+  if(pk.roomData&&pk.roomData.startAt){toast('已进入统一倒计时，本局不能再更改准备状态');return}
+  pkStopWait();pkDropCountdown();
+  try{await pkRoomPatchMe({ready:!!v})}catch(e){toast('准备状态同步失败：'+e.message);return}
+  if(vPhase==='ready')render();
+  pkWaitTick();pkTryStartRound();
+}
+/* 全员就绪 → 房主写入统一开赛时刻（6 秒后），各设备倒计时同时开打 */
+async function pkTryStartRound(){
+  if(!pk||pk.mode!=='net'||!pk.room||!pk.roomData)return;
+  if(pk.roomData.startAt)return;
+  const live=(pk.roomData.players||[]).filter(p=>!p.left);
+  if(live.length<2)return;
+  if(!live.every(p=>!!p.ready))return;
+  if(!pkIsStarter())return;
+  const startAt=vNow()+PK_SYNC_LEAD;
+  try{
+    await pkRoomPatchAll(room=>{
+      room.startAt=startAt;room.roundId=Date.now().toString(36);room.unit=vUnit;room.set=vVer;
+      room.players.forEach(p=>{p.started=false;p.syncOk=null;p.syncSkew=0;p.acc=null;p.timeMs=0;p.hit=0;p.miss=0;p.done=0;p.total=0;p.win=false;p.timeout=false;p.seed=''});
+    });
+  }catch(e){toast('开赛同步失败：'+e.message);return}
+  if(vPhase==='ready'){render();pkWaitTick()}
+}
+function pkWaitTick(){
+  pkStopWait();
+  if(!pk||pk.mode!=='net'||vPhase!=='ready')return;
+  const sa=pk.roomData&&pk.roomData.startAt;
+  if(!sa){pkDropCountdown();return}
+  const left=sa-vNow();
+  if(left>60){
+    const el=pkCountdownEl(),b=el.querySelector('b');
+    const sec=Math.max(1,Math.ceil(left/1000));
+    if(String(sec)!==b.textContent){b.textContent=String(sec);b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}
+    pkWaitTimer=setTimeout(pkWaitTick,100);
+  }else{
+    pkDropCountdown();pkNetBegin();
+  }
+}
+function pkNetBegin(){
+  if(!pk||pk.mode!=='net'||vPhase!=='ready')return;
+  const sa=pk.roomData&&pk.roomData.startAt;if(!sa)return;
+  /* 关卡 / 词库版本以房间为准，保证所有设备打同一套题 */
+  if(pk.roomData.set&&VSETS[pk.roomData.set]&&pk.roomData.set!==vVer)vVer=pk.roomData.set;
+  if(pk.roomData.unit&&VD()[pk.roomData.unit])vUnit=pk.roomData.unit;
+  const me=pk.players[pk.mySlot];if(!me||me.left)return;
+  const skew=Math.round(vNow()-sa);
+  me.started=true;me.syncSkew=skew;me.syncOk=Math.abs(skew)<=PK_SYNC_TOL;
+  pkRoomPatchMe({started:true,syncSkew:skew,syncOk:me.syncOk}).catch(()=>{});
+  if(!me.syncOk)toast('⚠ 本机开赛偏差 '+(Math.abs(skew)/1000).toFixed(1)+' 秒，本局无效');
+  pk.cur=pk.mySlot||0;
+  vStart();
+}
+function pkReadyPoll(){
+  pkStopPoll();
+  if(!pk||pk.mode!=='net'||!pk.room)return;
+  pkPollTimer=setInterval(async()=>{
+    if(!pk||pk.mode!=='net'||!pk.room||vPhase!=='ready'){pkStopPoll();return}
+    try{
+      const row=await pkRoomReq('GET',pk.room);if(!row)return;
+      const sig=r=>r?(String(r.startAt||0)+'#'+(r.players||[]).map(p=>[p.ready?1:0,p.left?1:0,p.acc===null||p.acc===undefined?'-':p.acc].join('')).join('|')):'';
+      const before=sig(pk.roomData);
+      pk.roomData=row.data.pk;pkSyncPlayers();
+      if(sig(pk.roomData)!==before){if(vPhase==='ready')render();pkWaitTick()}
+      if(vPhase==='ready'&&!pk.roomData.startAt)pkTryStartRound();
+    }catch(e){}
+  },1200);
+}
+async function pkLeaveRoom(){
+  if(!pk||!pk.room)return;
+  try{await pkRoomPatchMe({left:true,ready:false})}catch(e){}
+  pkStopPoll();pkStopWait();pkDropCountdown();
+  pk.room='';pk.roomData=null;pk.players=[];pk.mySlot=0;pk.heroes=[];
+  vPhase='lobby';render();toast('已退出房间');
+}
+async function pkKickPlayer(i){
+  if(!pk||!pk.room)return;
+  if(!pkIsStarter()){toast('只有房主可以移出玩家');return}
+  if(!(i>=0)||i===(pk.mySlot||0))return;
+  try{await pkRoomPatchAll(room=>{const p=room.players[i];if(p){p.left=true;p.ready=false}})}catch(e){toast('移出失败：'+e.message);return}
+  toast('已移出该玩家');render();pkTryStartRound();
 }
 
 /* ---------- 视图 ---------- */
@@ -448,7 +630,7 @@ function vLobbyHTML(){
   /* 模式 / 人数 */
   const m=pk&&pk.mode?pk.mode:'local',cnt=pk&&pk.count?pk.count:(m==='net'?4:3);
   const countOpts=m==='net'?[2,3,4,5,6,7,8]:[2,3];
-  h+='<div class="vo-panel"><div class="vo-sub">▸ 对战设置 · 本机 2–3 人同屏同时开战，多设备 2–8 人房间对战</div><div class="v-opts-bar">'+
+  h+='<div class="vo-panel"><div class="vo-sub">▸ 对战设置 · 本机 2–3 人同屏同时开战，多设备 2–8 人房间对战（全员准备后统一倒计时）</div><div class="v-opts-bar">'+
     '<label>模式</label><button class="vo-btn '+(m==='local'?"on":"ghost")+'" data-vact="pkMode" data-m="local">📱 本机同时 PK</button>'+
     '<button class="vo-btn '+(m==='net'?"on":"ghost")+'" data-vact="pkMode" data-m="net">🌐 多设备房间 PK</button>'+
     '<label style="margin-left:8px">人数</label>'+countOpts.map(c=>'<button class="vo-btn '+(cnt===c?"on":"ghost")+'" data-vact="pkCount" data-c="'+c+'">'+c+' 人</button>').join('')+'</div>'+
@@ -488,7 +670,7 @@ function vLobbyHTML(){
   const ready=chosen.length>=need&&(m!=='net'||!!(pk&&pk.room));
   h+='<div class="v-opts-bar"><button class="vo-btn" data-vact="toSelect" '+(ready?'':'disabled')+'>▶ '+(m==='net'?'选择关卡并等待玩家':'选择关卡')+'</button>'+
     (!ready?'<span class="v-hint">'+(chosen.length<need?'先选择 '+(m==='net'?'1':'')+' 位英雄':(m==='net'?'请先创建或加入房间':''))+'</span>':'')+'</div></div>';
-  h+='<div class="vo-panel"><div class="v-hint">⚔ 对战规则：每位召唤师在同一关卡作答，但各自的词汇顺序随机打乱。<b style="color:#ff9a8a">每轮限时 8 分钟</b>，超时自动结束且不计入排名；<b style="color:#ff9a8a">同一单词累计答错 2 次，随机追加 1 个单词</b>（防作弊）。结算时先筛选准确率 <b style="color:#f0c674">≥80%</b> 的召唤师，再按<b style="color:#f0c674">用时从短到长</b>排序，<b style="color:#f0c674">前两名</b>解锁下一关；<b style="color:#f0c674">多设备房间</b>则改为<b style="color:#f0c674">达标即晋级</b>——准确率 ≥80% 且在 8 分钟内完成者人人解锁并加分（冠军 +10 / 亚军 +5 / 其余达标 +3）。规则见《英语学习台·完整部署指令手册》12.3。</div></div>';
+  h+='<div class="vo-panel"><div class="v-hint">⚔ 对战规则：每位召唤师在同一关卡作答，但各自的词汇顺序随机打乱。<b style="color:#ff9a8a">每轮限时 8 分钟</b>，超时自动结束且不计入排名；<b style="color:#ff9a8a">同一单词累计答错 2 次，随机追加 1 个单词</b>（防作弊）。结算时先筛选准确率 <b style="color:#f0c674">≥80%</b> 的召唤师，再按<b style="color:#f0c674">用时从短到长</b>排序，<b style="color:#f0c674">前两名</b>解锁下一关；<b style="color:#f0c674">多设备房间</b>则改为<b style="color:#f0c674">达标即晋级</b>——准确率 ≥80% 且在 8 分钟内完成者人人解锁并加分（冠军 +10 / 亚军 +5 / 其余达标 +3）。多设备房间<strong>必须全员准备、同一秒开赛</strong>：未同时开赛的设备本局无效，不加分也不解锁；规则见《英语学习台·完整部署指令手册》12.3。</div></div>';
   return h;
 }
 function vSelectHTML(){
@@ -510,21 +692,45 @@ function vBriefHTML(){
   let h=vTitleHTML()+'<div class="vo-panel"><div style="display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px">'+
     '<span class="vo-badge">'+u.en+'</span>'+(b?' <span class="vo-badge g">最佳 '+b+'</span>':'')+
     '<button class="vo-btn ghost" data-vact="backSelect" style="margin-left:auto;padding:6px 12px;font-size:12px">◀ 返回</button></div>'+
-    '<div class="v-hint">本关 <b style="color:#8dff9a">'+u.words.length+'</b> 个目标。'+(isAdv?'将「搭配提示」与「正确答案」配对':'将英汉目标精准配对')+'；误判扣血。<b style="color:#ff9a8a">每轮限时 8 分钟</b>，超时自动结束、不计入排名；同一单词错 2 次随机追加 1 个单词。通关评级 S≥95% / A≥95% / B≥80% / 低于80% 打回。</div>'+
+    '<div class="v-hint">本关 <b style="color:#8dff9a">'+u.words.length+'</b> 个目标。'+(isAdv?'将「搭配提示」与「正确答案」配对':'将英汉目标精准配对')+'；误判扣血。<b style="color:#ff9a8a">每轮限时 8 分钟</b>，超时自动结束、不计入排名；同一单词错 2 次随机追加 1 个单词。多设备房间<strong>全员准备后同一秒开赛</strong>，未同时开赛者本局无效。通关评级 S≥95% / A≥95% / B≥80% / 低于80% 打回。</div>'+
     '<div class="v-opts-bar"><button class="vo-btn '+(vMode==="match"?"on":"ghost")+'" data-vact="mode" data-m="match">'+m1+'</button>'+
     '<button class="vo-btn '+(vMode==="audio"?"on":"ghost")+'" data-vact="mode" data-m="audio">'+m2+'</button>'+
-    '<button class="vo-btn" data-vact="startPK">▶ 开始对战</button></div></div>';
+    '<button class="vo-btn" data-vact="startPK">'+(pk&&pk.mode==='net'?'🔗 进入同步准备室':'▶ 开始对战')+'</button></div></div>';
   h+='<div class="vo-panel"><details><summary class="vo-sub" style="cursor:pointer">▸ 内容总览 · 先背再打</summary><div class="v-wordlist"><table>';
   u.words.forEach(([w,ph,cn])=>{h+='<tr><td><span class="w">'+esc(w)+'</span>'+(ph?' <span class="ph">['+esc(ph)+']</span>':"")+'</td><td>'+esc(cn)+'</td></tr>'});
   h+='</table></div></details></div>';
   return h;
 }
 function vReadyHTML(){
-  let h=vTitleHTML()+'<div class="vo-panel v-ready"><div class="vo-sub">'+(pk.mode==='local'?'本机 '+pk.count+' 人同时就位':'玩家 '+(pk.cur+1)+' / '+pk.count+' 就位')+'</div>';
+  if(!pk)return vLobbyHTML();
+  if(pk.mode==='net'){
+    const ps=(pk.roomData&&pk.roomData.players)||pk.players||[];
+    const live=ps.filter(p=>!p.left),readyN=live.filter(p=>p.ready).length;
+    const me=ps[pk.mySlot]||{},sa=pk.roomData&&pk.roomData.startAt;
+    let h=vTitleHTML()+'<div class="vo-panel"><div class="vo-sub">▸ 同步准备室 · 房间 '+esc(pk.room||'')+' · 关卡 '+esc(vUnit?VD()[vUnit].en:'')+'</div>';
+    h+='<div class="v-sync-tip">⏱ <b>同时计时</b>：'+(sa?'统一开赛时刻已确定，倒计时结束<strong>同一秒开打</strong>':'已准备 '+readyN+' / '+live.length+' 人，<strong>全员准备后统一倒计时 6 秒开赛</strong>')+'。没有同时开赛的设备本局<span style="color:#ff9a8a">无效，不加积分、不解锁</span>。</div>';
+    h+='<div class="v-sync-list">';
+    live.forEach((p,i)=>{
+      const hero=p.hero?heroOf(p.hero):null,idx=ps.indexOf(p);
+      h+='<div class="v-sync-row"><span class="av" style="'+(hero?heroBg(hero):'background:#25324d')+'"></span>'+
+        '<div style="flex:1;min-width:0"><b>'+esc(p.name||('玩家'+(i+1)))+(idx===0?' <small style="color:#f0c674">房主</small>':'')+'</b>'+
+        '<small>'+(hero?hero.name:'未选英雄')+(typeof p.syncSkew==='number'&&p.syncSkew?' · 上局开赛偏差 '+(p.syncSkew/1000).toFixed(1)+'s':'')+'</small></div>'+
+        '<span class="vo-badge '+(p.ready?'g':'r')+'">'+(p.ready?'已准备':'未准备')+'</span>'+
+        (pkIsStarter()&&idx!==(pk.mySlot||0)?'<button class="vo-btn ghost v-kick" data-vact="pkKick" data-i="'+idx+'">移出</button>':'')+'</div>';
+    });
+    h+='</div>';
+    h+='<div class="v-opts-bar" style="justify-content:center;margin-top:12px">'+
+      '<button class="vo-btn '+(me.ready?'ghost':'')+'" data-vact="pkReady">'+(me.ready?'✅ 已准备（点此取消）':'⚔ 我准备好了')+'</button>'+
+      (pkIsStarter()&&live.length>=2&&live.every(p=>p.ready)?'<button class="vo-btn ghost" data-vact="pkStartNow">🚀 立即统一开赛</button>':'')+
+      '<button class="vo-btn ghost" data-vact="pkLeave">🚪 退出房间</button></div>';
+    h+='<div class="v-hint" style="text-align:center;margin-top:8px">'+(live.length<2?'至少需要 2 台设备才能开赛，把房间号发给同学加入。':'全员准备后自动倒计时开赛；中途加入或掉线的设备按「未同时开赛」处理，本局无效。')+'</div></div>';
+    return h;
+  }
+  let h=vTitleHTML()+'<div class="vo-panel v-ready"><div class="vo-sub">本机 '+pk.count+' 人同时就位 · 同一倒计时开战</div>';
   h+='<div class="v-simgrid" style="margin:12px 0">';
   pk.players.forEach((p,i)=>{const hero=heroOf(p.hero);h+='<div class="v-simplayer"><div class="v-simhead"><div class="av" style="'+heroBg(hero)+'"></div><div><b>玩家 '+(i+1)+' · '+hero.name+'</b><br><small>词序 '+esc(p.seed||'待生成')+' · '+hero.skill+'</small></div></div></div>'});
-  h+='</div><div class="v-hint" style="margin-bottom:14px">'+(pk.mode==='local'?'所有召唤师点击开始后<strong>同时出战</strong>，每人拥有独立题目、血量和倒计时，互不切换。':'轮到你出战！')+'<b style="color:#ff9a8a">每轮限时 8 分钟</b>，超时自动结束且不计入排名；同一单词错 2 次随机追加 1 个单词；'+(pk.mode==='net'?'<b style="color:#ffd76a">达标即晋级</b>：准确率 ≥80% 且 8 分钟内完成即解锁并加分（冠军 +10 / 亚军 +5 / 其余达标 +3）。':'准确率 ≥80% 且用时最短的前两名解锁下一关。')+'</div>'+
-    '<button class="vo-btn" data-vact="goPlay">⚔ '+(pk.mode==='local'?'全员同时开始战斗':'开始战斗')+'</button></div>';
+  h+='</div><div class="v-hint" style="margin-bottom:14px">点击开始后<strong>全员同一秒开打</strong>，每人拥有独立题目、血量和倒计时，互不切换。<b style="color:#ff9a8a">每轮限时 8 分钟</b>，超时自动结束且不计入排名；同一单词错 2 次随机追加 1 个单词；准确率 ≥80% 且用时最短的前两名解锁下一关。</div>'+
+    '<button class="vo-btn" data-vact="goPlay">⚔ 全员同时开始战斗</button></div>';
   return h;
 }
 function vPlayHTML(){
@@ -548,7 +754,7 @@ function vSimPlayerHTML(i){
 }
 function vSimHudHTML(i){const old=vs;vs=vsList[i];const h=vHudHTML();vs=old;return h}
 function vHudHTML(){
-  const used=Math.max(0,Date.now()-vs.t0),left=Math.max(0,PK_TIME_MS-used),urgent=left<=60000;
+  const used=Math.max(0,vNow()-vs.t0),left=Math.max(0,PK_TIME_MS-used),urgent=left<=60000;
   return '<div class="st"><small>HP</small><b>'+vs.hp+'</b></div><div class="v-hp"><i style="width:'+Math.max(0,vs.hp)+'%"></i><span>'+vs.hp+'</span></div>'+
     '<div class="st"><small>命中</small><b>'+vs.hit+'</b></div><div class="st combo"><small>连击</small><b>'+vs.combo+'</b></div>'+
     '<div class="st" title="每轮限时 8 分钟，超时自动结束"><small>剩余</small><b style="'+(urgent?'color:#ff6b6b;animation:vblink 1s infinite':'')+'">'+vfmt(left)+'</b></div>'+
@@ -568,20 +774,23 @@ function vAudioHTML(){
   return h+'</div>';
 }
 function meRow(p,i){
-  const hero=heroOf(p.hero),ok=p.acc>=80&&p.win!==false&&!p.timeout;
+  const hero=heroOf(p.hero),badSync=p.syncOk===false,ok=p.acc>=80&&p.win!==false&&!p.timeout&&!badSync&&!p.left;
   return '<div style="display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid '+(ok?'rgba(240,198,116,.5)':'rgba(255,255,255,.12)')+';border-radius:8px;margin-bottom:6px;background:rgba(0,0,0,.2)">'+
-    '<span class="mrow-av" style="'+heroBg(hero)+'"></span><div style="flex:1"><div style="font-size:12px;font-weight:800;color:#fff5cf">'+(i+1)+'. '+esc(p.name||'玩家')+' · '+hero.name+'</div>'+
-    '<div class="v-meta">准确率 '+(typeof p.acc==='number'?p.acc+'%':'—')+' · 用时 '+vfmt(p.timeMs||0)+(p.timeout?' · <b style="color:#ff6b6b">⏰超时</b>':'')+' · 词序 '+esc(p.seed||'—')+'</div></div>'+
-    '<span class="vo-badge '+(ok?'g':'r')+'">'+(p.timeout?'⏰超时':(ok?'达标':'未达标'))+'</span></div>';
+    '<span class="mrow-av" style="'+heroBg(hero)+'"></span><div style="flex:1"><div style="font-size:12px;font-weight:800;color:#fff5cf">'+(i+1)+'. '+esc(p.name||'玩家')+' · '+hero.name+(p.left?'（已退出）':'')+'</div>'+
+    '<div class="v-meta">准确率 '+(typeof p.acc==='number'?p.acc+'%':'—')+' · 用时 '+vfmt(p.timeMs||0)+(p.timeout?' · <b style="color:#ff6b6b">⏰超时</b>':'')+(badSync?' · <b style="color:#ff9a8a">未同时开赛</b>':'')+(typeof p.syncSkew==='number'&&p.syncSkew?' · 开赛偏差 '+(p.syncSkew/1000).toFixed(1)+'s':'')+' · 词序 '+esc(p.seed||'—')+'</div></div>'+
+    '<span class="vo-badge '+(ok?'g':'r')+'">'+(badSync?'⛔无效':(p.timeout?'⏰超时':(ok?'达标':'未达标')))+'</span></div>';
 }
 function vInterimHTML(){
-  const me=pk.players[pk.cur],hero=heroOf(me.hero),ok=me.acc>=80&&me.win!==false&&!me.timeout;
+  const me=pk.players[pk.cur],hero=heroOf(me.hero),ok=me.acc>=80&&me.win!==false&&!me.timeout&&me.syncOk!==false;
   let h=vTitleHTML()+'<div class="vo-panel"><div class="vo-sub">▸ 本局战报 · 玩家 '+(pk.cur+1)+'</div>'+
     '<div style="text-align:center;margin-bottom:10px"><div class="v-interim-face" style="'+heroBg(hero)+'"></div><h3 style="color:#ffd76a;margin:4px 0">'+hero.name+'</h3></div>'+
     '<div class="v-stats" style="text-align:center">准确率 <b>'+me.acc+'%</b> ｜ 用时 <b>'+vfmt(me.timeMs)+'</b> ｜ 命中 <b>'+me.hit+'/'+me.total+'</b> ｜ 词序 <b>'+me.seed+'</b></div>';
   if(me.timeout)h+='<div class="v-unlock" style="border-color:#ff6b6b;color:#ffb0a5">⏰ 本轮用时达到 8 分钟上限，已自动结束，本轮不计入排名。</div>';
+  if(me.syncOk===false){
+    h+='<div class="v-unlock" style="border-color:#ff6b6b;color:#ffb0a5">⛔ 本机未在统一时刻开赛（偏差 '+(Math.abs(me.syncSkew||0)/1000).toFixed(1)+' 秒），本局无效：不加积分、不解锁。</div>';
+  }
   if(pk.mode==='net'){
-    h+='<div class="v-unlock">'+(me.timeout?'⏰ 超时成绩已提交，无法参与排名':(ok?'✅ 成绩已提交，等待其他召唤师…':'⚠ 准确率未达 80%，已提交但无法参与排名'))+'</div>';
+    h+='<div class="v-unlock">'+(me.syncOk===false?'⛔ 成绩已提交，但本局判为无效':(me.timeout?'⏰ 超时成绩已提交，无法参与排名':(ok?'✅ 成绩已提交，等待其他召唤师…':'⚠ 准确率未达 80%，已提交但无法参与排名')))+'</div>';
     const rs=pk.roomData&&pk.roomData.players?pk.roomData.players:[];
     rs.forEach((p,i)=>{h+=meRow(p,i)});
     h+='<div style="text-align:center;margin-top:10px"><button class="vo-btn ghost" data-vact="pkRefresh">🔄 刷新战况</button></div>';
@@ -622,9 +831,14 @@ function vResultHTML(){
   const myRank=net?r.winners.findIndex(w=>me&&w.sid===me.sid):-1;
   let info;
   if(net){
-    info=meOk?('🏆 本局达标（准确率 ≥80% 且 8 分钟内完成）· <b>下一关已解锁</b>！<br>✨ PK 积分已发放：'+(myRank===0?'冠军 +10':(myRank===1?'亚军 +5':'达标 +3'))+'（多设备达标者人人解锁、人人加分）')
-      :'⚠ 本局未达标：需准确率 ≥80% 且在 8 分钟内完成。下一关未解锁，本局不加积分。';
-    info+='<br><span style="opacity:.85">本局达标 '+r.qualified.length+' 人'+(r.winners.length?(' · 最快 '+(r.winners[0].acc||0)+'% / '+vfmt(r.winners[0].timeMs||0)):'')+'</span>';
+    const badSync=!!(me&&me.syncOk===false);
+    if(badSync){
+      info='⛔ <b>本局未在同一时刻开赛</b>（偏差 '+(Math.abs(me.syncSkew||0)/1000).toFixed(1)+' 秒）· <b>本局无效</b>：不加积分、不解锁下一关。<br><span style="opacity:.85">规则：无论几人 PK 都必须同时计时，未同时开赛的成绩一律作废。</span>';
+    }else{
+      info=meOk?('🏆 本局达标（准确率 ≥80% 且 8 分钟内完成）· <b>下一关已解锁</b>！<br>✨ PK 积分已发放：'+(myRank===0?'冠军 +10':(myRank===1?'亚军 +5':'达标 +3'))+'（多设备达标者人人解锁、人人加分）')
+        :'⚠ 本局未达标：需准确率 ≥80% 且在 8 分钟内完成。下一关未解锁，本局不加积分。';
+      info+='<br><span style="opacity:.85">本局达标 '+r.qualified.length+' 人'+(r.winners.length?(' · 最快 '+(r.winners[0].acc||0)+'% / '+vfmt(r.winners[0].timeMs||0)):'')+'</span>';
+    }
   }else{
     info=(r.winners.length>=2?'🏆 <b>'+r.winners.length+' 名召唤师达标晋级</b> · 下一关已解锁！':(!r.qualified.length?'⚠ 无人达到 80%，下一关未解锁':'⚠ 仅 '+r.qualified.length+' 人达标（需 2 人），下一关未解锁'))
       +(r.winners.length>=2?'<br>✨ 恭喜你进入前两名，PK 积分已发放（冠军 +10 / 亚军 +5）！':'<br>本局不加积分。');
@@ -638,27 +852,31 @@ function vResultHTML(){
 }
 
 /* ---------- 战斗引擎 ---------- */
-function freshBattle(seed){const u=VD()[vUnit];return {hp:100,score:0,combo:0,bestCombo:0,hit:0,miss:0,done:0,total:u.words.length,queue:shuffle(u.words),wave:[],waveCn:[],doneIds:{},wordMiss:{},selEn:null,q:null,t0:Date.now(),seed:seed,ended:false,timeout:false}}
+function freshBattle(seed){const u=VD()[vUnit];return {hp:100,score:0,combo:0,bestCombo:0,hit:0,miss:0,done:0,total:u.words.length,queue:shuffle(u.words),wave:[],waveCn:[],doneIds:{},wordMiss:{},selEn:null,q:null,t0:vNow(),seed:seed,ended:false,timeout:false}}
 function vStart(){
   stopVTimer();
   if(pk.mode==='local'){
     pkMuted=false; // 本机 PK 每局自动打开音效
-    const t0=Date.now();
+    const t0=vNow(); // 全员同一时间轴，天然同时计时
     vsList=pk.players.map(p=>{p.seed=seedCode();const s=freshBattle(p.seed);s.t0=t0;return s});
     vs=vsList[0];vPhase="play";
     vsList.forEach((s,i)=>{vs=s;if(vMode==="match")vNextWave();else vNextQ()});
   }else{
-    vsList=null;const me=pk.players[pk.cur];me.seed=seedCode();vs=freshBattle(me.seed);vPhase="play";
+    vsList=null;const me=pk.players[pk.cur];me.seed=seedCode();vs=freshBattle(me.seed);
+    /* 计时锚点 = 房间统一开赛时刻：所有人剩余时间、用时口径完全一致 */
+    const anchor=(pk.roomData&&pk.roomData.startAt)?pk.roomData.startAt:null;
+    if(anchor)vs.t0=anchor;
+    vPhase="play";
     if(vMode==="match")vNextWave();else vNextQ();
   }
   vTimer=setInterval(()=>{
     if(vPhase!=="play")return;
     if(isLocalSim()){
-      vsList.forEach((s,i)=>{if(!s.ended&&Date.now()-s.t0>=PK_TIME_MS)vEnd(false,true,i)});
+      vsList.forEach((s,i)=>{if(!s.ended&&vNow()-s.t0>=PK_TIME_MS)vEnd(false,true,i)});
       vsList.forEach((s,i)=>{const el=$("#vhud-"+i);if(el)el.innerHTML=vSimHudHTML(i)});
     }else{
       if(!vs||vs.ended)return;
-      if(Date.now()-vs.t0>=PK_TIME_MS){vEnd(false,true);return}
+      if(vNow()-vs.t0>=PK_TIME_MS){vEnd(false,true);return}
       const el=$("#vhud");if(el)el.innerHTML=vHudHTML();
     }
   },500);
@@ -731,7 +949,7 @@ function vEnd(win,timedOut,simIndex){
     const i=Number.isInteger(simIndex)?simIndex:vsList.indexOf(vs),s=vsList[i];
     if(!s||s.ended)return;s.ended=true;s.timeout=!!timedOut;
     const to=!!timedOut;if(to)win=false;
-    const elapsed=Math.min(Date.now()-s.t0,PK_TIME_MS),acc=s.hit+s.miss?Math.round(s.hit/(s.hit+s.miss)*100):0;
+    const elapsed=Math.max(0,Math.min(vNow()-s.t0,PK_TIME_MS)),acc=s.hit+s.miss?Math.round(s.hit/(s.hit+s.miss)*100):0;
     Object.assign(pk.players[i],{acc:acc,timeMs:elapsed,hit:s.hit,miss:s.miss,done:s.done,total:s.total,win:win,timeout:to,combo:s.bestCombo,seed:s.seed});
     if(to)toast('⏰ 玩家 '+(i+1)+' 超时，本轮不计入排名');
     if(vsList.every(x=>x.ended)){
@@ -750,17 +968,17 @@ function vEnd(win,timedOut,simIndex){
   const to=!!timedOut;
   if(to)win=false; // 超时一律判为未完成，不参与排名
   if(win)vWin();else vFail();
-  const elapsed=Math.min(Date.now()-vs.t0,PK_TIME_MS),acc=vs.hit+vs.miss?Math.round(vs.hit/(vs.hit+vs.miss)*100):0;
+  const elapsed=Math.max(0,Math.min(vNow()-vs.t0,PK_TIME_MS)),acc=vs.hit+vs.miss?Math.round(vs.hit/(vs.hit+vs.miss)*100):0;
   const me=pk.players[pk.cur];
   Object.assign(me,{acc:acc,timeMs:elapsed,hit:vs.hit,miss:vs.miss,done:vs.done,total:vs.total,win:win,timeout:to,combo:vs.bestCombo,seed:vs.seed});
   pk.justDone=pk.cur;vPhase="interim";
   if(to)toast('⏰ 时间到！本轮超过 8 分钟，自动结束（本轮不计入排名）');
-  if(pk.mode==='net'){pk.submitting=true;pkRoomSubmit().then(()=>{pk.submitting=false;render();pkRoomPoll()}).catch(()=>{pk.submitting=false;render()})}
+  if(pk.mode==='net'){pk.submitting=true;pkRoomSubmit().then(()=>{pk.submitting=false;render();pkRoomPoll();pkInterimPoll()}).catch(()=>{pk.submitting=false;render();pkInterimPoll()})}
   save();render();window.scrollTo(0,0);
 }
 function pkFinalize(){
   if(vPhase==='result')return; // 防止重复结算与重复发奖
-  stopVTimer();stopPkBattleAudio();
+  stopVTimer();stopPkBattleAudio();pkStopInterim();pkStopPoll();pkStopWait();pkDropCountdown();
   const r=pkRanking(),v=vocab();
   /* 本机模式：三个玩家同属一个学生，取最佳者；房间模式：个人达标（≥80% 且未超时）即发奖并解锁 */
   const net=pk.mode==='net';
@@ -768,7 +986,7 @@ function pkFinalize(){
   const mySid=me&&me.sid;
   const myRank=net?r.winners.findIndex(w=>w.sid===mySid):(r.winners.length?0:-1);
   /* 达标口径：准确率 ≥80%、非超时、正常完成；本机 PK 仍需两人达标，多设备（房间）达标即个人晋级 */
-  const myOk=net?!!(me&&typeof me.acc==='number'&&me.acc>=80&&me.win!==false&&!me.timeout):(r.winners.length>=2);
+  const myOk=net?!!(me&&!me.left&&me.syncOk!==false&&typeof me.acc==='number'&&me.acc>=80&&me.win!==false&&!me.timeout):(r.winners.length>=2);
   const iWin=myOk;
   /* 加分：本机 前两名 +10/+5；多设备 冠军+10 / 亚军+5 / 其余达标者+3（达标者人人加分） */
   const pkReward=!myOk?0:(net?(myRank===0?10:(myRank===1?5:3)):(myRank===0?10:5));
@@ -855,6 +1073,10 @@ function vocabAction(el){
     pkRoomJoin(code).then(()=>{toast('已加入房间 '+pk.room);render()}).catch(e=>toast('加入失败：'+e.message));
   }
   else if(a==="pkRefresh"){pkRoomPoll().then(()=>render())}
+  else if(a==="pkReady"){const me=pk.players[pk.mySlot]||{};pkSetReady(!me.ready)}
+  else if(a==="pkStartNow"){pkTryStartRound()}
+  else if(a==="pkLeave"){pkLeaveRoom()}
+  else if(a==="pkKick"){pkKickPlayer(parseInt(el.dataset.i,10))}
   else if(a==="toSelect"){
     const need=pkNeed();
     if(!pk||pk.heroes.length<need){toast('请先选择 '+(pk&&pk.mode==='net'?'1 位英雄':(pk?pk.count:3)+' 位不同英雄'));return}
@@ -883,12 +1105,12 @@ function vocabAction(el){
     if(!pk||pk.heroes.length<pkNeed()){toast('请先选择英雄');return}
     if(pk.mode==='net'&&!pk.room){toast('请先创建或加入房间');return}
     if(pk.mode==='net'){
-      /* 房间模式：玩家名单来自房间快照，刷新后各打各的 */
+      /* 房间模式：先进同步准备室，全员准备后由房主写入统一开赛时刻，各设备同一秒开打 */
       pkSyncPlayers();
-      if(pk.roomData){pk.roomData.unit=vUnit;pk.roomData.players.forEach(p=>{p.acc=null;p.timeMs=0;p.hit=0;p.miss=0;p.done=0;p.total=0;p.win=false;p.timeout=false;p.seed=''});
-        pkRoomReq('PATCH',pk.room,{data:pk.roomData,updated_at:new Date().toISOString()}).catch(()=>{});}
+      if(pk.roomData&&pk.roomData.startAt){toast('本局已同步开赛，请等下一局');return}
       if(typeof pk.mySlot!=='number')pk.mySlot=0;
-      pk.cur=pk.mySlot;vStart();
+      pk.cur=pk.mySlot;vPhase="ready";render();window.scrollTo(0,0);
+      pkReadyPoll();pkSetReady(true);
     }else{
       pk.players=pk.heroes.map((hid,i)=>({hero:hid,sid:state.identity.sid,name:'玩家'+(i+1)+' · '+heroOf(hid).name,acc:null,timeMs:0,hit:0,miss:0,done:0,total:0,win:false,seed:''}));
       pk.cur=0;vPhase="ready";render();window.scrollTo(0,0);
@@ -901,16 +1123,16 @@ function vocabAction(el){
   else if(a==="showResult"){pkFinalize()}
   else if(a==="pkAgain"){
     if(pk.mode==='net'){
-      pkSyncPlayers();
-      if(pk.roomData){pk.roomData.players.forEach(p=>{p.acc=null;p.timeMs=0;p.hit=0;p.miss=0;p.done=0;p.total=0;p.win=false;p.timeout=false;p.seed=''});
-        pkRoomReq('PATCH',pk.room,{data:pk.roomData,updated_at:new Date().toISOString()}).catch(()=>{});}
-      pk.cur=pk.mySlot||0;vStart();
+      pkStopPoll();pkStopWait();pkDropCountdown();
+      pkRoomPatchAll(room=>{room.startAt=0;room.roundId='';room.players.forEach(p=>{p.acc=null;p.timeMs=0;p.hit=0;p.miss=0;p.done=0;p.total=0;p.win=false;p.timeout=false;p.seed='';p.ready=false;p.started=false;p.syncOk=null;p.syncSkew=0})})
+        .then(()=>{vPhase='ready';render();window.scrollTo(0,0);pkReadyPoll()})
+        .catch(e=>toast('重置本局失败：'+e.message));
     }else{
       pk.players=pk.heroes.map((hid,i)=>({hero:hid,sid:state.identity.sid,name:'玩家'+(i+1)+' · '+heroOf(hid).name,acc:null,timeMs:0,hit:0,miss:0,done:0,total:0,win:false,timeout:false,seed:''}));
       pk.cur=0;vPhase="ready";render();window.scrollTo(0,0);
     }
   }
-  else if(a==="abort"){if(confirm("确定撤离本次对战？本局进度不计入奖励。")){stopVTimer();stopPkBattleAudio();vExitFullscreen();vPhase="lobby";render()}}
+  else if(a==="abort"){if(confirm("确定撤离本次对战？本局进度不计入奖励。")){stopVTimer();stopPkBattleAudio();pkStopInterim();pkStopPoll();pkStopWait();pkDropCountdown();vExitFullscreen();vPhase="lobby";render()}}
   else if(a==="rev"){vSpeak(el.dataset.w)}
   else if(a==="jump"){
     const n=parseInt(($("#vJump")||{}).value,10);
@@ -930,7 +1152,9 @@ function vocabAction(el){
 /* 对外暴露 */
 window.viewVocab=viewVocab;
 window.vocabAction=vocabAction;
-window._vdbg={VERKEYS:VERKEYS,vocab:vocab,vEnd:vEnd,vStart:vStart,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,
+window._vdbg={VERKEYS:VERKEYS,vocab:vocab,vEnd:vEnd,vStart:vStart,vNow:vNow,pkClockOff:()=>pkClockOff,pkClockN:()=>pkClockN,
+  pkNetBegin:pkNetBegin,pkWaitTick:pkWaitTick,pkTryStartRound:pkTryStartRound,pkSetReady:pkSetReady,pkReadyPoll:pkReadyPoll,pkLeaveRoom:pkLeaveRoom,pkIsStarter:pkIsStarter,
+  pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkRoomPatchAll:pkRoomPatchAll,pkSyncPlayers:pkSyncPlayers,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,
   HEROES:HEROES,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio};
 if(!state.vocab)save();
 if(activeTab==="vocab")render();
