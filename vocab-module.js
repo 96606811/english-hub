@@ -137,6 +137,50 @@ document.head.insertAdjacentHTML("beforeend",`<style id="vocabStyle">
 .vops .v-pod .sc{font-size:10px;color:#2a2008;margin-top:2px}
 .vops .v-pod.p2 .nm,.vops .v-pod.p3 .nm{color:#101820}
 .vops .v-pod.p2 .sc,.vops .v-pod.p3 .sc{color:#1c2733}
+/* 获胜英雄展示：每位英雄用自己的主题色 + 旋转光环 + 上升粒子 */
+.vops .v-winners{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:8px 0 16px}
+.vops .v-winner{position:relative;width:154px;min-height:176px;border:1px solid var(--fx2);border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 34%,var(--fx1),rgba(8,14,28,.96) 72%);text-align:center;padding:14px 8px 10px;box-shadow:0 0 24px var(--fx1);animation:winnerIn .7s ease backwards}
+.vops .v-winner.runner{width:136px;min-height:160px;animation-delay:.18s}
+.vops .v-winner .fx-ring{position:absolute;left:50%;top:44px;width:86px;height:86px;margin-left:-43px;border:2px solid var(--fx2);border-radius:50%;box-shadow:0 0 18px var(--fx1),inset 0 0 18px var(--fx1);animation:fxSpin 3s linear infinite;opacity:.75}
+.vops .v-winner .fx-ring.r2{width:106px;height:106px;margin-left:-53px;top:34px;border-style:dashed;animation-direction:reverse;animation-duration:5s;opacity:.4}
+.vops .v-winner .w-emoji{position:relative;font-size:46px;line-height:1.1;animation:fxFloat 2s ease-in-out infinite;filter:drop-shadow(0 0 10px var(--fx2))}
+.vops .v-winner .w-rank{position:relative;font-size:11px;font-weight:900;letter-spacing:2px;color:var(--fx2);margin-bottom:4px}
+.vops .v-winner .w-name{position:relative;font-size:17px;font-weight:900;color:#fff5cf;margin-top:6px;text-shadow:0 0 10px var(--fx1)}
+.vops .v-winner .w-skill{position:relative;font-size:11px;color:var(--fx2);margin-top:2px}
+.vops .v-winner .w-player{position:relative;font-size:10px;color:#cfd8ea;margin:6px auto 0;max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vops .v-winner .spark{position:absolute;width:4px;height:4px;background:var(--fx2);border-radius:50%;box-shadow:0 0 8px var(--fx1);animation:sparkUp 2.2s linear infinite;opacity:0}
+.vops .v-winner .spark.s1{left:18%;top:70%;animation-delay:0s}.vops .v-winner .spark.s2{left:72%;top:62%;animation-delay:.5s}.vops .v-winner .spark.s3{left:46%;top:80%;animation-delay:1s}.vops .v-winner .spark.s4{left:84%;top:78%;animation-delay:1.5s}
+@keyframes winnerIn{from{transform:translateY(20px) scale(.85);opacity:0}to{transform:none;opacity:1}}
+@keyframes fxSpin{to{transform:rotate(360deg)}}
+@keyframes fxFloat{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-6px) scale(1.06)}}
+@keyframes sparkUp{0%{transform:translateY(0);opacity:0}20%{opacity:1}100%{transform:translateY(-120px);opacity:0}}
+/* 每位原创英雄的标志性动作：刀光/冰晶/影分身/圣盾/疾箭/法球/雷霆/花瓣 */
+.vops .v-winner.hero-blaze .w-emoji{animation:heroBlade 1.4s ease-in-out infinite}
+.vops .v-winner.hero-frost .w-emoji{animation:heroFrost 2s ease-in-out infinite}
+.vops .v-winner.hero-shadow .w-emoji{animation:heroShadow 1.8s ease-in-out infinite}
+.vops .v-winner.hero-light .fx-ring{border-width:4px;animation:heroShield 1.5s ease-in-out infinite}
+.vops .v-winner.hero-light .w-emoji{animation:heroFrost 2.4s ease-in-out infinite}
+.vops .v-winner.hero-wind .w-emoji{animation:heroWind 1.3s ease-in-out infinite}
+.vops .v-winner.hero-arcane .fx-ring{border-style:dotted;border-width:5px;animation:heroArcane 2.2s linear infinite}
+.vops .v-winner.hero-thunder .w-emoji{animation:heroThunder .9s ease-in-out infinite}
+.vops .v-winner.hero-bloom .w-emoji{animation:heroBloom 2.4s ease-in-out infinite}
+@keyframes heroBlade{0%,100%{transform:rotate(-12deg) scale(1)}45%{transform:rotate(18deg) scale(1.18);filter:drop-shadow(18px 0 3px var(--fx2)) drop-shadow(0 0 14px var(--fx1))}60%{transform:rotate(8deg) scale(1.05)}}
+@keyframes heroFrost{0%,100%{transform:scale(1) rotate(0);filter:drop-shadow(0 0 4px var(--fx2))}50%{transform:scale(1.16) rotate(90deg);filter:drop-shadow(0 0 16px var(--fx2)) brightness(1.4)}}
+@keyframes heroShadow{0%,100%{transform:translateX(0);opacity:1}35%{transform:translateX(-9px);opacity:.55}55%{transform:translateX(7px);opacity:.9;filter:drop-shadow(-12px 0 2px var(--fx2))}70%{transform:translateX(0);opacity:1}}
+@keyframes heroShield{0%,100%{transform:rotate(0) scale(.92);opacity:.5}50%{transform:rotate(180deg) scale(1.12);opacity:1}}
+@keyframes heroWind{0%,100%{transform:translateX(-4px) rotate(-8deg)}50%{transform:translateX(8px) rotate(8deg);filter:drop-shadow(-16px 0 2px var(--fx2)) drop-shadow(0 0 12px var(--fx1))}}
+@keyframes heroArcane{0%{transform:rotate(0) scale(.95);box-shadow:0 0 12px var(--fx1)}50%{transform:rotate(180deg) scale(1.18);box-shadow:0 0 28px var(--fx1),inset 0 0 22px var(--fx1)}100%{transform:rotate(360deg) scale(.95)}}
+@keyframes heroThunder{0%,72%,100%{transform:translate(0) rotate(0)}76%{transform:translate(-4px,2px) rotate(-7deg);filter:brightness(1.8) drop-shadow(0 0 12px var(--fx2))}82%{transform:translate(4px,-2px) rotate(7deg)}88%{transform:translate(-2px,1px)}}
+@keyframes heroBloom{0%,100%{transform:rotate(-10deg) scale(1);filter:drop-shadow(0 0 5px var(--fx2))}50%{transform:rotate(80deg) scale(1.15);filter:drop-shadow(0 0 16px var(--fx1)) brightness(1.25)}}
+/* 本机 2~3 人同屏并发：各自独立题目、血量、计时与点击区域 */
+.vops .v-simgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:10px;align-items:start}
+.vops .v-simplayer{border:1px solid rgba(240,198,116,.45);border-radius:12px;overflow:hidden;background:rgba(5,10,22,.82);min-width:0}
+.vops .v-simplayer.ended{opacity:.68}
+.vops .v-simhead{display:flex;align-items:center;gap:7px;padding:8px 10px;background:linear-gradient(90deg,rgba(240,198,116,.16),rgba(91,55,160,.15));border-bottom:1px solid rgba(240,198,116,.25)}
+.vops .v-simhead .av{width:34px;height:34px;font-size:21px;border-radius:8px;display:grid;place-items:center;flex:none}
+.vops .v-simhead b{font-size:13px;color:#ffd76a}.vops .v-simhead small{color:#aebcda;font-size:10px}
+.vops .v-simplayer .v-hud{gap:5px;padding:8px}.vops .v-simplayer .v-hud .st{padding:4px 6px;min-width:40px}.vops .v-simplayer .v-hud .st b{font-size:14px}.vops .v-simplayer .v-hud .st small{font-size:9px}
+.vops .v-simplayer #vplay,.vops .v-simplayer .v-simbody{padding:9px}.vops .v-simplayer .v-cols{gap:5px}.vops .v-simplayer .v-tile{font-size:12px;padding:8px 5px;min-height:42px}.vops .v-simplayer .v-head{font-size:10px}.vops .v-simplayer .v-opts{grid-template-columns:1fr 1fr}.vops .v-simplayer .v-opt{font-size:12px;padding:10px 5px}
 .vops .v-unlock{border:1px solid #f0c674;border-radius:10px;padding:11px 14px;margin:10px 0;background:rgba(240,198,116,.09);font-size:13px;color:#fff5cf;text-align:center}
 .vops .v-unlock b{color:#ffd76a}
 .vops .v-reward{font-size:12px;color:#9fb3d9;line-height:1.8;margin-top:8px}
@@ -171,14 +215,14 @@ const VRANK=[[12000,"荣耀王者"],[8000,"最强王者"],[5000,"星耀"],[3000,
 const vRankOf=m=>{let r=VRANK[0][1];VRANK.forEach(x=>{if(m>=x[0])r=x[1]});return r};
 /* 英雄池（原创，无版权形象） */
 const HEROES=[
-  {id:"blaze",name:"烈焰剑士",title:"峡谷·战士",emoji:"🗡️",bg:"linear-gradient(160deg,#7a1f14,#ff6b3d)",skill:"烈焰斩",stars:5},
-  {id:"frost",name:"寒霜法师",title:"峡谷·法师",emoji:"❄️",bg:"linear-gradient(160deg,#123a63,#5ec8ff)",skill:"冰封千里",stars:5},
-  {id:"shadow",name:"暗影忍者",title:"峡谷·刺客",emoji:"🌑",bg:"linear-gradient(160deg,#2a1246,#b57cff)",skill:"影袭",stars:4},
-  {id:"light",name:"圣光骑士",title:"峡谷·坦克",emoji:"🛡️",bg:"linear-gradient(160deg,#5a4306,#ffd76a)",skill:"圣盾",stars:4},
-  {id:"wind",name:"疾风游侠",title:"峡谷·射手",emoji:"🏹",bg:"linear-gradient(160deg,#12401f,#7dff9b)",skill:"穿云箭",stars:4},
-  {id:"arcane",name:"深渊术士",title:"峡谷·法师",emoji:"🔮",bg:"linear-gradient(160deg,#4a1038,#ff7ec8)",skill:"深渊凝视",stars:5},
-  {id:"thunder",name:"雷霆战斧",title:"峡谷·战士",emoji:"⚡",bg:"linear-gradient(160deg,#4a3a06,#ffe066)",skill:"雷霆一击",stars:3},
-  {id:"bloom",name:"花间精灵",title:"峡谷·辅助",emoji:"🌸",bg:"linear-gradient(160deg,#4a1230,#ff9ec4)",skill:"治愈之花",stars:3}
+  {id:"blaze",name:"烈焰剑士",title:"峡谷·战士",emoji:"🗡️",bg:"linear-gradient(160deg,#7a1f14,#ff6b3d)",skill:"烈焰斩",stars:5,fx:["#ff6b3d","#ffd76a"]},
+  {id:"frost",name:"寒霜法师",title:"峡谷·法师",emoji:"❄️",bg:"linear-gradient(160deg,#123a63,#5ec8ff)",skill:"冰封千里",stars:5,fx:["#5ec8ff","#d8f6ff"]},
+  {id:"shadow",name:"暗影忍者",title:"峡谷·刺客",emoji:"🌑",bg:"linear-gradient(160deg,#2a1246,#b57cff)",skill:"影袭",stars:4,fx:["#b57cff","#3b185e"]},
+  {id:"light",name:"圣光骑士",title:"峡谷·坦克",emoji:"🛡️",bg:"linear-gradient(160deg,#5a4306,#ffd76a)",skill:"圣盾",stars:4,fx:["#ffd76a","#fff5cf"]},
+  {id:"wind",name:"疾风游侠",title:"峡谷·射手",emoji:"🏹",bg:"linear-gradient(160deg,#12401f,#7dff9b)",skill:"穿云箭",stars:4,fx:["#7dff9b","#d8ffe2"]},
+  {id:"arcane",name:"深渊术士",title:"峡谷·法师",emoji:"🔮",bg:"linear-gradient(160deg,#4a1038,#ff7ec8)",skill:"深渊凝视",stars:5,fx:["#ff7ec8","#7a2a8a"]},
+  {id:"thunder",name:"雷霆战斧",title:"峡谷·战士",emoji:"⚡",bg:"linear-gradient(160deg,#4a3a06,#ffe066)",skill:"雷霆一击",stars:3,fx:["#ffe066","#fffbd6"]},
+  {id:"bloom",name:"花间精灵",title:"峡谷·辅助",emoji:"🌸",bg:"linear-gradient(160deg,#4a1230,#ff9ec4)",skill:"治愈之花",stars:3,fx:["#ff9ec4","#ffd76a"]}
 ];
 const heroOf=id=>HEROES.find(h=>h.id===id)||HEROES[0];
 /* 双版本 */
@@ -192,7 +236,17 @@ const VERKEYS=()=>Object.keys(VD());
 const vMeritAll=()=>((state.vocab&&state.vocab.basic?state.vocab.basic.merit:0)+(state.vocab&&state.vocab.adv?state.vocab.adv.merit:0)+(state.vocab&&state.vocab.book?state.vocab.book.merit:0));
 let AC=null;
 function vBeep(f,d=0.08,t="square",v=0.04){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
-const vGood=()=>{vBeep(660,.07);setTimeout(()=>vBeep(880,.09),70)};
+/* 王者荣耀真实音效：答对播放技能音，最终胜利播放 Victory 音效 */
+const PK_SFX={hit:new Audio('assets/hok-skill.wav'),win:new Audio('assets/hok-victory.wav')};
+PK_SFX.hit.preload='auto';PK_SFX.win.preload='auto';PK_SFX.hit.volume=.5;PK_SFX.win.volume=.65;
+let _lastHitSfx=0;
+function playHitSfx(){
+  try{const now=Date.now();if(now-_lastHitSfx<100)return;_lastHitSfx=now;const a=PK_SFX.hit.cloneNode(true);a.volume=.5;a.play().catch(()=>{})}catch(e){}
+}
+function playWinSfx(){
+  try{const a=PK_SFX.win.cloneNode(true);a.volume=.65;a.play().catch(()=>{})}catch(e){}
+}
+const vGood=()=>playHitSfx();
 const vBad=()=>vBeep(160,.18,"sawtooth",.06);
 const vWin=()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>vBeep(f,.12),i*110));
 const vFail=()=>[400,300,220,150].forEach((f,i)=>setTimeout(()=>vBeep(f,.16,"sawtooth",.05),i*130));
@@ -200,15 +254,17 @@ function speakEn(t){try{if(!("speechSynthesis" in window))return;speechSynthesis
 const vSpeak=t=>speakEn(String(t).replace(/_{2,}/g," "));
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function vfmt(ms){const s=Math.floor(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
-/* 每轮 PK 时限：7 分钟（420000ms）。超时自动结束本轮并判为未完成（不参与排名） */
-const PK_TIME_MS=7*60*1000;
+/* 每轮 PK 时限：8 分钟（480000ms）。超时自动结束本轮并判为未完成（不参与排名） */
+const PK_TIME_MS=8*60*1000;
 const seedCode=()=>Math.random().toString(36).slice(2,6).toUpperCase();
 
 /* ---------- 模块状态 ---------- */
 let vPhase="lobby"; // lobby|select|brief|ready|play|interim|result
 let vUnit=null,vMode="match",vJump="",vLast=null;
-let vs=null,vTimer=null;
+let vs=null,vTimer=null,vsList=null; // vsList：本机同屏并发的每位玩家独立战场
 let pk=null; // PK 会话
+const isLocalSim=()=>!!(pk&&pk.mode==='local'&&vsList);
+let simRenderIndex=-1;
 function vocab(){
   if(!state.vocab)state.vocab={};
   const sv=state.vocab;
@@ -325,7 +381,7 @@ function vLobbyHTML(){
   /* 模式 / 人数 */
   const m=pk&&pk.mode?pk.mode:'local',cnt=pk&&pk.count?pk.count:3;
   h+='<div class="vo-panel"><div class="vo-sub">▸ 对战设置 · 至少 2 人，最多 3 人</div><div class="v-opts-bar">'+
-    '<label>模式</label><button class="vo-btn '+(m==='local'?"on":"ghost")+'" data-vact="pkMode" data-m="local">📱 本机轮流 PK</button>'+
+    '<label>模式</label><button class="vo-btn '+(m==='local'?"on":"ghost")+'" data-vact="pkMode" data-m="local">📱 本机同时 PK</button>'+
     '<button class="vo-btn '+(m==='net'?"on":"ghost")+'" data-vact="pkMode" data-m="net">🌐 多设备房间 PK</button>'+
     '<label style="margin-left:8px">人数</label><button class="vo-btn '+(cnt===2?"on":"ghost")+'" data-vact="pkCount" data-c="2">2 人</button>'+
     '<button class="vo-btn '+(cnt===3?"on":"ghost")+'" data-vact="pkCount" data-c="3">3 人</button></div>';
@@ -335,7 +391,7 @@ function vLobbyHTML(){
   h+='</div>';
   /* 英雄选择 */
   const need=pkNeed();
-  h+='<div class="vo-panel"><div class="vo-sub">▸ 选择英雄 · '+(m==='local'?'每位召唤师依次选择不同英雄（共 '+cnt+' 位）':'本设备选择 1 位英雄，其余玩家在各自设备选择')+'</div>';
+  h+='<div class="vo-panel"><div class="vo-sub">▸ 选择英雄 · '+(m==='local'?'为 '+cnt+' 位召唤师各选 1 位不同英雄，同屏同时开战':'本设备选择 1 位英雄，其余玩家在各自设备选择')+'</div>';
   h+='<div class="v-heroes">';
   HEROES.forEach(hero=>{
     const picked=(pk&&pk.heroes||[]).indexOf(hero.id);
@@ -362,7 +418,7 @@ function vLobbyHTML(){
   const ready=chosen.length>=need&&(m!=='net'||!!(pk&&pk.room));
   h+='<div class="v-opts-bar"><button class="vo-btn" data-vact="toSelect" '+(ready?'':'disabled')+'>▶ '+(m==='net'?'选择关卡并等待玩家':'选择关卡')+'</button>'+
     (!ready?'<span class="v-hint">'+(chosen.length<need?'先选择 '+(m==='net'?'1':'')+' 位英雄':(m==='net'?'请先创建或加入房间':''))+'</span>':'')+'</div></div>';
-  h+='<div class="vo-panel"><div class="v-hint">⚔ 对战规则：每位召唤师在同一关卡作答，但各自的词汇顺序随机打乱。<b style="color:#ff9a8a">每轮限时 7 分钟</b>，超时自动结束且不计入排名。结算时先筛选准确率 <b style="color:#f0c674">≥80%</b> 的召唤师，再按<b style="color:#f0c674">用时从短到长</b>排序，<b style="color:#f0c674">前两名</b>解锁下一关。规则见《英语学习台·完整部署指令手册》12.3。</div></div>';
+  h+='<div class="vo-panel"><div class="v-hint">⚔ 对战规则：每位召唤师在同一关卡作答，但各自的词汇顺序随机打乱。<b style="color:#ff9a8a">每轮限时 8 分钟</b>，超时自动结束且不计入排名；<b style="color:#ff9a8a">同一单词累计答错 2 次，随机追加 1 个单词</b>（防作弊）。结算时先筛选准确率 <b style="color:#f0c674">≥80%</b> 的召唤师，再按<b style="color:#f0c674">用时从短到长</b>排序，<b style="color:#f0c674">前两名</b>解锁下一关。规则见《英语学习台·完整部署指令手册》12.3。</div></div>';
   return h;
 }
 function vSelectHTML(){
@@ -384,7 +440,7 @@ function vBriefHTML(){
   let h=vTitleHTML()+'<div class="vo-panel"><div style="display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px">'+
     '<span class="vo-badge">'+u.en+'</span>'+(b?' <span class="vo-badge g">最佳 '+b+'</span>':'')+
     '<button class="vo-btn ghost" data-vact="backSelect" style="margin-left:auto;padding:6px 12px;font-size:12px">◀ 返回</button></div>'+
-    '<div class="v-hint">本关 <b style="color:#8dff9a">'+u.words.length+'</b> 个目标。'+(isAdv?'将「搭配提示」与「正确答案」配对':'将英汉目标精准配对')+'；误判扣血。<b style="color:#ff9a8a">每轮限时 7 分钟</b>，超时自动结束、不计入排名。通关评级 S≥95% / A≥95% / B≥80% / 低于80% 打回。</div>'+
+    '<div class="v-hint">本关 <b style="color:#8dff9a">'+u.words.length+'</b> 个目标。'+(isAdv?'将「搭配提示」与「正确答案」配对':'将英汉目标精准配对')+'；误判扣血。<b style="color:#ff9a8a">每轮限时 8 分钟</b>，超时自动结束、不计入排名；同一单词错 2 次随机追加 1 个单词。通关评级 S≥95% / A≥95% / B≥80% / 低于80% 打回。</div>'+
     '<div class="v-opts-bar"><button class="vo-btn '+(vMode==="match"?"on":"ghost")+'" data-vact="mode" data-m="match">'+m1+'</button>'+
     '<button class="vo-btn '+(vMode==="audio"?"on":"ghost")+'" data-vact="mode" data-m="audio">'+m2+'</button>'+
     '<button class="vo-btn" data-vact="startPK">▶ 开始对战</button></div></div>';
@@ -394,40 +450,51 @@ function vBriefHTML(){
   return h;
 }
 function vReadyHTML(){
-  const me=pk.players[pk.cur],hero=heroOf(me.hero);
-  let h=vTitleHTML()+'<div class="vo-panel v-ready"><div class="av" style="background:'+hero.bg+'">'+hero.emoji+'</div>'+
-    '<div class="vo-sub">玩家 '+(pk.cur+1)+' / '+pk.count+' 就位</div><h3>'+hero.name+' · '+hero.skill+'</h3>'+
-    '<div class="v-hint" style="margin-bottom:14px">轮到你出战！本关词汇顺序已重新洗牌（词序代号 <b style="color:#f0c674">'+me.seed+'</b>）。<b style="color:#ff9a8a">每轮限时 7 分钟</b>，超时自动结束且不计入排名；准确率 ≥80% 且用时最短的前两名解锁下一关。</div>'+
-    '<button class="vo-btn" data-vact="goPlay">⚔ 开始战斗</button></div>';
+  let h=vTitleHTML()+'<div class="vo-panel v-ready"><div class="vo-sub">'+(pk.mode==='local'?'本机 '+pk.count+' 人同时就位':'玩家 '+(pk.cur+1)+' / '+pk.count+' 就位')+'</div>';
+  h+='<div class="v-simgrid" style="margin:12px 0">';
+  pk.players.forEach((p,i)=>{const hero=heroOf(p.hero);h+='<div class="v-simplayer"><div class="v-simhead"><div class="av" style="background:'+hero.bg+'">'+hero.emoji+'</div><div><b>玩家 '+(i+1)+' · '+hero.name+'</b><br><small>词序 '+esc(p.seed||'待生成')+' · '+hero.skill+'</small></div></div></div>'});
+  h+='</div><div class="v-hint" style="margin-bottom:14px">'+(pk.mode==='local'?'所有召唤师点击开始后<strong>同时出战</strong>，每人拥有独立题目、血量和倒计时，互不切换。':'轮到你出战！')+'<b style="color:#ff9a8a">每轮限时 8 分钟</b>，超时自动结束且不计入排名；同一单词错 2 次随机追加 1 个单词；准确率 ≥80% 且用时最短的前两名解锁下一关。</div>'+
+    '<button class="vo-btn" data-vact="goPlay">⚔ '+(pk.mode==='local'?'全员同时开始战斗':'开始战斗')+'</button></div>';
   return h;
 }
 function vPlayHTML(){
-  const u=VD()[vUnit],me=pk.players[pk.cur],hero=heroOf(me.hero);
-  let h=vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px"><div class="v-turnbar"><div class="av" style="background:'+hero.bg+'">'+hero.emoji+'</div>'+
+  if(isLocalSim()){
+    let h=vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px"><div class="v-hint">📱 本机 <b style="color:#ffd76a">'+pk.count+' 人同屏同时 PK</b>：点击各自分区作答；所有倒计时同步进行，先完成者等待其他人，全员完成后统一结算。</div><button class="vo-btn ghost" data-vact="abort" style="padding:6px 12px;font-size:12px">✕ 全员撤离</button></div><div class="v-simgrid">';
+    vsList.forEach((s,i)=>{h+=vSimPlayerHTML(i)});
+    return h+'</div>';
+  }
+  const me=pk.players[pk.cur],hero=heroOf(me.hero);
+  return vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px"><div class="v-turnbar"><div class="av" style="background:'+hero.bg+'">'+hero.emoji+'</div>'+
     '<b style="color:#ffd76a">玩家 '+(pk.cur+1)+' · '+hero.name+'</b><span class="v-meta">词序 '+me.seed+'</span>'+
     '<button class="vo-btn ghost" data-vact="abort" style="margin-left:auto;padding:6px 12px;font-size:12px">✕ 撤离</button></div>'+
     '<div class="v-hud" id="vhud">'+vHudHTML()+'</div></div>'+
     '<div class="vo-panel" id="vplay">'+(vMode==="match"?vMatchHTML():vAudioHTML())+'</div>';
-  return h;
 }
+function vSimPlayerHTML(i){
+  const old=vs;vs=vsList[i];simRenderIndex=i;
+  const p=pk.players[i],hero=heroOf(p.hero),body=vMode==="match"?vMatchHTML():vAudioHTML();
+  simRenderIndex=-1;vs=old;
+  return '<section class="v-simplayer '+(vsList[i].ended?'ended':'')+'" data-simplayer="'+i+'"><div class="v-simhead"><div class="av" style="background:'+hero.bg+'">'+hero.emoji+'</div><div><b>玩家 '+(i+1)+' · '+hero.name+'</b><br><small>词序 '+esc(p.seed)+' · '+hero.skill+'</small></div><span class="vo-badge '+(vsList[i].ended?'g':'')+'" style="margin-left:auto">'+(vsList[i].ended?'已完成':'作战中')+'</span></div><div class="v-hud" id="vhud-'+i+'">'+vSimHudHTML(i)+'</div><div class="v-simbody" id="vplay-'+i+'">'+body+'</div></section>';
+}
+function vSimHudHTML(i){const old=vs;vs=vsList[i];const h=vHudHTML();vs=old;return h}
 function vHudHTML(){
   const used=Math.max(0,Date.now()-vs.t0),left=Math.max(0,PK_TIME_MS-used),urgent=left<=60000;
   return '<div class="st"><small>HP</small><b>'+vs.hp+'</b></div><div class="v-hp"><i style="width:'+Math.max(0,vs.hp)+'%"></i><span>'+vs.hp+'</span></div>'+
     '<div class="st"><small>命中</small><b>'+vs.hit+'</b></div><div class="st combo"><small>连击</small><b>'+vs.combo+'</b></div>'+
-    '<div class="st" title="每轮限时 7 分钟，超时自动结束"><small>剩余</small><b style="'+(urgent?'color:#ff6b6b;animation:vblink 1s infinite':'')+'">'+vfmt(left)+'</b></div>'+
+    '<div class="st" title="每轮限时 8 分钟，超时自动结束"><small>剩余</small><b style="'+(urgent?'color:#ff6b6b;animation:vblink 1s infinite':'')+'">'+vfmt(left)+'</b></div>'+
     '<div class="st"><small>进度</small><b>'+Math.round(vs.done/vs.total*100)+'%</b></div>';
 }
 function vMatchHTML(){
   const lh=vVer==="adv"?"▸ 拓展提示":(vVer==="book"?"▸ 课本单词":"▸ 英文目标"),rh=vVer==="adv"?"▸ 派生链/短语释义":(vVer==="book"?"▸ 中文释义":"▸ 中文情报");
   let h='<div class="v-cols"><div class="v-col"><div class="v-head">'+lh+'</div>';
-  vs.wave.forEach(w=>{h+='<div class="v-tile en'+(vs.doneIds[w[0]]?" done":(vs.selEn===w[0]?" sel":""))+'" data-vact="en" data-w="'+esc(w[0])+'">'+esc(w[0])+(w[1]?' <span class="ph">['+esc(w[1])+']</span>':"")+'</div>'});
+  vs.wave.forEach(w=>{h+='<div class="v-tile en'+(vs.doneIds[w[0]]?" done":(vs.selEn===w[0]?" sel":""))+'" data-vact="en" data-pi="'+(isLocalSim()?simRenderIndex:-1)+'" data-w="'+esc(w[0])+'">'+esc(w[0])+(w[1]?' <span class="ph">['+esc(w[1])+']</span>':"")+'</div>'});
   h+='</div><div class="v-col"><div class="v-head">'+rh+'</div>';
-  vs.waveCn.forEach(w=>{h+='<div class="v-tile'+(vs.doneIds[w[0]]?" done":"")+'" data-vact="cn" data-w="'+esc(w[0])+'">'+esc(w[2])+'</div>'});
+  vs.waveCn.forEach(w=>{h+='<div class="v-tile'+(vs.doneIds[w[0]]?" done":"")+'" data-vact="cn" data-pi="'+(isLocalSim()?simRenderIndex:-1)+'" data-w="'+esc(w[0])+'">'+esc(w[2])+'</div>'});
   return h+'</div></div>';
 }
 function vAudioHTML(){
-  let h='<div style="text-align:center;padding:8px 0"><div class="v-speaker" data-vact="spk">🔊</div><div class="v-meta" style="margin-top:8px">点喇叭播放 · '+(vVer==="adv"?"听音选派生":"听音辨义")+'</div></div><div class="v-opts">';
-  vs.q.opts.forEach(w=>{h+='<div class="v-opt'+(vs.q.answered?(w[0]===vs.q.item[0]?" good":(vs.q.picked===w[0]?" bad":"")):"")+'" data-vact="opt" data-w="'+esc(w[0])+'">'+esc(w[2])+'</div>'});
+  let h='<div style="text-align:center;padding:8px 0"><div class="v-speaker" data-vact="spk" data-pi="'+(isLocalSim()?simRenderIndex:-1)+'">🔊</div><div class="v-meta" style="margin-top:8px">点喇叭播放 · '+(vVer==="adv"?"听音选派生":"听音辨义")+'</div></div><div class="v-opts">';
+  vs.q.opts.forEach(w=>{h+='<div class="v-opt'+(vs.q.answered?(w[0]===vs.q.item[0]?" good":(vs.q.picked===w[0]?" bad":"")):"")+'" data-vact="opt" data-pi="'+(isLocalSim()?simRenderIndex:-1)+'" data-w="'+esc(w[0])+'">'+esc(w[2])+'</div>'});
   return h+'</div>';
 }
 function meRow(p,i){
@@ -442,7 +509,7 @@ function vInterimHTML(){
   let h=vTitleHTML()+'<div class="vo-panel"><div class="vo-sub">▸ 本局战报 · 玩家 '+(pk.cur+1)+'</div>'+
     '<div style="text-align:center;margin-bottom:10px"><div style="font-size:44px">'+hero.emoji+'</div><h3 style="color:#ffd76a;margin:4px 0">'+hero.name+'</h3></div>'+
     '<div class="v-stats" style="text-align:center">准确率 <b>'+me.acc+'%</b> ｜ 用时 <b>'+vfmt(me.timeMs)+'</b> ｜ 命中 <b>'+me.hit+'/'+me.total+'</b> ｜ 词序 <b>'+me.seed+'</b></div>';
-  if(me.timeout)h+='<div class="v-unlock" style="border-color:#ff6b6b;color:#ffb0a5">⏰ 本轮用时达到 7 分钟上限，已自动结束，本轮不计入排名。</div>';
+  if(me.timeout)h+='<div class="v-unlock" style="border-color:#ff6b6b;color:#ffb0a5">⏰ 本轮用时达到 8 分钟上限，已自动结束，本轮不计入排名。</div>';
   if(pk.mode==='net'){
     h+='<div class="v-unlock">'+(me.timeout?'⏰ 超时成绩已提交，无法参与排名':(ok?'✅ 成绩已提交，等待其他召唤师…':'⚠ 准确率未达 80%，已提交但无法参与排名'))+'</div>';
     const rs=pk.roomData&&pk.roomData.players?pk.roomData.players:[];
@@ -456,7 +523,22 @@ function vInterimHTML(){
 }
 function vResultHTML(){
   const r=pkRanking(),me=pk.mode==='net'?pk.players[pk.mySlot||0]:pk.players[0];
-  let h=vTitleHTML()+'<div class="vo-panel"><div class="vo-sub">▸ 最终战绩 · 前两名解锁下一关</div><div class="v-podium">';
+  let h=vTitleHTML()+'<div class="vo-panel"><div class="vo-sub">▸ 最终战绩 · 前两名解锁下一关</div>';
+  /* 获胜英雄登场：显示英雄名称、技能名与各自的标志性光环动画 */
+  if(r.winners.length){
+    h+='<div class="v-winners">';
+    r.winners.forEach((p,i)=>{
+      const hero=heroOf(p.hero);
+      h+='<div class="v-winner '+(i?'runner':'')+' hero-'+hero.id+'" style="--fx1:'+hero.fx[0]+';--fx2:'+hero.fx[1]+'">'+
+        '<div class="fx-ring"></div><div class="fx-ring r2"></div>'+
+        '<i class="spark s1"></i><i class="spark s2"></i><i class="spark s3"></i><i class="spark s4"></i>'+
+        '<div class="w-rank">'+(i?'🥈 亚军英雄':'👑 冠军英雄')+'</div>'+
+        '<div class="w-emoji">'+hero.emoji+'</div><div class="w-name">'+hero.name+'</div>'+
+        '<div class="w-skill">标志技能 · '+hero.skill+'</div><div class="w-player">'+esc(p.name||'玩家')+'</div></div>';
+    });
+    h+='</div>';
+  }
+  h+='<div class="v-podium">';
   const order=[r.qualified[1],r.qualified[0],r.qualified[2]];
   [1,0,2].forEach((qi,idx)=>{
     const p=order[idx],cls=['p2','p1','p3'][idx];
@@ -477,18 +559,30 @@ function vResultHTML(){
 }
 
 /* ---------- 战斗引擎 ---------- */
+function freshBattle(seed){const u=VD()[vUnit];return {hp:100,score:0,combo:0,bestCombo:0,hit:0,miss:0,done:0,total:u.words.length,queue:shuffle(u.words),wave:[],waveCn:[],doneIds:{},wordMiss:{},selEn:null,q:null,t0:Date.now(),seed:seed,ended:false,timeout:false}}
 function vStart(){
-  const u=VD()[vUnit],me=pk.players[pk.cur];
-  me.seed=seedCode();
-  vs={hp:100,score:0,combo:0,bestCombo:0,hit:0,miss:0,done:0,total:u.words.length,queue:shuffle(u.words),wave:[],waveCn:[],doneIds:{},selEn:null,q:null,t0:Date.now(),seed:me.seed,ended:false};
-  vPhase="play";stopVTimer();
+  stopVTimer();
+  if(pk.mode==='local'){
+    const t0=Date.now();
+    vsList=pk.players.map(p=>{p.seed=seedCode();const s=freshBattle(p.seed);s.t0=t0;return s});
+    vs=vsList[0];vPhase="play";
+    vsList.forEach((s,i)=>{vs=s;if(vMode==="match")vNextWave();else vNextQ()});
+  }else{
+    vsList=null;const me=pk.players[pk.cur];me.seed=seedCode();vs=freshBattle(me.seed);vPhase="play";
+    if(vMode==="match")vNextWave();else vNextQ();
+  }
   vTimer=setInterval(()=>{
-    if(vPhase!=="play"||!vs||vs.ended)return;
-    if(Date.now()-vs.t0>=PK_TIME_MS){vEnd(false,true);return}
-    const el=$("#vhud");if(el)el.innerHTML=vHudHTML();
+    if(vPhase!=="play")return;
+    if(isLocalSim()){
+      vsList.forEach((s,i)=>{if(!s.ended&&Date.now()-s.t0>=PK_TIME_MS)vEnd(false,true,i)});
+      vsList.forEach((s,i)=>{const el=$("#vhud-"+i);if(el)el.innerHTML=vSimHudHTML(i)});
+    }else{
+      if(!vs||vs.ended)return;
+      if(Date.now()-vs.t0>=PK_TIME_MS){vEnd(false,true);return}
+      const el=$("#vhud");if(el)el.innerHTML=vHudHTML();
+    }
   },500);
-  if(vMode==="match")vNextWave();else vNextQ();
-  render();
+  render();window.scrollTo(0,0);
 }
 function vNextWave(){
   if(vs.done>=vs.total)return vEnd(true);
@@ -497,19 +591,41 @@ function vNextWave(){
   while(pick.length<8&&rest.length)pick.push(rest.shift());
   vs.wave=pick;vs.waveCn=shuffle(vs.wave);vs.queue=rest;vs.selEn=null;vPaint();
 }
-function vPaint(){const hud=$("#vhud"),pl=$("#vplay");if(hud)hud.innerHTML=vHudHTML();if(pl)pl.innerHTML=vMode==="match"?vMatchHTML():vAudioHTML()}
-function vPickEn(id){if(vs.doneIds[id])return;vs.selEn=id;vSpeak(id);vBeep(700,.05);vPaint()}
+function vPaint(){
+  if(isLocalSim()){
+    const i=vsList.indexOf(vs),hud=$("#vhud-"+i),pl=$("#vplay-"+i);
+    if(hud)hud.innerHTML=vHudHTML();if(pl){simRenderIndex=i;pl.innerHTML=vMode==="match"?vMatchHTML():vAudioHTML();simRenderIndex=-1}return;
+  }
+  const hud=$("#vhud"),pl=$("#vplay");if(hud)hud.innerHTML=vHudHTML();if(pl)pl.innerHTML=vMode==="match"?vMatchHTML():vAudioHTML();
+}
+/* 防作弊：同一单词累计答错 2 次，随机追加 1 个未完成单词 */
+function vPenaltyWord(word){
+  if(!vs||!word)return;
+  vs.wordMiss=vs.wordMiss||{};
+  const n=(vs.wordMiss[word]||0)+1;vs.wordMiss[word]=n;
+  if(n!==2)return;
+  const all=VD()[vUnit].words,used=new Set([...vs.queue,...vs.wave].map(w=>w[0]));
+  let pool=all.filter(w=>!vs.doneIds[w[0]]&&!used.has(w[0]));
+  if(!pool.length)pool=all.filter(w=>!vs.doneIds[w[0]]);
+  if(!pool.length)pool=all;
+  const extra=pool[Math.floor(Math.random()*pool.length)];
+  vs.queue.push(extra);vs.total++;
+  toast('⚠ 同一单词错 2 次，随机增加 1 个单词：'+extra[0]);
+}
+function vPickEn(id){if(vs.ended||vs.doneIds[id])return;vs.selEn=id;vSpeak(id);vBeep(700,.05);vPaint()}
 function vPickCn(id){
-  if(!vs.selEn||vs.doneIds[id])return;
+  if(vs.ended||!vs.selEn||vs.doneIds[id])return;
+  const battle=vs,simI=isLocalSim()?vsList.indexOf(vs):-1;
   if(id===vs.selEn){
     vs.doneIds[id]=true;vs.hit++;recordHit();vs.combo++;vs.bestCombo=Math.max(vs.bestCombo,vs.combo);
     const gain=100+(vs.combo-1)*20;vs.score+=gain;vs.done++;vGood();speakEn(id);toast("✔ 已消灭 ["+id+"] +"+gain);vs.selEn=null;
-    setTimeout(()=>{if(vs.done>=vs.total)vEnd(true);else if(!vs.wave.some(x=>!vs.doneIds[x[0]]))vNextWave();else vPaint()},350);
+    setTimeout(()=>{vs=battle;if(vs.ended)return;if(vs.done>=vs.total)vEnd(true,false,simI);else if(!vs.wave.some(x=>!vs.doneIds[x[0]]))vNextWave();else vPaint()},350);
   }else{
-    vs.miss++;recordMiss(vs.selEn);vs.combo=0;vs.hp-=15;const bad1=vs.selEn;vs.selEn=null;vs._err={en:bad1,cn:id};vBad();vPaint();
-    const en1=document.querySelector('[data-vact="en"][data-w="'+CSS.escape(bad1)+'"]'),cn1=document.querySelector('[data-vact="cn"][data-w="'+CSS.escape(id)+'"]');
+    vs.miss++;recordMiss(vs.selEn);vPenaltyWord(vs.selEn);vs.combo=0;vs.hp-=15;const bad1=vs.selEn;vs.selEn=null;vs._err={en:bad1,cn:id};vBad();vPaint();
+    const root=isLocalSim()?document.querySelector('[data-simplayer="'+simI+'"]'):document;
+    const en1=root.querySelector('[data-vact="en"][data-w="'+CSS.escape(bad1)+'"]'),cn1=root.querySelector('[data-vact="cn"][data-w="'+CSS.escape(id)+'"]');
     if(en1)en1.classList.add("err");if(cn1)cn1.classList.add("err");
-    setTimeout(()=>{vs._err=null;if(vs.hp<=0)vEnd(false);else vPaint()},380);
+    setTimeout(()=>{vs=battle;if(vs.ended)return;vs._err=null;if(vs.hp<=0)vEnd(false,false,simI);else vPaint()},380);
     const hud=$("#vhud");if(hud)hud.innerHTML=vHudHTML();toast("✖ 配对失败 -15 HP");
   }
 }
@@ -518,16 +634,34 @@ function vNextQ(){
   const u=VD()[vUnit],item=u.words[Math.floor(Math.random()*u.words.length)];
   const wrong=shuffle(u.words.filter(w=>w[0]!==item[0])).slice(0,3);
   vs.q={item:item,opts:shuffle([item].concat(wrong)),answered:false,picked:null};
-  vPaint();setTimeout(()=>vSpeak(item[0]),250);
+  vPaint();if(!isLocalSim())setTimeout(()=>vSpeak(item[0]),250); // 同屏多人不自动抢播，由各玩家点自己的喇叭
 }
 function vPickOpt(id){
-  if(vs.q.answered)return;
+  if(vs.ended||vs.q.answered)return;
+  const battle=vs,simI=isLocalSim()?vsList.indexOf(vs):-1;
   vs.q.answered=true;vs.q.picked=id;
   if(id===vs.q.item[0]){vs.hit++;recordHit();vs.combo++;vs.bestCombo=Math.max(vs.bestCombo,vs.combo);vs.score+=120+vs.combo*20;vs.done++;vGood();toast("✔ 命中目标 ["+vs.q.item[0]+"]")}
-  else{vs.miss++;recordMiss(vs.q.item[0]);vs.combo=0;vs.hp-=15;vBad();toast("✖ 误击！目标为 ["+vs.q.item[0]+"]")}
-  vPaint();setTimeout(()=>{if(vs.hp<=0)vEnd(false);else if(vs.done>=vs.total)vEnd(true);else vNextQ()},vs.q.picked!==vs.q.item[0]?1100:650);
+  else{vs.miss++;recordMiss(vs.q.item[0]);vPenaltyWord(vs.q.item[0]);vs.combo=0;vs.hp-=15;vBad();toast("✖ 误击！目标为 ["+vs.q.item[0]+"]")}
+  vPaint();setTimeout(()=>{vs=battle;if(vs.ended)return;if(vs.hp<=0)vEnd(false,false,simI);else if(vs.done>=vs.total)vEnd(true,false,simI);else vNextQ()},battle.q.picked!==battle.q.item[0]?1100:650);
 }
-function vEnd(win,timedOut){
+function vEnd(win,timedOut,simIndex){
+  if(isLocalSim()){
+    const i=Number.isInteger(simIndex)?simIndex:vsList.indexOf(vs),s=vsList[i];
+    if(!s||s.ended)return;s.ended=true;s.timeout=!!timedOut;
+    const to=!!timedOut;if(to)win=false;
+    const elapsed=Math.min(Date.now()-s.t0,PK_TIME_MS),acc=s.hit+s.miss?Math.round(s.hit/(s.hit+s.miss)*100):0;
+    Object.assign(pk.players[i],{acc:acc,timeMs:elapsed,hit:s.hit,miss:s.miss,done:s.done,total:s.total,win:win,timeout:to,combo:s.bestCombo,seed:s.seed});
+    if(to)toast('⏰ 玩家 '+(i+1)+' 超时，本轮不计入排名');
+    if(vsList.every(x=>x.ended)){
+      stopVTimer();pk.justDone=0;pkFinalize();return;
+    }else{
+      const card=document.querySelector('[data-simplayer="'+i+'"]'),hud=$("#vhud-"+i);
+      if(card)card.classList.add("ended");if(hud)hud.innerHTML=vSimHudHTML(i);
+      const badge=card&&card.querySelector(".vo-badge");if(badge){badge.textContent="已完成";badge.className="vo-badge g"}
+      save();
+    }
+    return;
+  }
   if(vs&&vs.ended)return; // 防止超时与手动结束重复触发
   if(vs)vs.ended=true;
   stopVTimer();
@@ -538,11 +672,12 @@ function vEnd(win,timedOut){
   const me=pk.players[pk.cur];
   Object.assign(me,{acc:acc,timeMs:elapsed,hit:vs.hit,miss:vs.miss,done:vs.done,total:vs.total,win:win,timeout:to,combo:vs.bestCombo,seed:vs.seed});
   pk.justDone=pk.cur;vPhase="interim";
-  if(to)toast('⏰ 时间到！本轮超过 7 分钟，自动结束（本轮不计入排名）');
+  if(to)toast('⏰ 时间到！本轮超过 8 分钟，自动结束（本轮不计入排名）');
   if(pk.mode==='net'){pk.submitting=true;pkRoomSubmit().then(()=>{pk.submitting=false;render();pkRoomPoll()}).catch(()=>{pk.submitting=false;render()})}
   save();render();window.scrollTo(0,0);
 }
 function pkFinalize(){
+  if(vPhase==='result')return; // 防止重复结算与重复发奖
   stopVTimer();
   const r=pkRanking(),v=vocab();
   /* 本机模式：三个玩家同属一个学生，取最佳者；房间模式：仅当自己在前两名才发奖 */
@@ -550,6 +685,7 @@ function pkFinalize(){
   const mySid=me&&me.sid;
   const iWin=pk.mode==='local'?r.winners.length>=2:(me&&r.winners.some(w=>w.sid===mySid));
   if(r.winners.length>=2){
+    playWinSfx();
     if(iWin){
       const mine=pk.mode==='local'?r.winners[0]:me;
       if(mine.acc>vUnitAcc(v,vUnit))v.bestAcc[vUnit]=mine.acc;
@@ -573,6 +709,10 @@ function stopVTimer(){if(vTimer){clearInterval(vTimer);vTimer=null}}
 /* ---------- 动作分发 ---------- */
 function vocabAction(el){
   const a=el.dataset.vact;
+  if(isLocalSim()&&['en','cn','spk','opt'].includes(a)){
+    const i=Number(el.dataset.pi);if(!Number.isInteger(i)||!vsList[i]||vsList[i].ended)return;
+    vs=vsList[i];
+  }
   if(a==="ver"){if(el.dataset.v!==vVer){vVer=el.dataset.v;vPhase="lobby";vBeep(600,.05);render();window.scrollTo(0,0)}}
   else if(a==="pkMode"){const md=el.dataset.m;if(!pk||pk.mode!==md){pkNew(md,(pk&&pk.count)||3);if(md==='net'&&!state.identity){toast('请先在数据页填写姓名和学号');openIdentityModal&&openIdentityModal()}}render()}
   else if(a==="pkCount"){const c=parseInt(el.dataset.c,10);if(pk){pk.count=c;pk.heroes=pk.heroes.slice(0,c);pk.players=[];if(pk.mySlot>=c)pk.mySlot=0}render()}
@@ -681,7 +821,7 @@ function vocabAction(el){
 window.viewVocab=viewVocab;
 window.vocabAction=vocabAction;
 window._vdbg={VERKEYS:VERKEYS,vocab:vocab,vEnd:vEnd,vStart:vStart,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,
-  HEROES:HEROES,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS};
+  HEROES:HEROES,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m}};
 if(!state.vocab)save();
 if(activeTab==="vocab")render();
 })();
