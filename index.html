@@ -199,6 +199,13 @@ details[open] summary{margin-bottom:10px}
 .stu-row:active{background:#fafbff}
 .stu-meta{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--sub);margin-top:6px}
 .sort-btn{border:0;background:transparent;color:var(--primary);font-size:11px;cursor:pointer;font-family:inherit;padding:2px 4px}
+.cls-chip{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer;font-family:inherit;line-height:1.3}
+.cls-chip b{font-weight:800;color:var(--primary);margin-left:2px}
+.cls-chip.on{border-color:var(--primary);background:var(--soft);color:var(--primary);font-weight:700}
+.org-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px dashed var(--line);flex-wrap:wrap}
+.org-row:last-child{border-bottom:0}
+.org-row>button{padding:3px 8px;font-size:11px}
+.org-chips{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-start;margin-top:6px}
 .import-area{width:100%;min-height:120px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px;font-family:monospace;resize:vertical}
 .exp-row{padding:10px 0;border-bottom:1px dashed var(--line)}
 .exp-row:last-child{border-bottom:0}
@@ -738,6 +745,7 @@ async function cloudPull(){
       cur.lastActive=r.updated_at||cur.lastActive;
       state.roster[sid]=cur;n++;
     });
+    Object.keys(state.roster).forEach(sid=>{const cid=classOf(sid);if(cid&&state.roster[sid]&&state.roster[sid].identity)state.roster[sid].identity.class=cid});
     cloudState='on';
     try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
     return n;
@@ -751,16 +759,126 @@ function loadTeacherAuth(){try{return localStorage.getItem(TEACHER_AUTH_KEY)==='
 const TEACHER_ACCT_KEY='engHub_teacher_acct';
 function teacherAcctPhone(){try{return JSON.parse(localStorage.getItem(TEACHER_ACCT_KEY)||'""')||''}catch(e){return ''}}
 function saveTeacherAcct(phone){try{localStorage.setItem(TEACHER_ACCT_KEY,JSON.stringify(phone))}catch(e){}}
+/* ======================= 组织架构：班级 / 教师 / 管理员 =======================
+   配置保存在本机（与教师账号同一机制）：班级列表、教师账号与班级授权、学生分班表。
+   学生学习数据仍以云端 students 表为准，班级是教师/管理员侧的归属标签。 */
+const ORG_KEY = 'engHub_org_v1';
+function defOrg(){return{classes:[],teachers:[],studentClass:{},admin:{acct:'admin',pin:'admin888'}}}
+function loadOrg(){
+  try{
+    const raw=JSON.parse(localStorage.getItem(ORG_KEY)||'null')||{},d=defOrg();
+    raw.classes=Array.isArray(raw.classes)?raw.classes:d.classes;
+    raw.teachers=Array.isArray(raw.teachers)?raw.teachers:d.teachers;
+    raw.studentClass=(raw.studentClass&&typeof raw.studentClass==='object')?raw.studentClass:{};
+    raw.admin=(raw.admin&&raw.admin.acct)?raw.admin:d.admin;
+    return raw;
+  }catch(e){return defOrg()}
+}
+let ORG=loadOrg();
+function saveOrg(){try{localStorage.setItem(ORG_KEY,JSON.stringify(ORG))}catch(e){}}
+function newCid(){return 'c'+Date.now().toString(36)+Math.floor(Math.random()*900+100)}
+function classById(id){return (ORG.classes||[]).find(c=>c.id===id)||null}
+function className(id){const c=classById(id);return c?c.name:''}
+/* 学生所属班级：优先本机分班表，其次学生端上报的班级；不认识的班级一律视为未分班（保证可见） */
+function classOf(sid){
+  const m=ORG.studentClass&&ORG.studentClass[sid];
+  if(m&&classById(m))return m;
+  const r=state.roster[sid],c=(r&&r.identity&&r.identity.class)||'';
+  return c&&classById(c)?c:'';
+}
+function classLabelOf(sid){return className(classOf(sid))||'未分班'}
+function setStudentClass(sid,cid){
+  if(!sid)return false;
+  if(cid)ORG.studentClass[sid]=cid;else delete ORG.studentClass[sid];
+  const r=state.roster[sid];
+  if(r)r.identity=Object.assign({},r.identity||{},{sid:sid,class:cid||''});
+  saveOrg();
+  try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
+  return true;
+}
+function assignClassBulk(cid,prefix,force){
+  let n=0;
+  Object.keys(state.roster).forEach(sid=>{
+    if(badKey(sid)||sid.indexOf('pkroom_')===0)return;
+    const r=state.roster[sid];if(!r||!r.identity)return;
+    if(prefix&&String(sid).indexOf(prefix)!==0)return;
+    if(classOf(sid)&&!force)return;
+    ORG.studentClass[sid]=cid;
+    r.identity=Object.assign({},r.identity,{sid:sid,class:cid});
+    n++;
+  });
+  saveOrg();
+  try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
+  return n;
+}
+function syncRosterIdentityClass(){
+  Object.keys(state.roster).forEach(sid=>{const r=state.roster[sid];if(r&&r.identity)r.identity=Object.assign({},r.identity,{sid:sid,class:classOf(sid)})});
+  try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
+}
+function classesForTeacher(t){return (t&&Array.isArray(t.classes))?t.classes:[]}
+function currentTeacher(){const p=teacherAcctPhone();return (ORG.teachers||[]).find(t=>t.phone===p)||null}
+function teacherName(){const t=currentTeacher();return (t&&t.name)||'教师'}
+function teacherClassIds(){if(adminAuthed)return ORG.classes.map(c=>c.id);const t=currentTeacher();return t?classesForTeacher(t):[]}
+function staffAuthed(){return !!(teacherAuthed||adminAuthed)}
+function canSeeSid(sid){
+  if(adminAuthed)return true;
+  const cid=classOf(sid);
+  if(!cid)return true;               /* 未分班学生所有教师可见，便于先认领再分班 */
+  return teacherClassIds().indexOf(cid)>=0;
+}
+let classFilter='all';               /* all | none | 班级 id */
+function roleStudents(){
+  return Object.keys(state.roster)
+    .filter(sid=>!badKey(sid)&&sid.indexOf('pkroom_')!==0)
+    .map(sid=>({sid:sid,s:state.roster[sid]}))
+    .filter(o=>o.s&&o.s.identity&&canSeeSid(o.sid));
+}
+function visibleRoster(){
+  const base=roleStudents();
+  return base.filter(o=>classFilter==='all'||(classFilter==='none'?!classOf(o.sid):classOf(o.sid)===classFilter)).map(o=>o.s);
+}
+function classBarHTML(){
+  if(!staffAuthed())return '';
+  const base=roleStudents();
+  const mine=adminAuthed?ORG.classes:ORG.classes.filter(c=>teacherClassIds().indexOf(c.id)>=0);
+  const chip=(id,label,n)=>'<button class="cls-chip'+(classFilter===id?' on':'')+'" data-classfilter="'+esc(id)+'">'+esc(label)+' <b>'+n+'</b></button>';
+  let h='<div class="card" style="padding:10px 12px"><div class="row" style="flex-wrap:wrap;gap:6px;align-items:center"><div style="font-size:13px;font-weight:700">🏷 班级栏</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-left:auto">';
+  h+=chip('all','全部',base.length)+chip('none','未分班',base.filter(o=>!classOf(o.sid)).length);
+  mine.forEach(c=>{h+=chip(c.id,c.name,base.filter(o=>classOf(o.sid)===c.id).length)});
+  h+='</div></div>';
+  if(!mine.length&&!adminAuthed)h+='<div class="hint" style="margin-top:6px">你还没有被分配班级，请联系管理员在「班级与教师管理」中为你勾选班级；未分班学生默认可管理。</div>';
+  else if(!ORG.classes.length&&adminAuthed)h+='<div class="hint" style="margin-top:6px">还没有班级，请在下方「班级与教师管理」中新建班级并批量分班。</div>';
+  h+='</div>';
+  return h;
+}
 function teacherLoginTry(phone,pin){
   if(!/^\d{11}$/.test(phone)){toast('账号或密码不正确');return false}
   const reg=teacherAcctPhone();
-  if(reg&&phone!==reg){toast('账号或密码不正确');return false}
-  if(pin!==phone.slice(-6)){toast('账号或密码不正确');return false}
-  if(!reg){saveTeacherAcct(phone);toast('教师账号已注册：'+phone.slice(0,3)+'****'+phone.slice(7))}
+  let t=(ORG.teachers||[]).find(x=>x.phone===phone);
+  if(!t){
+    if((ORG.teachers||[]).length){toast('该教师账号未开通，请联系管理员');return false}
+    if(reg&&phone!==reg){toast('账号或密码不正确');return false}
+    if(pin!==phone.slice(-6)){toast('账号或密码不正确');return false}
+    t={phone:phone,name:'教师',pin:phone.slice(-6),classes:ORG.classes.map(c=>c.id)};
+    ORG.teachers.push(t);saveOrg();
+    toast('教师账号已创建，并已关联全部现有班级');
+  }else if(String(t.pin||phone.slice(-6))!==String(pin)){
+    toast('账号或密码不正确');return false;
+  }
+  saveTeacherAcct(phone);classFilter='all';
   return true;
 }
+function adminLoginTry(acct,pin){
+  const a=ORG.admin||{};
+  if(String(acct||'')!==String(a.acct||'')||String(pin||'')!==String(a.pin||'')){toast('管理员账号或密码不正确');return false}
+  return true;
+}
+const ADMIN_AUTH_KEY='engHub_admin_auth';
+function loadAdminAuth(){try{const o=JSON.parse(localStorage.getItem(ADMIN_AUTH_KEY)||'null');return !!(o&&o.ok)}catch(e){return false}}
+function setAdminAuth(v){adminAuthed=!!v;try{localStorage.setItem(ADMIN_AUTH_KEY,JSON.stringify({ok:!!v,at:Date.now()}))}catch(e){}}
 function setTeacherAuth(v){teacherAuthed=v;window.__teacherAuth=v?'1':'0';try{localStorage.setItem(TEACHER_AUTH_KEY,v?'1':'0')}catch(e){}}
 let teacherAuthed=loadTeacherAuth(),teacherQuery='',teacherSort='points',weekOffset=0;window.__teacherAuth=teacherAuthed?'1':'0';
+let adminAuthed=loadAdminAuth();window.__adminAuth=adminAuthed?'1':'0';
 let summaryFilter='all',summaryQuiz=false;
 let practiceState={articleId:null,type:'grammar',submitted:false,result:null,user:{}};
 let teacherAnsOpen=false;/* 教师答案卡开关（学生端不渲染按钮） */
@@ -842,7 +960,7 @@ function myAssignment(){
 }
 /* 练习关卡：当天专属题按顺序解锁，上一关准确率 ≥80% 才开放下一关 */
 function practiceAccOf(k,id){const d=state.daily[k];return d&&d.practiceAcc?(d.practiceAcc[id]||0):0}
-function practiceUnlocked(list,i){if(teacherAuthed)return true;if(i===0)return true;const prev=list[i-1];return prev?practiceAccOf(today(),prev.id)>=80:true}
+function practiceUnlocked(list,i){if(staffAuthed())return true;if(i===0)return true;const prev=list[i-1];return prev?practiceAccOf(today(),prev.id)>=80:true}
 function qFailsOf(aid,qk){const d=state.daily[today()];const m=d&&d.practiceQFails&&d.practiceQFails[aid];return (m&&m[qk])||0}
 function practiceSwappedTo(id){const d=state.daily[today()];return (d&&d.practiceSwap&&d.practiceSwap[id])||null}
 
@@ -864,11 +982,11 @@ function checkBadges(){
 /* ======================= 各模块渲染 ======================= */
 function render(){
   $('#headerPoints').textContent=state.points;
-  $('#idSwitch').textContent='🏠 '+(state.identity?('👤 '+String(state.identity.name||'').slice(0,4)):(teacherAuthed?'👩‍🏫':'身份'));
+  $('#idSwitch').textContent='🏠 '+(state.identity?('👤 '+String(state.identity.name||'').slice(0,4)):(adminAuthed?'🛡':(teacherAuthed?'👩‍🏫':'身份')));
   $('#idSwitch').title=state.identity?('返回首页 · 当前：'+state.identity.name+' · '+state.identity.sid):(teacherAuthed?'返回首页 · 当前：教师身份':'返回首页 · 选择身份登录');
-  $('#teacherTopBtn').textContent=teacherAuthed?'👩‍🏫 教师中心':'🧑‍🏫 教师登录';
+  $('#teacherTopBtn').textContent=adminAuthed?'🛡 管理员':(teacherAuthed?'👩‍🏫 教师中心':'🧑‍🏫 教师登录');
   $('#teacherTopBtn').title=teacherAuthed?'当前：教师身份已登录（点击管理）':'教师登录';
-  $('#headerSub').textContent=activeTab==='teacher'?('👩‍🏫 教师模式'):(state.identity?('👤 '+state.identity.name):(teacherAuthed?'👩‍🏫 教师模式':'高考英语 · 每日进阶'));
+  $('#headerSub').textContent=activeTab==='teacher'?(adminAuthed?'🛡 管理员模式':('👩‍🏫 教师模式'+(teacherAuthed?(' · '+teacherName()):''))):(state.identity?('👤 '+state.identity.name):(staffAuthed()?'👩‍🏫 教师模式':'高考英语 · 每日进阶'));
   document.querySelectorAll('#tabbar button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
   const m=$('#main');
   if(activeTab==='course')m.innerHTML=viewCourse();
@@ -876,7 +994,7 @@ function render(){
   else if(activeTab==='practice')m.innerHTML=viewPractice();
   else if(activeTab==='summary')m.innerHTML=viewSummary();
   else if(activeTab==='dashboard')m.innerHTML=viewDashboard();
-  else if(activeTab==='teacher'){m.innerHTML=viewTeacher();if(teacherAuthed&&cloudReady()&&!window._autoPulled){window._autoPulled=true;cloudPull().then(n=>{if(n>=0)render()})}}
+  else if(activeTab==='teacher'){m.innerHTML=viewTeacher();if(staffAuthed()&&cloudReady()&&!window._autoPulled){window._autoPulled=true;cloudPull().then(n=>{if(n>=0)render()})}}
   else if(activeTab==='vocab')m.innerHTML=viewVocab();
   else m.innerHTML=viewPoints();
 }
@@ -943,7 +1061,7 @@ function viewPractice(){
   else if(ty==='cloze')h+=renderCloze(a);
   else h+=renderReading(a);
   h+='</div>';
-  if(teacherAuthed)h+='<button class="btn ghost" data-tans="1" style="width:100%;padding:11px;margin-top:10px">🔑 '+(teacherAnsOpen?'隐藏教师答案':'教师查看答案')+'（学生端无此按钮）</button>'+(teacherAnsOpen?teacherAnswersHTML(a,ty):'');
+  if(staffAuthed())h+='<button class="btn ghost" data-tans="1" style="width:100%;padding:11px;margin-top:10px">🔑 '+(teacherAnsOpen?'隐藏教师答案':'教师查看答案')+'（学生端无此按钮）</button>'+(teacherAnsOpen?teacherAnswersHTML(a,ty):'');
   if(practiceState.submitted)h+=renderExplanations(a,ty);
   if(!practiceState.submitted)h+='<button class="btn primary" id="submitPractice" style="width:100%;padding:13px">提交答案 · 自动对答案并解析（≥80% 通过）</button>';
   else h+='<button class="btn '+(practiceState.result&&practiceState.result.passed?'ghost':'primary')+'" id="resetPractice" style="width:100%;padding:12px">'+(practiceState.result&&practiceState.result.passed?'再做一篇 / 换题':(practiceState.result&&practiceState.result.swapped?'▶ 开始新文章':'🔄 立即重做本关（需 ≥80% 通过）'))+'</button>';
@@ -1247,9 +1365,10 @@ function openDetail(type,val){
 
 function viewPoints(){
   let h='<div class="hero-points"><div style="font-size:13px;opacity:.9">我的积分</div><div class="n">'+state.points+'</div><div style="font-size:12px;opacity:.9">累计获得 '+state.totalEarned+' 积分</div></div>';
-  if(teacherAuthed){
+  if(staffAuthed()){
+    h+=classBarHTML();
     const VP={S:15,A:10,B:8};
-    const rows=Object.values(state.roster).filter(x=>x.identity).map(x=>{
+    const rows=visibleRoster().map(x=>{
       const days=Object.keys(x.daily||{});
       const ck=days.reduce((n,k)=>n+((x.daily[k].checked||[]).length||0),0)*5;
       const bo=days.filter(k=>x.daily[k].bonus).length*10;
@@ -1257,19 +1376,19 @@ function viewPoints(){
       const vg=Object.values(vocabAgg(x.vocab).best||{}).reduce((n,r)=>n+(VP[r]||0),0);
       const bd=(x.badges||[]).reduce((n,bid)=>{const b=BADGES.find(y=>y.id===bid);return n+(b?b.p:0)},0);
       const rd=(x.redeemed||[]).reduce((n,rid)=>{const r=REWARDS.find(y=>y.id===rid);return n+(r?r.cost:0)},0);
-      return{nm:x.identity.name||'未命名',sid:x.identity.sid||'',p:x.points||0,ck:ck+bo,pr:pr,vg:vg,bd:bd,rd:rd};
+      return{nm:x.identity.name||'未命名',sid:x.identity.sid||'',cls:classLabelOf(x.identity.sid||''),p:x.points||0,ck:ck+bo,pr:pr,vg:vg,bd:bd,rd:rd};
     }).sort((a,b)=>b.p-a.p);
     const tot=rows.reduce((a,r)=>({p:a.p+r.p,ck:a.ck+r.ck,pr:a.pr+r.pr,vg:a.vg+r.vg,bd:a.bd+r.bd,rd:a.rd+r.rd}),{p:0,ck:0,pr:0,vg:0,bd:0,rd:0});
-    h+='<div class="card"><div class="section-title">📊 班级积分总览 <span class="tag">'+rows.length+' 名学生</span></div><div class="hint" style="margin-bottom:8px">积分项目：打卡（每篇+5，当天全完成再+10）· 练习（首次通过+10，首次满分再+5）· 词汇通关（S+15 / A+10 / B+8）· 勋章 · 兑换扣除。点击学生行查看详情。</div>';
-    h+='<table class="sum-table"><tr><th>学生</th><th>当前积分</th><th>打卡</th><th>练习</th><th>词汇</th><th>勋章</th><th>兑换</th></tr>';
+    h+='<div class="card"><div class="section-title">📊 班级积分总览 <span class="tag">'+rows.length+' 名学生 · '+esc(adminAuthed?'全部班级':(classFilter==='all'?'全部可见班级':(classFilter==='none'?'未分班':className(classFilter))))+'</span></div><div class="hint" style="margin-bottom:8px">积分项目：打卡（每篇+5，当天全完成再+10）· 练习（首次通过+10，首次满分再+5）· 词汇通关（S+15 / A+10 / B+8）· 勋章 · 兑换扣除。点击学生行查看详情。</div>';
+    h+='<table class="sum-table"><tr><th>学生</th><th>班级</th><th>当前积分</th><th>打卡</th><th>练习</th><th>词汇</th><th>勋章</th><th>兑换</th></tr>';
     rows.forEach(r=>{
-      h+='<tr class="stu-row" data-student="'+esc(r.sid)+'" style="cursor:pointer"><td><b>'+esc(r.nm)+'</b> <span class="muted" style="font-size:11px">'+esc(r.sid)+'</span></td><td><b>'+r.p+'</b>⭐</td><td>+'+r.ck+'</td><td>+'+r.pr+'</td><td>+'+r.vg+'</td><td>+'+r.bd+'</td><td style="color:var(--accent)">'+(r.rd?'-'+r.rd:'0')+'</td></tr>';
+      h+='<tr class="stu-row" data-student="'+esc(r.sid)+'" style="cursor:pointer"><td><b>'+esc(r.nm)+'</b> <span class="muted" style="font-size:11px">'+esc(r.sid)+'</span></td><td style="font-size:11px">'+esc(r.cls)+'</td><td><b>'+r.p+'</b>⭐</td><td>+'+r.ck+'</td><td>+'+r.pr+'</td><td>+'+r.vg+'</td><td>+'+r.bd+'</td><td style="color:var(--accent)">'+(r.rd?'-'+r.rd:'0')+'</td></tr>';
     });
-    if(!rows.length)h+='<tr><td colspan="7"><span class="hint">暂无学生数据</span></td></tr>';
-    else h+='<tr><td><b>合计</b></td><td><b>'+tot.p+'</b>⭐</td><td>+'+tot.ck+'</td><td>+'+tot.pr+'</td><td>+'+tot.vg+'</td><td>+'+tot.bd+'</td><td style="color:var(--accent)">-'+tot.rd+'</td></tr>';
+    if(!rows.length)h+='<tr><td colspan="8"><span class="hint">当前范围暂无学生数据</span></td></tr>';
+    else h+='<tr><td><b>合计</b></td><td></td><td><b>'+tot.p+'</b>⭐</td><td>+'+tot.ck+'</td><td>+'+tot.pr+'</td><td>+'+tot.vg+'</td><td>+'+tot.bd+'</td><td style="color:var(--accent)">-'+tot.rd+'</td></tr>';
     h+='</table></div>';
   }else{
-    h+='<div class="card"><div class="hint">👩‍🏫 教师登录后，可在此查看班级每个学生的积分与积分项目明细（打卡 / 练习 / 词汇通关 / 勋章 / 兑换）。</div></div>';
+    h+='<div class="card"><div class="hint">👩‍🏫 教师 / 管理员登录后，可在此查看班级每个学生的积分与积分项目明细（打卡 / 练习 / 词汇通关 / 勋章 / 兑换）。</div></div>';
   }
   h+='<div class="card"><div class="section-title">🏅 勋章墙 <span class="tag">'+state.badges.length+'/'+BADGES.length+'</span></div><div class="badge-grid">';
   BADGES.forEach(b=>{const got=state.badges.includes(b.id);h+='<div class="badge-item '+(got?'':'locked')+'" title="'+b.d+'"><div class="badge-ic">'+b.ic+'</div><div class="badge-nm">'+b.n+'</div><div class="muted" style="font-size:10px">'+(got?'已获得':'+'+b.p+'⭐')+'</div></div>'});
@@ -1447,20 +1566,22 @@ function viewSummary(){
 /* ======================= 学生身份 ======================= */
 function identityCard(){
   if(!state.identity)return '<div class="card id-card"><div class="row"><div><div style="font-weight:700;font-size:14px">👤 请先填写姓名和学号</div><div class="hint">认证后才能打卡和做题，老师可查看你的进度。</div></div><button class="btn primary sm" data-act="identity">立即填写</button></div></div>';
-  return '<div class="card" style="padding:10px 14px"><div class="row"><div style="font-size:13px">👤 <b>'+esc(state.identity.name)+'</b> <span class="muted">· '+esc(state.identity.sid)+'</span></div><button class="btn ghost sm" data-act="identity">切换学生</button></div></div>';
+  const cl=classLabelOf(state.identity.sid||'');
+  return '<div class="card" style="padding:10px 14px"><div class="row"><div style="font-size:13px">👤 <b>'+esc(state.identity.name)+'</b> <span class="muted">· '+esc(state.identity.sid)+'</span> '+(cl!=='未分班'?'<span class="badge" style="font-size:10px">🏷 '+esc(cl)+'</span>':'')+'</div><button class="btn ghost sm" data-act="identity">切换学生</button></div></div>';
 }
 /* ===== 身份切换面板 ===== */
 /* ======================= 登录首页：选择身份（学生 / 教师） ======================= */
 let loginRole='student',loginMode='auto';
 function showLoginPage(mode){
   loginMode=mode||'auto';
-  loginRole=(state.identity)?'student':(teacherAuthed?'teacher':'student');
+  loginRole=(state.identity)?'student':(adminAuthed?'admin':(teacherAuthed?'teacher':'student'));
   $('#loginPage').classList.remove('hidden');
   drawLoginPage();
 }
 function hideLoginPage(){$('#loginPage').classList.add('hidden')}
 function loginCurText(){
   if(state.identity)return '👤 学生 · '+esc(state.identity.name)+' · '+esc(state.identity.sid);
+  if(adminAuthed)return '🛡 管理员 · 已登录（本机保持）';
   if(teacherAuthed)return '👩‍🏫 教师 · 已登录（本机保持）';
   return '未登录';
 }
@@ -1472,45 +1593,64 @@ function drawLoginPage(){
     h+='<div class="lp-cur">🏠 身份选择首页 · 当前：'+loginCurText()+'</div>';
     h+='<button class="btn primary" id="lpHomeBack" style="width:100%;margin-top:8px">✅ 继续使用当前身份 · 返回应用</button>';
   }
-  h+='<div class="lp-roles"><button class="lp-role'+(loginRole==='student'?' on':'')+'" id="lpStuTab">👨‍🎓 学生登录</button><button class="lp-role'+(loginRole==='teacher'?' on':'')+'" id="lpTeaTab">👩‍🏫 教师登录</button></div>';
+  h+='<div class="lp-roles"><button class="lp-role'+(loginRole==='student'?' on':'')+'" id="lpStuTab">👨‍🎓 学生</button><button class="lp-role'+(loginRole==='teacher'?' on':'')+'" id="lpTeaTab">👩‍🏫 教师</button><button class="lp-role'+(loginRole==='admin'?' on':'')+'" id="lpAdmTab">🛡 管理员</button></div>';
   if(loginRole==='student'){
     h+='<div class="lp-form"><div class="hint" style="margin-bottom:12px">学生账号为姓名+学号，学号须为 21 或 22 开头的四位数；初始密码为 985211，首次登录后须修改为 4–12 位数字密码。</div>';
-    h+='<input id="lpName" placeholder="姓名（账号）" autocomplete="off"><input id="lpSid" placeholder="学号（如 2101）" inputmode="numeric" maxlength="4" autocomplete="off"><input id="lpStuPin" type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off" placeholder="学生密码（4–12 位数字）"><button class="btn primary" id="lpStuGo" style="width:100%;padding:13px">登录学生身份</button>';
-    const ids=Object.keys(state.roster).filter(sid=>!sid.startsWith('pkroom_'));
+    h+='<input id="lpName" placeholder="姓名（账号）" autocomplete="off"><input id="lpSid" placeholder="学号（如 2101）" inputmode="numeric" maxlength="4" autocomplete="off">';
+    if(ORG.classes.length){
+      h+='<select id="lpClass" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:14px;margin-top:9px;background:#fff"><option value="">选择班级（可留空，由老师分配）</option>'+ORG.classes.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('')+'</select>';
+    }
+    h+='<input id="lpStuPin" type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off" placeholder="学生密码（4–12 位数字）" style="margin-top:9px"><button class="btn primary" id="lpStuGo" style="width:100%;padding:13px">登录学生身份</button>';
+    const ids=Object.keys(state.roster).filter(sid=>sid.indexOf('pkroom_')!==0&&state.roster[sid]&&state.roster[sid].identity);
     if(ids.length){
       h+='<div class="lp-quick"><div class="section-title" style="font-size:13px">本机已有学生（点击填入账号，仍需输入密码）</div>';
-      ids.forEach(sid=>{const r=state.roster[sid]||{},nm=(r.identity&&r.identity.name)||r.name||sid;h+='<button class="btn ghost sm" data-lpst="'+esc(sid)+'" style="margin:0 6px 8px 0">'+esc(nm)+' · '+esc(sid)+'</button>'});
+      ids.forEach(sid=>{const r=state.roster[sid]||{},nm=(r.identity&&r.identity.name)||sid,cl=classLabelOf(sid);h+='<button class="btn ghost sm" data-lpst="'+esc(sid)+'" style="margin:0 6px 8px 0">'+esc(nm)+' · '+esc(sid)+(cl!=='未分班'?' · '+esc(cl):'')+'</button>'});
       h+='</div>';
     }
     if(loginMode==='switch'&&state.identity)h+='<button class="btn ghost sm" id="lpStuOut" style="width:100%;margin-top:8px">退出学生身份</button>';
     h+='</div>';
-  }else{
-    h+='<div class="lp-form"><div class="hint" style="margin-bottom:12px">请输入教师账号和密码登录（登录状态本机保持，直到主动退出）。</div>';
-    h+='<input id="lpPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="教师账号" style="letter-spacing:2px"><input id="lpPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="密码" style="text-align:center;letter-spacing:3px"><button class="btn primary" id="lpTeaGo" style="width:100%;padding:13px">登录教师身份</button>';
+  }else if(loginRole==='teacher'){
+    const t=currentTeacher(),cls=(t?classesForTeacher(t):[]).map(c=>className(c)).filter(Boolean);
+    h+='<div class="lp-form"><div class="hint" style="margin-bottom:12px">请输入教师账号和密码登录（登录状态本机保持，直到主动退出）。'+(t?('当前账号：'+esc(t.name||'教师')+' · 管理 '+cls.length+' 个班级'):'')+'</div>';
+    h+='<input id="lpPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="教师账号" style="letter-spacing:2px"><input id="lpPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="密码" style="text-align:center;letter-spacing:3px"><button class="btn primary" id="lpTeaGo" style="width:100%;padding:13px">登录教师身份</button>';
+    if(cls.length)h+='<div class="hint" style="margin-top:8px">我的班级：'+esc(cls.join('、'))+'</div>';
     if(teacherAuthed)h+='<div class="hint" style="margin-top:10px">✅ 教师已登录（本机保持），可直接进入后台，也可切换为学生身份使用。</div><div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost sm" id="lpTeaBack" style="flex:1">进入教师后台</button>'+(loginMode==='switch'?'<button class="btn ghost sm" id="lpTeaOut" style="flex:1">退出教师身份</button>':'')+'</div>';
     h+='</div>';
+  }else{
+    h+='<div class="lp-form"><div class="hint" style="margin-bottom:12px">管理员可查看全部班级、新建班级、开设教师账号并分配班级（一位老师可管理多个班级）。首次使用默认账号 <b>admin</b> / 密码 <b>admin888</b>，登录后请立即修改。</div>';
+    h+='<input id="lpAdmAcct" autocomplete="off" placeholder="管理员账号"><input id="lpAdmPin" type="password" autocomplete="off" placeholder="管理员密码"><button class="btn primary" id="lpAdmGo" style="width:100%;padding:13px">登录管理员身份</button>';
+    if(adminAuthed)h+='<div class="hint" style="margin-top:10px">✅ 管理员已登录（本机保持）</div><div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost sm" id="lpAdmBack" style="flex:1">进入管理员后台</button><button class="btn ghost sm" id="lpAdmOut" style="flex:1">退出管理员</button></div>';
+    h+='</div>';
   }
-  h+='<div class="lp-foot">登录后可随时在学生 / 教师身份间切换</div></div>';
+  h+='<div class="lp-foot">登录后可随时在学生 / 教师 / 管理员身份间切换</div></div>';
   lp.innerHTML=h;
   $('#lpStuTab').onclick=()=>{loginRole='student';drawLoginPage()};
   $('#lpTeaTab').onclick=()=>{loginRole='teacher';drawLoginPage()};
-  if($('#lpStuGo'))$('#lpStuGo').onclick=()=>{if(studentLoginTry($('#lpName').value.trim(),$('#lpSid').value.trim(),$('#lpStuPin').value.trim()))hideLoginPage()};
+  $('#lpAdmTab').onclick=()=>{loginRole='admin';drawLoginPage()};
+  if($('#lpStuGo'))$('#lpStuGo').onclick=()=>{const cl=$('#lpClass')?$('#lpClass').value:'';if(studentLoginTry($('#lpName').value.trim(),$('#lpSid').value.trim(),$('#lpStuPin').value.trim(),cl))hideLoginPage()};
   if($('#lpStuPin'))$('#lpStuPin').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#lpStuGo').click()}};
   if($('#lpTeaGo'))$('#lpTeaGo').onclick=()=>{
     if(teacherLoginTry($('#lpPhone').value.trim(),$('#lpPin').value.trim())){
-      setTeacherAuth(true);hideLoginPage();activeTab='teacher';window._autoPulled=false;render();window.scrollTo(0,0);toast('✅ 教师登录成功（本机保持）');
+      setAdminAuth(false);setTeacherAuth(true);hideLoginPage();activeTab='teacher';window._autoPulled=false;render();window.scrollTo(0,0);toast('✅ 教师登录成功（本机保持）');
     }
   };
+  if($('#lpAdmGo'))$('#lpAdmGo').onclick=()=>{
+    if(adminLoginTry($('#lpAdmAcct').value.trim(),$('#lpAdmPin').value.trim())){
+      setTeacherAuth(false);setAdminAuth(false);setAdminAuth(true);hideLoginPage();activeTab='teacher';window._autoPulled=false;render();window.scrollTo(0,0);toast('✅ 管理员登录成功，可查看全部班级');
+    }
+  };
+  if($('#lpAdmPin'))$('#lpAdmPin').onkeydown=e=>{if(e.key==='Enter'){$('#lpAdmGo').click()}};
   if($('#lpTeaBack'))$('#lpTeaBack').onclick=()=>{hideLoginPage();activeTab='teacher';render();window.scrollTo(0,0)};
+  if($('#lpAdmBack'))$('#lpAdmBack').onclick=()=>{hideLoginPage();activeTab='teacher';render();window.scrollTo(0,0)};
   if($('#lpHomeBack'))$('#lpHomeBack').onclick=()=>{hideLoginPage();render();window.scrollTo(0,0);toast('已返回应用')};
-  if($('#lpTeaOut'))$('#lpTeaOut').onclick=()=>{setTeacherAuth(false);teacherQuery='';window._autoPulled=false;drawLoginPage();render();toast('已退出教师身份')};
+  if($('#lpTeaOut'))$('#lpTeaOut').onclick=()=>{setAdminAuth(false);setTeacherAuth(false);setAdminAuth(false);teacherQuery='';classFilter='all';window._autoPulled=false;drawLoginPage();render();toast('已退出教师身份')};
+  if($('#lpAdmOut'))$('#lpAdmOut').onclick=()=>{setAdminAuth(false);teacherQuery='';classFilter='all';window._autoPulled=false;drawLoginPage();render();toast('已退出管理员身份')};
   if($('#lpStuOut'))$('#lpStuOut').onclick=()=>{
     state.identity=null;practiceState.articleId=null;practiceState.submitted=false;practiceState.user={};practiceState.result=null;save();
-    render();toast('已退出学生身份');showLoginPage(teacherAuthed?'switch':'auto');
+    render();toast('已退出学生身份');showLoginPage(staffAuthed()?'switch':'auto');
   };
-  lp.querySelectorAll('[data-lpst]').forEach(b=>b.onclick=()=>{const sid=b.dataset.lpst,r=state.roster[sid]||{},nm=(r.identity&&r.identity.name)||r.name||sid;$('#lpName').value=nm;$('#lpSid').value=sid;$('#lpStuPin').value='';$('#lpStuPin').focus()});
+  lp.querySelectorAll('[data-lpst]').forEach(b=>b.onclick=()=>{const sid=b.dataset.lpst,r=state.roster[sid]||{},nm=(r.identity&&r.identity.name)||r.name||sid;$('#lpName').value=nm;$('#lpSid').value=sid;const sel=$('#lpClass');if(sel)sel.value=classOf(sid)||'';$('#lpStuPin').value='';$('#lpStuPin').focus()});
 }
-
 function openSwitchModal(){
   const m=$('#modal');
   let h='<div class="sheet"><div class="sheet-head"><h3>🔄 切换身份</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
@@ -1531,7 +1671,7 @@ function openSwitchModal(){
   m.innerHTML=h;m.classList.remove('hidden');
   $('#closeModal').onclick=closeModal;
   const go=$('#swTeacherGo');if(go)go.onclick=()=>{closeModal();activeTab='teacher';render();window.scrollTo(0,0)};
-  const out=$('#swTeacherOut');if(out)out.onclick=()=>{setTeacherAuth(false);closeModal();if(!state.identity)showLoginPage('auto');else{render();toast('已退出教师身份')}};
+  const out=$('#swTeacherOut');if(out)out.onclick=()=>{setTeacherAuth(false);setAdminAuth(false);closeModal();if(!state.identity)showLoginPage('auto');else{render();toast('已退出教师身份')}};
   const login=$('#swTeacherLogin');if(login)login.onclick=()=>{closeModal();activeTab='teacher';render();window.scrollTo(0,0)};
   const neu=$('#swNewStu');if(neu)neu.onclick=()=>{closeModal();openIdentityModal()};
   m.querySelectorAll('[data-swstudent]').forEach(b=>b.onclick=()=>{const sid=b.dataset.swstudent,r=state.roster[sid]||{},nm=(r.identity&&r.identity.name)||r.name||'';closeModal();loginRole='student';showLoginPage('switch');drawLoginPage();$('#lpName').value=nm;$('#lpSid').value=sid;$('#lpStuPin').focus()});
@@ -1540,8 +1680,8 @@ function openSwitchModal(){
 function openTeacherLoginModal(){
   const m=$('#modal');
   let h='<div class="sheet"><div class="sheet-head"><h3>🧑‍🏫 教师登录</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
-  if(teacherAuthed){
-    h+='<div class="hint" style="margin-bottom:14px">当前：<b>👩‍🏫 教师身份</b>（本机保持登录，无需再次输密码）</div>';
+  if(teacherAuthed||adminAuthed){
+    h+='<div class="hint" style="margin-bottom:14px">当前：<b>'+(adminAuthed?'🛡 管理员身份（可查看全部班级）':'👩‍🏫 教师身份')+'</b>（本机保持登录，无需再次输密码）</div>';
     h+='<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" id="homeTeacherGo">进入教师后台</button><button class="btn ghost" id="homeTeacherOut">退出教师身份</button></div>';
     h+='<div class="hint" style="margin-top:12px">退出后学生将无法查看班级数据；下次进入需重新输密码。</div>';
   }else{
@@ -1556,12 +1696,12 @@ function openTeacherLoginModal(){
   const go=$('#homeTeacherGo');
   if(go)go.onclick=()=>{closeModal();activeTab='teacher';render();window.scrollTo(0,0);toast('已进入教师后台')};
   const out=$('#homeTeacherOut');
-  if(out)out.onclick=()=>{setTeacherAuth(false);closeModal();if(!state.identity)showLoginPage('auto');else{render();toast('已退出教师身份')}};
+  if(out)out.onclick=()=>{setTeacherAuth(false);setAdminAuth(false);closeModal();if(!state.identity)showLoginPage('auto');else{render();toast('已退出教师身份')}};
   const submit=$('#homePinSubmit');
   if(submit){
     const tryLogin=()=>{
       if(teacherLoginTry($('#homePhone').value.trim(),$('#homePinInput').value.trim())){
-        setTeacherAuth(true);closeModal();activeTab='teacher';render();window.scrollTo(0,0);toast('✅ 验证通过，已登录教师身份');
+        setAdminAuth(false);setTeacherAuth(true);closeModal();activeTab='teacher';render();window.scrollTo(0,0);toast('✅ 验证通过，已登录教师身份');
       }
     };
     submit.onclick=tryLogin;
@@ -1572,12 +1712,16 @@ function openTeacherLoginModal(){
 
 function openIdentityModal(){
   const id=state.identity||{},m=$('#modal');
-  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>👤 学生身份认证</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:14px">学号须为 21 或 22 开头的四位数；初始密码为 985211，首次登录后须修改密码。</div><div style="margin-bottom:10px"><div class="hint" style="margin-bottom:5px">姓名</div><input id="idName" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入姓名" value="'+esc(id.name||'')+'"></div><div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学号</div><input id="idSid" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="如 2101" inputmode="numeric" maxlength="4" value="'+esc(id.sid||'')+'"></div><div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学生密码</div><input id="idPin" type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="4–12 位数字密码"></div><button class="btn primary" id="saveIdentity" style="width:100%;padding:13px">验证并开始</button></div></div>';
+  let cls='';
+  if(ORG.classes.length){
+    cls='<div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">班级</div><select id="idClass" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px;background:#fff"><option value="">未分班（由老师分配）</option>'+ORG.classes.map(c=>'<option value="'+esc(c.id)+'"'+(classOf(id.sid)===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></div>';
+  }
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>👤 学生身份认证</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:14px">学号须为 21 或 22 开头的四位数；初始密码为 985211，首次登录后须修改密码。</div><div style="margin-bottom:10px"><div class="hint" style="margin-bottom:5px">姓名</div><input id="idName" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入姓名" value="'+esc(id.name||'')+'"></div><div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学号</div><input id="idSid" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="如 2101" inputmode="numeric" maxlength="4" value="'+esc(id.sid||'')+'"></div>'+cls+'<div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学生密码</div><input id="idPin" type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="4–12 位数字密码"></div><button class="btn primary" id="saveIdentity" style="width:100%;padding:13px">验证并开始</button></div></div>';
   m.classList.remove('hidden');
   $('#closeModal').onclick=closeModal;
   $('#saveIdentity').onclick=()=>{
-    const name=$('#idName').value.trim(),sid=$('#idSid').value.trim();
-    if(studentLoginTry(name,sid,$('#idPin').value.trim()))closeModal();
+    const name=$('#idName').value.trim(),sid=$('#idSid').value.trim(),cl=$('#idClass')?$('#idClass').value:'';
+    if(studentLoginTry(name,sid,$('#idPin').value.trim(),cl))closeModal();
   };
 }
 function validStudentSid(sid){return /^(?:21|22)\d{2}$/.test(String(sid||''))}
@@ -1589,7 +1733,7 @@ function setStudentPassword(sid,pin){
   state.roster[sid].studentPin=String(pin);save();return true;
 }
 const STUDENT_INITIAL_PIN='985211';
-function studentLoginTry(name,sid,pin){
+function studentLoginTry(name,sid,pin,classId){
   if(!name||!validStudentSid(sid)){toast('请填写姓名，学号须为 21 或 22 开头的四位数');return false}
   if(!/^\d{4,12}$/.test(String(pin||''))){toast('请输入 4–12 位数字密码');return false}
   let r=state.roster[sid];
@@ -1599,7 +1743,8 @@ function studentLoginTry(name,sid,pin){
     if(nm!==name){toast('姓名、学号或密码不正确');return false}
   }else if(pin!==STUDENT_INITIAL_PIN){toast('首次登录请使用学生初始密码 985211');return false}
   if(r&&r.identity&&r.identity.name&&r.identity.name!==name){toast('姓名、学号或密码不正确');return false}
-  switchStudent(name,sid);r=state.roster[sid];
+  switchStudent(name,sid,classId);r=state.roster[sid];
+  if(classId&&classById(classId)&&!classOf(sid))setStudentClass(sid,classId);
   if(!r.studentPin){r.studentPin=STUDENT_INITIAL_PIN;save()}
   if(r.studentPin===STUDENT_INITIAL_PIN){toast('登录成功，请立即修改初始密码');setTimeout(()=>openStudentPinChange(),80)}
   else toast('学生登录成功');
@@ -1612,12 +1757,13 @@ function openStudentPinChange(){
   m.classList.remove('hidden');
   $('#changeStuPinSave').onclick=()=>{const a=$('#changeStuPin').value.trim(),b=$('#changeStuPin2').value.trim();if(a!==b){toast('两次输入的密码不一致');return}if(a===STUDENT_INITIAL_PIN){toast('新密码不能与初始密码相同');return}if(setStudentPassword(sid,a)){closeModal();render();toast('学生密码已修改')}};
 }
-function switchStudent(name,sid){
+function switchStudent(name,sid,classId){
   if(!validStudentSid(sid)){toast('学号须为 21 或 22 开头的四位数');return false}
   syncRoster();
   const s=state.roster[sid],fresh=defState();
   DATA_FIELDS.forEach(k=>{state[k]=s&&s[k]!==undefined?JSON.parse(JSON.stringify(s[k])):fresh[k]});
-  state.identity={name,sid};
+  const prevCls=(s&&s.identity&&s.identity.class)||'';
+  state.identity={name:name,sid:sid,class:(classId&&classById(classId))?classId:(classOf(sid)||prevCls||'')};
   // 切换学生后，练习自动切到该学生的专属题（每人不同）
   const mine=assignArticles(sid,today());
   practiceState.articleId=mine.length?mine[0].id:null;
@@ -1642,7 +1788,7 @@ function sidNum(s){const sid=String((s.identity||{}).sid||'');const m=sid.match(
 function weekSummaryHTML(){
   const days=weekDates(weekOffset),ts=today();
   const wname=['周一','周二','周三','周四','周五','周六','周日'];
-  const list=Object.values(state.roster);
+  const list=visibleRoster();
   const checked=list.map(s=>days.filter(k=>weeklyChecked(s,k)).length);
   let h='<div class="card"><div class="row" style="flex-wrap:wrap;gap:8px"><div class="section-title" style="margin:0">📅 每周打卡汇总 <span class="tag">'+days[0].slice(5)+' ~ '+days[6].slice(5)+'</span></div><div class="week-nav"><button class="sort-btn" data-week="prev">← 上周</button><button class="sort-btn" data-week="now">本周</button><button class="sort-btn" data-week="next">下周 →</button></div></div>';
   h+='<div class="hint" style="margin:6px 0 2px">按学号排列 · 绿色 ✓ = 当天已打卡，灰色 — = 未打卡</div>';
@@ -1659,12 +1805,12 @@ function weekSummaryHTML(){
     if(A.m!==B.m)return A.m-B.m;
     return A.s.localeCompare(B.s,'zh-CN',{numeric:true});
   });
-  h+='<div class="week-wrap"><table class="week-tbl"><thead><tr><th style="text-align:left">学号</th><th>姓名</th>';
+  h+='<div class="week-wrap"><table class="week-tbl"><thead><tr><th style="text-align:left">学号</th><th>姓名</th>'+(ORG.classes.length?'<th>班级</th>':'')+'';
   days.forEach((k,i)=>{h+='<th>'+wname[i].slice(1)+'</th>'});
   h+='<th>本周</th></tr></thead><tbody>';
   order.forEach(o=>{
     const id=o.s.identity||{};
-    h+='<tr><td class="wk-id">'+esc(id.sid||'—')+'</td><td style="text-align:left">'+esc(id.name||'未命名')+'</td>';
+    h+='<tr><td class="wk-id">'+esc(id.sid||'—')+'</td><td style="text-align:left">'+esc(id.name||'未命名')+'</td>'+(ORG.classes.length?'<td>'+esc(classLabelOf(id.sid||''))+'</td>':'')+'';
     days.forEach(k=>{const y=weeklyChecked(o.s,k);h+='<td class="'+(y?'yes':'no')+'">'+(y?'✓':'—')+'</td>'});
     h+='<td><b>'+o.c+'/7</b></td></tr>';
   });
@@ -1681,12 +1827,12 @@ function sortVal(s){
   return s.points||0;
 }
 function rosterRows(){
-  const all=Object.values(state.roster);
+  const all=visibleRoster();
   const nameCnt={};all.forEach(s=>{const n=(s.identity&&s.identity.name)||'';if(n)nameCnt[n]=(nameCnt[n]||0)+1});
   let list=all;
-  if(teacherQuery)list=list.filter(s=>s.identity&&((s.identity.name||'').indexOf(teacherQuery)>=0||(s.identity.sid||'').indexOf(teacherQuery)>=0));
+  if(teacherQuery)list=list.filter(s=>s.identity&&((s.identity.name||'').indexOf(teacherQuery)>=0||(s.identity.sid||'').indexOf(teacherQuery)>=0||classLabelOf(s.identity.sid||'').indexOf(teacherQuery)>=0));
   list.sort((a,b)=>sortVal(b)-sortVal(a));
-  if(!list.length)return '<div class="hint">暂无学生数据。学生完成打卡或练习后会自动出现在这里。</div>';
+  if(!list.length)return '<div class="hint">当前范围内暂无学生。'+(classFilter==='all'?'学生完成打卡或练习后会自动出现在这里。':'可切换上方「班级栏」查看其它班级，或先「刷新云端」。')+'</div>';
   let h='',ts=today();
   list.forEach(s=>{
     const id=s.identity||{},days=Object.keys(s.daily||{});
@@ -1700,25 +1846,28 @@ function rosterRows(){
     const vAcc=vb.hit+vb.miss?Math.round(vb.hit/(vb.hit+vb.miss)*100):0;
     const vMin=Math.round((s.vocabSeconds||0)/60),pMin=Math.round((s.practiceSeconds||0)/60),rMin=Math.max(0,Math.round((s.totalSeconds||0)/60)-vMin-pMin);
     const dupN=nameCnt[id.name||'']||0;
-    h+='<div class="stu-row" data-student="'+esc(id.sid||'')+'"><div class="row"><div><b>'+esc(id.name||'未命名')+'</b> <span class="muted" style="font-size:11px">'+esc(id.sid||'')+'</span>'+(dupN>1?' <span class="badge o" title="同名不同学号视为不同人员">重名 ×'+dupN+'</span>':'')+'</div><div style="display:flex;align-items:center;gap:6px"><span class="badge '+(tc?'g':'')+'">'+(tc?'今日已打卡 '+tc+' 篇':'今日未打卡')+'</span><button class="btn ghost sm" data-student="'+esc(id.sid||'')+'" title="查看该生积分与全部学习数据" style="padding:2px 8px">👁 查看</button><button class="btn ghost sm" data-editsid="'+esc(id.sid||'')+'" title="修改学号" style="padding:2px 8px">✏️</button><button class="btn ghost sm" data-delstu="'+esc(id.sid||'')+'" title="删除该学生" style="padding:2px 8px;color:var(--accent)">🗑</button></div></div><div class="stu-meta"><span>打卡 '+cd+' 天</span><span>练习 '+acc+'% · 词汇 '+vAcc+'%</span><span>用时 词'+vMin+'分/练'+pMin+'分/读'+rMin+'分</span><span>'+(s.points||0)+'⭐</span><span>🎯词汇 '+vCleared+'/'+vTotal+' · '+Math.round(vb.merit||0)+'战功</span>'+(vMk?'<span>常错:'+esc(vMk)+'</span>':'')+'</div>'+(first?'<div class="hint" style="font-size:11px;margin-top:4px">今日专属题：'+esc(first.title)+'</div>':'')+'</div>';
+    const cl=classLabelOf(id.sid||'');
+    h+='<div class="stu-row" data-student="'+esc(id.sid||'')+'"><div class="row"><div><b>'+esc(id.name||'未命名')+'</b> <span class="muted" style="font-size:11px">'+esc(id.sid||'')+'</span> <span class="badge'+(cl==='未分班'?' o':'')+'" style="font-size:10px">🏷 '+esc(cl)+'</span>'+(dupN>1?' <span class="badge o" title="同名不同学号视为不同人员">重名 ×'+dupN+'</span>':'')+'</div><div style="display:flex;align-items:center;gap:6px"><span class="badge '+(tc?'g':'')+'">'+(tc?'今日已打卡 '+tc+' 篇':'今日未打卡')+'</span><button class="btn ghost sm" data-student="'+esc(id.sid||'')+'" title="查看该生积分与全部学习数据" style="padding:2px 8px">👁 查看</button><button class="btn ghost sm" data-editsid="'+esc(id.sid||'')+'" title="修改学号" style="padding:2px 8px">✏️</button><button class="btn ghost sm" data-delstu="'+esc(id.sid||'')+'" title="删除该学生" style="padding:2px 8px;color:var(--accent)">🗑</button></div></div><div class="stu-meta"><span>打卡 '+cd+' 天</span><span>练习 '+acc+'% · 词汇 '+vAcc+'%</span><span>用时 词'+vMin+'分/练'+pMin+'分/读'+rMin+'分</span><span>'+(s.points||0)+'⭐</span><span>🎯词汇 '+vCleared+'/'+vTotal+' · '+Math.round(vb.merit||0)+'战功</span>'+(vMk?'<span>常错:'+esc(vMk)+'</span>':'')+'</div>'+(first?'<div class="hint" style="font-size:11px;margin-top:4px">今日专属题：'+esc(first.title)+'</div>':'')+'</div>';
   });
   return h;
 }
 function viewTeacher(){
-  if(!teacherAuthed)return '<div class="card"><div class="section-title">👩‍🏫 教师入口 <span class="tag">班级数据</span></div><div class="hint" style="margin-bottom:14px">请输入教师账号和密码进入教师后台。</div><input id="pinPhone" type="tel" inputmode="numeric" maxlength="11" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:16px;letter-spacing:2px" placeholder="教师账号"><input id="pinInput" type="password" inputmode="numeric" maxlength="6" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:17px;text-align:center;letter-spacing:6px;margin-top:10px" placeholder="密码"><button class="btn primary" id="pinSubmit" style="width:100%;margin-top:12px;padding:12px">进入后台</button></div>';
-  const roster=Object.values(state.roster),ts=today();
+  if(!staffAuthed())return '<div class="card"><div class="section-title">👩‍🏫 教师 / 管理员入口 <span class="tag">班级数据</span></div><div class="hint" style="margin-bottom:14px">请从首页选择「教师」或「管理员」身份登录后进入后台。管理员可查看全部班级，教师只能查看被授权的班级与未分班学生。</div><button class="btn primary" id="teacherLoginHome" style="width:100%;padding:12px">🏠 返回首页选择身份</button></div>';
+  const roster=visibleRoster(),ts=today();
   const active=roster.filter(s=>s.daily&&s.daily[ts]&&((s.daily[ts].checked||[]).length||(s.daily[ts].practice||[]).length)).length;
   const tq=roster.reduce((n,s)=>n+(s.totalQuestions||0),0),tcq=roster.reduce((n,s)=>n+(s.totalCorrect||0),0);
   const avg=tq?Math.round(tcq/tq*100):0,mins=Math.round(roster.reduce((n,s)=>n+(s.totalSeconds||0),0)/60);
   const vh=roster.reduce((n,s)=>n+(vocabAgg(s.vocab).hit||0),0),vm=roster.reduce((n,s)=>n+(vocabAgg(s.vocab).miss||0),0),vacc=(vh+vm)?Math.round(vh/(vh+vm)*100):0;
   const vmin=Math.round(roster.reduce((n,s)=>n+(s.vocabSeconds||0),0)/60),pmin=Math.round(roster.reduce((n,s)=>n+(s.practiceSeconds||0),0)/60),rmin=Math.max(0,mins-vmin-pmin);
-  let h='<div class="card"><div class="row"><div class="section-title" style="margin:0">👩‍🏫 教师后台 <span class="tag">共 '+roster.length+' 人</span></div><button class="btn ghost sm" id="teacherLogout">退出</button></div></div>';
+  const scope=classFilter==='all'?'全部班级':(classFilter==='none'?'未分班':className(classFilter));
+  let h='<div class="card"><div class="row"><div class="section-title" style="margin:0">'+(adminAuthed?'🛡 管理员后台':'👩‍🏫 教师后台')+' <span class="tag">'+(adminAuthed?'全部班级':esc(teacherName()))+'</span></div><button class="btn ghost sm" id="teacherLogout">退出</button></div><div class="hint" style="margin-top:6px">当前范围：<b>'+esc(scope)+'</b> · '+roster.length+' 人'+(adminAuthed?' · 管理员可查看所有班级':' · 仅显示已授权班级与未分班学生')+'</div></div>';
+  h+=classBarHTML();
   h+='<div class="grid2">';
   const totalMin=Math.round(roster.reduce((a,s)=>a+(s.totalSeconds||0),0)/60);
   h+='<div class="card stat-card"><div class="stat-num">'+roster.length+'</div><div class="stat-unit">学生总数 · 今日活跃 '+active+'</div></div>';
   h+='<div class="card stat-card"><div class="stat-num">'+totalMin+'</div><div class="stat-unit">累计学习时长（分钟）</div></div>';
-  h+='<div class="card stat-card"><div class="stat-num">'+avg+'%</div><div class="stat-unit">班级练习正确率</div></div>';
-  h+='<div class="card stat-card"><div class="stat-num">'+vacc+'%</div><div class="stat-unit">班级词汇正确率（'+vh+'对/'+vm+'错）</div></div>';
+  h+='<div class="card stat-card"><div class="stat-num">'+avg+'%</div><div class="stat-unit">练习正确率</div></div>';
+  h+='<div class="card stat-card"><div class="stat-num">'+vacc+'%</div><div class="stat-unit">词汇正确率（'+vh+'对/'+vm+'错）</div></div>';
   h+='<div class="card stat-card"><div class="stat-num">'+vmin+'</div><div class="stat-unit">词汇用时（分钟）</div></div>';
   h+='<div class="card stat-card"><div class="stat-num">'+pmin+'</div><div class="stat-unit">练习用时（分钟）</div></div>';
   h+='<div class="card stat-card"><div class="stat-num">'+rmin+'</div><div class="stat-unit">阅读用时（分钟）</div></div>';
@@ -1727,11 +1876,107 @@ function viewTeacher(){
   h+='</div>';
   h+=weekSummaryHTML();
   h+='<div class="card"><div class="row" style="margin-bottom:10px"><div class="section-title" style="margin:0">📋 学生列表</div><div class="hint" style="font-size:11px;margin-top:2px">点任意学生行或「👁 查看」即可查看该生积分明细、词汇/练习/阅读进度与记录；行内 ✏️ 改学号 / 🗑 删除</div><div style="display:flex;gap:4px"><button class="sort-btn" data-sort="points">积分↓</button><button class="sort-btn" data-sort="correct">练习正确率↓</button><button class="sort-btn" data-sort="vocab">词汇正确率↓</button><button class="sort-btn" data-sort="checkin">打卡↓</button></div></div>';
-  h+='<input id="teacherSearch" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13px;margin-bottom:10px" placeholder="🔍 搜索姓名或学号" value="'+esc(teacherQuery)+'">';
+  h+='<input id="teacherSearch" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13px;margin-bottom:10px" placeholder="🔍 搜索姓名 / 学号 / 班级" value="'+esc(teacherQuery)+'">';
   h+='<div id="rosterTable">'+rosterRows()+'</div></div>';
+  if(adminAuthed)h+=orgManageHTML();
   const cloudTip=cloudReady()?('☁️ 云端同步：'+(cloudState==='on'?'已连接':cloudState==='syncing'?'同步中…':cloudState==='error'?'连接失败':'待同步')+' · 学生做题后自动汇总，点「刷新云端」立即拉取'):('☁️ 云端未配置：当前仅本机数据，学生手机做题不会汇总到这里');
-  h+='<div class="card"><div class="section-title">📤 数据操作</div><div class="row" style="flex-wrap:wrap;gap:8px">'+'<button class="btn primary sm" id="cloudRefresh">🔄 刷新云端</button><button class="btn ghost sm" id="exportCSV">导出班级 CSV</button><button class="btn ghost sm" id="importBtn">导入学生报告</button><button class="btn ghost sm" id="changePin">修改教师手机号/密码</button></div><div class="hint" style="margin-top:10px">'+cloudTip+'</div></div>';
+  h+='<div class="card"><div class="section-title">📤 数据操作</div><div class="row" style="flex-wrap:wrap;gap:8px">'+'<button class="btn primary sm" id="cloudRefresh">🔄 刷新云端</button><button class="btn ghost sm" id="exportCSV">导出当前范围 CSV</button><button class="btn ghost sm" id="importBtn">导入学生报告</button>'+(adminAuthed?'':'<button class="btn ghost sm" id="changePin">修改教师手机号/密码</button>')+'</div><div class="hint" style="margin-top:10px">'+cloudTip+'</div></div>';
   return h;
+}
+/* ===== 管理员：班级与教师管理 ===== */
+function orgManageHTML(){
+  if(!adminAuthed)return '';
+  const base=roleStudents();
+  let h='<div class="card"><div class="section-title">🛡 班级与教师管理 <span class="tag">仅管理员</span></div>';
+  h+='<div class="hint" style="margin-bottom:8px">管理员可查看全部班级；一位老师可同时管理多个班级（点班级名即授权/取消）。配置保存在本机，可用「导出配置」在另一台设备「导入配置」。</div>';
+  h+='<div class="section-title" style="font-size:13px;margin-top:6px">🏷 班级 <span class="tag">'+ORG.classes.length+' 个</span></div>';
+  h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0 10px"><input id="newClassName" placeholder="如 高一(3)班" style="flex:1;min-width:130px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><button class="btn primary sm" id="addClassBtn">＋ 新建班级</button></div>';
+  if(!ORG.classes.length)h+='<div class="hint" style="margin-bottom:8px">还没有班级。新建后可用「批量分班」按学号前缀一次性归班。</div>';
+  ORG.classes.forEach(c=>{
+    const n=base.filter(o=>classOf(o.sid)===c.id).length;
+    const ts=(ORG.teachers||[]).filter(t=>classesForTeacher(t).indexOf(c.id)>=0).map(t=>t.name||t.phone).join('、');
+    h+='<div class="org-row"><div style="flex:1;min-width:0"><b>'+esc(c.name)+'</b><div class="hint" style="font-size:11px">'+n+' 人 · '+(ts?('教师：'+esc(ts)):'未分配教师')+'</div></div><button class="btn ghost sm" data-renclass="'+esc(c.id)+'">改名</button><button class="btn ghost sm" data-batchclass="'+esc(c.id)+'">批量分班</button><button class="btn ghost sm" data-delclass="'+esc(c.id)+'" style="color:var(--accent)">删除</button></div>';
+  });
+  h+='<div class="section-title" style="font-size:13px;margin-top:12px">👩‍🏫 教师账号 <span class="tag">'+ORG.teachers.length+' 位</span></div>';
+  h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0 10px"><input id="newTPhone" type="tel" inputmode="numeric" maxlength="11" placeholder="手机号" style="flex:1;min-width:110px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><input id="newTName" placeholder="姓名" style="flex:1;min-width:80px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><input id="newTPin" type="password" inputmode="numeric" maxlength="12" placeholder="初始密码" style="flex:1;min-width:90px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><button class="btn primary sm" id="addTeacherBtn">＋ 添加教师</button></div>';
+  if(!ORG.teachers.length)h+='<div class="hint" style="margin-bottom:8px">还没有教师账号。添加后把班级勾选给对应老师，一位老师可勾选多个班级。</div>';
+  ORG.teachers.forEach(t=>{
+    const chips=ORG.classes.map(c=>'<button class="cls-chip'+(classesForTeacher(t).indexOf(c.id)>=0?' on':'')+'" data-tclass="'+esc(t.phone)+'|'+esc(c.id)+'">'+esc(c.name)+'</button>').join('');
+    h+='<div class="org-row"><div style="flex:1;min-width:0"><b>'+esc(t.name||'未命名老师')+'</b> <span class="muted" style="font-size:11px">'+esc(t.phone)+'</span><div class="org-chips">'+(chips||'<span class="hint">暂无班级可分配</span>')+'</div></div><div style="display:flex;flex-direction:column;gap:4px"><button class="btn ghost sm" data-rent="'+esc(t.phone)+'">改名</button><button class="btn ghost sm" data-resetteacher="'+esc(t.phone)+'">重置密码</button><button class="btn ghost sm" data-delteacher="'+esc(t.phone)+'" style="color:var(--accent)">删除</button></div></div>';
+  });
+  h+='<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn ghost sm" id="adminPinBtn">🔑 修改管理员密码</button><button class="btn ghost sm" id="orgExport">导出配置</button><button class="btn ghost sm" id="orgImport">导入配置</button></div>';
+  h+='</div>';
+  return h;
+}
+function openBatchClassModal(cid){
+  const c=classById(cid);if(!c||!adminAuthed)return;
+  const m=$('#modal');
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>🏷 批量分班 · '+esc(c.name)+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:10px">按学号前缀把学生归入该班（留空表示全部学生）。默认只处理未分班学生；勾选「覆盖已有班级」会改掉已归班的学生。</div><input id="bcPrefix" placeholder="学号前缀，如 210（留空=全部）" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px;font-size:14px"><label class="hint" style="display:flex;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" id="bcForce" style="width:18px;height:18px">覆盖已有班级</label><button class="btn primary" id="bcGo" style="width:100%;margin-top:12px;padding:12px">开始分班</button></div></div>';
+  m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
+  $('#bcGo').onclick=()=>{
+    const n=assignClassBulk(cid,$('#bcPrefix').value.trim(),$('#bcForce').checked);
+    closeModal();render();toast(n?('已把 '+n+' 名学生归入 '+c.name):'没有符合条件的学生');
+  };
+}
+function openRenameClassModal(cid){
+  const c=classById(cid);if(!c||!adminAuthed)return;
+  const m=$('#modal');
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>✏️ 班级改名</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><input id="renClassName" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px;font-size:15px" value="'+esc(c.name)+'"><button class="btn primary" id="renClassSave" style="width:100%;margin-top:12px;padding:12px">保存</button></div></div>';
+  m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
+  $('#renClassSave').onclick=()=>{
+    const v=$('#renClassName').value.trim();if(!v){toast('班级名称不能为空');return}
+    c.name=v;saveOrg();closeModal();render();toast('班级已改名');
+  };
+}
+function openTeacherPinReset(phone){
+  if(!adminAuthed)return;
+  const t=(ORG.teachers||[]).find(x=>x.phone===phone);if(!t)return;
+  const m=$('#modal');
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>🔑 重置教师密码</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:10px">'+esc(t.name||'教师')+' · '+esc(t.phone)+'</div><input id="resetTPin" type="password" inputmode="numeric" maxlength="12" placeholder="新密码（6–12 位数字）" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px;font-size:15px"><button class="btn primary" id="resetTPinSave" style="width:100%;margin-top:12px;padding:12px">保存</button></div></div>';
+  m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
+  $('#resetTPinSave').onclick=()=>{
+    const v=$('#resetTPin').value.trim();
+    if(!/^\d{6,12}$/.test(v)){toast('密码须为 6–12 位数字');return}
+    t.pin=v;saveOrg();closeModal();toast('已重置 '+t.phone+' 的密码');
+  };
+}
+function openAdminPinModal(){
+  if(!adminAuthed)return;
+  const m=$('#modal');
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>🔑 修改管理员密码</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:10px">当前账号：<b>'+esc(ORG.admin.acct)+'</b></div><input id="admPinOld" type="password" autocomplete="off" placeholder="当前密码" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px"><input id="admPinNew" type="password" autocomplete="off" placeholder="新密码（6–20 位）" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px;margin-top:9px"><input id="admPinNew2" type="password" autocomplete="off" placeholder="再次输入新密码" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px;margin-top:9px"><button class="btn primary" id="admPinSave" style="width:100%;margin-top:12px;padding:12px">保存</button></div></div>';
+  m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
+  $('#admPinSave').onclick=()=>{
+    const o=$('#admPinOld').value.trim(),a=$('#admPinNew').value.trim(),b=$('#admPinNew2').value.trim();
+    if(o!==String(ORG.admin.pin)){toast('当前密码不正确');return}
+    if(a.length<6||a.length>20){toast('新密码须为 6–20 位');return}
+    if(a!==b){toast('两次输入的新密码不一致');return}
+    ORG.admin.pin=a;saveOrg();closeModal();toast('管理员密码已修改');
+  };
+}
+function exportOrg(){
+  const out={version:1,exportedAt:new Date().toISOString(),classes:ORG.classes,teachers:ORG.teachers,studentClass:ORG.studentClass};
+  const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='班级教师配置-'+today()+'.json';a.click();URL.revokeObjectURL(a.href);toast('班级与教师配置已导出');
+}
+function openOrgImport(){
+  if(!adminAuthed)return;
+  const m=$('#modal');
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>📥 导入班级与教师配置</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:10px">选择之前导出的 JSON 文件，会覆盖本机的班级、教师账号与学生分班表（不影响学习数据与管理员密码）。</div><input type="file" id="orgFile" accept=".json,application/json" style="width:100%;font-size:13px"><button class="btn primary" id="orgImpGo" style="width:100%;margin-top:12px;padding:12px">导入</button></div></div>';
+  m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
+  $('#orgImpGo').onclick=()=>{
+    const f=$('#orgFile').files&&$('#orgFile').files[0];
+    if(!f){toast('请选择配置文件');return}
+    const fr=new FileReader();
+    fr.onload=()=>{
+      try{
+        const o=JSON.parse(fr.result);
+        if(!Array.isArray(o.classes)||!Array.isArray(o.teachers))throw new Error('bad');
+        ORG.classes=o.classes;ORG.teachers=o.teachers;ORG.studentClass=o.studentClass||{};
+        saveOrg();syncRosterIdentityClass();closeModal();render();toast('配置已导入');
+      }catch(e){toast('配置文件格式不正确')}
+    };
+    fr.readAsText(f);
+  };
 }
 /* 积分项目汇总：把学生积分拆成打卡 / 全完成 / 练习 / 词汇 / 勋章 / 兑换，用于教师查看任一学生 */
 function pointsBreakdown(s){
@@ -1753,7 +1998,7 @@ function openStudentDetail(sid){
   const id=s.identity||{},days=Object.keys(s.daily||{}).sort().reverse();
   let h='<div class="sheet"><div class="sheet-head"><h3>'+esc(id.name||'学生')+' · '+esc(id.sid||'')+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
   const pinState=!s.studentPin?'未设置':(s.studentPin==='985211'?'初始密码（985211）':'已自定义');
-  h+='<div class="card"><div class="row" style="flex-wrap:wrap;gap:8px"><div class="hint" style="margin:0;flex:1;min-width:140px">当前学号：<b>'+esc(id.sid||'—')+'</b></div><button class="btn ghost sm" id="exportStuBtn">📤 导出该生报告</button><button class="btn ghost sm" id="editSidBtn">✏️ 修改学号</button><button class="btn ghost sm" id="resetStuPinBtn">🔑 重置学生密码</button><button class="btn ghost sm" id="delStudentBtn" style="color:var(--accent)">🗑 删除学生</button></div><div class="hint" style="margin-top:6px">最近活跃：<b>'+(s.lastActive?new Date(s.lastActive).toLocaleString('zh-CN'):'—')+'</b> · 登录密码：<b>'+pinState+'</b> · 累计获得 <b>'+(s.totalEarned||0)+'⭐</b> · 累计学习 <b>'+Math.round((s.totalSeconds||0)/60)+' 分钟</b></div><div class="hint" style="margin-top:4px">同名不同学号视为不同人员；删除会连同云端记录一起移除，不可恢复。</div></div>';
+  h+='<div class="card"><div class="hint" style="margin:0 0 8px">🏷 班级：<b>'+esc(classLabelOf(id.sid||sid))+'</b>'+(ORG.classes.length&&staffAuthed()?' <select id="stuClassSel" style="border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px;background:#fff;margin-left:6px"><option value="">未分班</option>'+ORG.classes.map(c=>'<option value="'+esc(c.id)+'"'+(classOf(id.sid||sid)===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select>':'')+'</div>'+'<div class="row" style="flex-wrap:wrap;gap:8px"><div class="hint" style="margin:0;flex:1;min-width:140px">当前学号：<b>'+esc(id.sid||'—')+'</b></div><button class="btn ghost sm" id="exportStuBtn">📤 导出该生报告</button><button class="btn ghost sm" id="editSidBtn">✏️ 修改学号</button><button class="btn ghost sm" id="resetStuPinBtn">🔑 重置学生密码</button><button class="btn ghost sm" id="delStudentBtn" style="color:var(--accent)">🗑 删除学生</button></div><div class="hint" style="margin-top:6px">最近活跃：<b>'+(s.lastActive?new Date(s.lastActive).toLocaleString('zh-CN'):'—')+'</b> · 登录密码：<b>'+pinState+'</b> · 累计获得 <b>'+(s.totalEarned||0)+'⭐</b> · 累计学习 <b>'+Math.round((s.totalSeconds||0)/60)+' 分钟</b></div><div class="hint" style="margin-top:4px">同名不同学号视为不同人员；删除会连同云端记录一起移除，不可恢复。</div></div>';
   h+='<div class="grid3"><div class="card stat-card"><div class="stat-num">'+(s.points||0)+'</div><div class="stat-unit">积分</div></div><div class="card stat-card"><div class="stat-num">'+(s.totalQuestions?Math.round(s.totalCorrect/s.totalQuestions*100):0)+'%</div><div class="stat-unit">正确率</div></div><div class="card stat-card"><div class="stat-num">'+days.filter(k=>(s.daily[k].checked||[]).length).length+'</div><div class="stat-unit">打卡天数</div></div></div>';
   const svb=vocabAgg(s.vocab);
   const svAcc=svb.hit+svb.miss?Math.round(svb.hit/(svb.hit+svb.miss)*100):0;
@@ -1825,12 +2070,13 @@ function openStudentDetail(sid){
   $('#delStudentBtn').onclick=()=>deleteStudentConfirm(sid);
   $('#resetStuPinBtn').onclick=()=>openStudentPinReset(sid);
   $('#exportStuBtn').onclick=()=>exportStudentReport(sid);
+  if($('#stuClassSel'))$('#stuClassSel').onchange=()=>{const v=$('#stuClassSel').value;setStudentClass(sid,v);toast('已设为 '+(v?className(v):'未分班'));openStudentDetail(sid)};
 }
 /* 教师导出单个学生完整报告（JSON，含积分明细与全部学习记录） */
 function exportStudentReport(sid){
   const s=state.roster[sid];if(!s){toast('学生不存在');return}
   const id=s.identity||{},bp=pointsBreakdown(s);
-  const out={identity:{name:id.name||'',sid:id.sid||sid},exportedAt:new Date().toISOString(),points:bp,
+  const out={identity:{name:id.name||'',sid:id.sid||sid,class:classLabelOf(id.sid||sid)},exportedAt:new Date().toISOString(),points:bp,
     stats:{totalSeconds:s.totalSeconds||0,vocabSeconds:s.vocabSeconds||0,practiceSeconds:s.practiceSeconds||0,
       totalCorrect:s.totalCorrect||0,totalQuestions:s.totalQuestions||0,checkinDays:Object.keys(s.daily||{}).filter(k=>((s.daily[k]||{}).checked||[]).length).length},
     badges:s.badges||[],redeemed:s.redeemed||[],vocab:s.vocab||{},practiceRewarded:s.practiceRewarded||{},daily:s.daily||{}};
@@ -1840,7 +2086,7 @@ function exportStudentReport(sid){
   a.click();URL.revokeObjectURL(a.href);toast('该生报告已导出');
 }
 function openStudentPinReset(sid){
-  if(!teacherAuthed)return;
+  if(!staffAuthed())return;
   const s=state.roster[sid];if(!s)return;
   const m=$('#modal');
   m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>🔑 重置学生密码</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:12px">'+esc((s.identity&&s.identity.name)||'学生')+' · '+esc(sid)+'</div><input id="resetStuPin" type="password" inputmode="numeric" minlength="4" maxlength="12" placeholder="输入新的 4–12 位数字密码" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px"><button class="btn primary" id="resetStuPinSave" style="width:100%;margin-top:12px;padding:12px">保存新密码</button></div></div>';
@@ -1848,14 +2094,14 @@ function openStudentPinReset(sid){
   $('#resetStuPinSave').onclick=()=>{if(setStudentPassword(sid,$('#resetStuPin').value.trim())){closeModal();toast('学生密码已重置')}};
 }
 function deleteStudentConfirm(sid){
-  if(!teacherAuthed)return;
+  if(!staffAuthed())return;
   const s=state.roster[sid];if(!s)return;
   const nm=(s.identity&&s.identity.name)||sid;
   if(!confirm('确定删除学生「'+nm+' · '+sid+'」吗？\n其全部学习记录将被移除，云端记录同步删除。此操作不可恢复！'))return;
   deleteStudent(sid);
 }
 function deleteStudent(sid){
-  if(!teacherAuthed){toast('仅教师可删除学生');return}
+  if(!staffAuthed()){toast('仅教师/管理员可删除学生');return}
   if(!state.roster[sid])return;
   clearTimeout(_cloudTimer);
   delete state.roster[sid];
@@ -1869,7 +2115,7 @@ function deleteStudent(sid){
     .catch(()=>{cloudState='error';toast('云端删除失败：请点「刷新云端」核对')});
 }
 function openSidEditModal(oldSid){
-  if(!teacherAuthed)return;
+  if(!staffAuthed())return;
   const s=state.roster[oldSid];if(!s)return;
   const id=s.identity||{},old=id.sid||oldSid;
   const m=$('#modal');
@@ -1883,7 +2129,7 @@ function openSidEditModal(oldSid){
   $('#sidSave').onclick=()=>saveSidChange(oldSid,$('#newSidInput').value.trim());
 }
 function saveSidChange(oldSid,newSid){
-  if(!teacherAuthed){toast('仅教师可修改学号');return}
+  if(!staffAuthed()){toast('仅教师/管理员可修改学号');return}
   if(!validStudentSid(newSid)){toast('学号须为 21 或 22 开头的四位数');return}
   if(newSid===oldSid){closeModal();toast('学号未改变');return}
   if(state.roster[newSid]){toast('该学号已存在，请先处理重复学生');return}
@@ -1930,7 +2176,7 @@ function vocabSectorList(){
   return out;
 }
 function openLevelContent(kind,id,sid){
-  if(!teacherAuthed)return;
+  if(!staffAuthed())return;
   const m=$('#modal');
   if(kind==='art'){
     const a=ARTICLES.find(x=>x.id===id);if(!a)return;
@@ -1980,8 +2226,8 @@ function importReports(text){
 /* CSV 单元格：防双引号逃逸 + 防公式注入（Excel 打开 = 开头的单元格会被当公式执行） */
 function csvCell(v){let s=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
 function exportCSV(){
-  const rows=Object.values(state.roster).sort((a,b)=>(b.points||0)-(a.points||0));
-  const head=['姓名','学号','积分','学习时长(分)','正确率','打卡天数','今日打卡','练习次数','最近活跃'];
+  const rows=visibleRoster().sort((a,b)=>(b.points||0)-(a.points||0));
+  const head=['姓名','学号','班级','积分','学习时长(分)','正确率','打卡天数','今日打卡','练习次数','最近活跃'];
   const lines=[head.map(csvCell).join(',')];
   rows.forEach(s=>{
     const id=s.identity||{},days=Object.keys(s.daily||{}),ts=today();
@@ -1989,10 +2235,10 @@ function exportCSV(){
     const tc=((s.daily[ts]&&s.daily[ts].checked)||[]).length;
     const pr=days.reduce((n,k)=>n+((s.daily[k].practice||[]).length),0);
     const acc=s.totalQuestions?Math.round(s.totalCorrect/s.totalQuestions*100):0;
-    lines.push([id.name,id.sid,s.points||0,Math.round((s.totalSeconds||0)/60),acc+'%',cd,tc,pr,s.lastActive||''].map(csvCell).join(','));
+    lines.push([id.name,id.sid,classLabelOf(id.sid||''),s.points||0,Math.round((s.totalSeconds||0)/60),acc+'%',cd,tc,pr,s.lastActive||''].map(csvCell).join(','));
   });
   const blob=new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='班级学习数据-'+today()+'.csv';a.click();URL.revokeObjectURL(a.href);toast('班级 CSV 已导出');
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='学习数据-'+(classFilter==='all'?'全部可见班级':(classFilter==='none'?'未分班':className(classFilter)))+'-'+today()+'.csv';a.click();URL.revokeObjectURL(a.href);toast('班级 CSV 已导出');
 }
 function exportReport(){
   if(!state.identity){toast('请先填写姓名和学号');openIdentityModal();return}
@@ -2137,6 +2383,62 @@ $('#tabbar').addEventListener('click',e=>{const b=e.target.closest('button[data-
 $('#main').addEventListener('click',e=>{
   const vact=e.target.closest('[data-vact]');
   if(vact){vocabAction(vact);return}
+  const cf=e.target.closest('[data-classfilter]');
+  if(cf){classFilter=cf.dataset.classfilter;render();window.scrollTo(0,0);return}
+  const tcl=e.target.closest('[data-tclass]');
+  if(tcl){const pr=String(tcl.dataset.tclass).split('|'),t=(ORG.teachers||[]).find(x=>x.phone===pr[0]);if(t){if(!Array.isArray(t.classes))t.classes=[];const i=t.classes.indexOf(pr[1]);if(i>=0)t.classes.splice(i,1);else t.classes.push(pr[1]);saveOrg();render();}return}
+  if(e.target.id==='addClassBtn'){
+    if(!adminAuthed)return;
+    const v=$('#newClassName').value.trim();if(!v){toast('请输入班级名称');return}
+    if(ORG.classes.some(c=>c.name===v)){toast('该班级已存在');return}
+    ORG.classes.push({id:newCid(),name:v});saveOrg();render();toast('已新建班级：'+v);return;
+  }
+  const rc=e.target.closest('[data-renclass]');
+  if(rc){openRenameClassModal(rc.dataset.renclass);return}
+  const dc=e.target.closest('[data-delclass]');
+  if(dc){
+    if(!adminAuthed)return;
+    const c=classById(dc.dataset.delclass);if(!c)return;
+    if(!confirm('确定删除班级「'+c.name+'」吗？该班学生会回到未分班，学习数据不受影响。'))return;
+    ORG.classes=ORG.classes.filter(x=>x.id!==c.id);
+    Object.keys(ORG.studentClass).forEach(sid=>{if(ORG.studentClass[sid]===c.id)delete ORG.studentClass[sid]});
+    (ORG.teachers||[]).forEach(t=>{if(Array.isArray(t.classes))t.classes=t.classes.filter(x=>x!==c.id)});
+    if(classFilter===c.id)classFilter='all';
+    saveOrg();syncRosterIdentityClass();render();toast('班级已删除');return;
+  }
+  const bc=e.target.closest('[data-batchclass]');
+  if(bc){openBatchClassModal(bc.dataset.batchclass);return}
+  if(e.target.id==='addTeacherBtn'){
+    if(!adminAuthed)return;
+    const ph=$('#newTPhone').value.trim(),nm=$('#newTName').value.trim(),pin=$('#newTPin').value.trim();
+    if(!/^\d{11}$/.test(ph)){toast('教师账号须为 11 位手机号');return}
+    if(!nm){toast('请输入教师姓名');return}
+    if(!/^\d{6,12}$/.test(pin)){toast('初始密码须为 6–12 位数字');return}
+    if((ORG.teachers||[]).some(t=>t.phone===ph)){toast('该手机号已存在');return}
+    if(teacherAcctPhone()===ph){toast('该手机号是本机登录账号，已在列表中');return}
+    ORG.teachers.push({phone:ph,name:nm,pin:pin,classes:[]});saveOrg();render();toast('已添加教师：'+nm);return;
+  }
+  const rt=e.target.closest('[data-rent]');
+  if(rt){
+    const t=(ORG.teachers||[]).find(x=>x.phone===rt.dataset.rent);if(!t||!adminAuthed)return;
+    const v=prompt('修改教师姓名',t.name||'');
+    if(v===null)return;
+    if(!v.trim()){toast('姓名不能为空');return}
+    t.name=v.trim();saveOrg();render();toast('已改名');return;
+  }
+  const rst=e.target.closest('[data-resetteacher]');
+  if(rst){openTeacherPinReset(rst.dataset.resetteacher);return}
+  const dt=e.target.closest('[data-delteacher]');
+  if(dt){
+    if(!adminAuthed)return;
+    const t=(ORG.teachers||[]).find(x=>x.phone===dt.dataset.delteacher);if(!t)return;
+    if(!confirm('确定删除教师「'+(t.name||t.phone)+'」吗？删除后该账号无法登录，班级授权一并移除。'))return;
+    ORG.teachers=ORG.teachers.filter(x=>x.phone!==t.phone);saveOrg();render();toast('教师已删除');return;
+  }
+  if(e.target.id==='adminPinBtn'){openAdminPinModal();return}
+  if(e.target.id==='orgExport'){exportOrg();return}
+  if(e.target.id==='orgImport'){openOrgImport();return}
+  if(e.target.id==='teacherLoginHome'){showLoginPage('switch');return}
   const det=e.target.closest('[data-detail],[data-detail-day],[data-detail-practice],[data-detail-cat]');
   if(det){const dt=det.dataset.detailCat!==undefined?'cat':(det.dataset.detailPractice!==undefined?'practice':(det.dataset.detailDay!==undefined?'day':det.dataset.detail));const dv=det.dataset.detailCat!==undefined?det.dataset.detailCat:(det.dataset.detailDay!==undefined?det.dataset.detailDay:det.dataset.detailPractice);openDetail(dt,dv);return}
   const ident=e.target.closest('[data-act="identity"]');
@@ -2154,10 +2456,10 @@ $('#main').addEventListener('click',e=>{
   if(cn){cn.classList.remove('hide-cn');return}
   if(e.target.id==='teacherTopBtn'||e.target.id==='homeTeacherEntry'){openTeacherLoginModal();return}
   if(e.target.id==='pinSubmit'){
-    if(teacherLoginTry($('#pinPhone').value.trim(),$('#pinInput').value.trim())){setTeacherAuth(true);render();toast('已登录教师身份，本机保持')}
+    if(teacherLoginTry($('#pinPhone').value.trim(),$('#pinInput').value.trim())){setAdminAuth(false);setTeacherAuth(true);render();toast('已登录教师身份，本机保持')}
     return;
   }
-  if(e.target.id==='teacherLogout'){setTeacherAuth(false);teacherQuery='';window._autoPulled=false;if(!state.identity){activeTab='vocab';showLoginPage('auto')}else{activeTab='course';render();toast('已退出教师身份')}return}
+  if(e.target.id==='teacherLogout'){setTeacherAuth(false);setAdminAuth(false);teacherQuery='';classFilter='all';window._autoPulled=false;if(!state.identity){activeTab='vocab';showLoginPage('auto')}else{activeTab='course';render();toast('已退出教师身份')}return}
   const wk=e.target.closest('[data-week]');
   if(wk){const w=wk.dataset.week;weekOffset=(w==='now')?0:(w==='prev'?weekOffset-1:weekOffset+1);render();return}
   const sort=e.target.closest('[data-sort]');
@@ -2231,12 +2533,12 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 window.addEventListener('beforeunload',save);
 
 /* 首页登录：未登录任何身份时先进入登录页选择身份 */
-if(!state.identity&&!teacherAuthed)showLoginPage('auto');
+if(!state.identity&&!staffAuthed())showLoginPage('auto');
 render();
 </script>
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261209l"></script>
+<script src="vocab-module.js?v=20261209m"></script>
 </body>
 </html>
