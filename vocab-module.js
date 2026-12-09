@@ -594,9 +594,9 @@ function vResultHTML(){
   });
   h+='</div>';
   const unlocked=r.winners.length>=2;
-  const iWin=me&&r.winners.some(w=>w.sid===me.sid);
+  const iWin=pk.mode==='local'?r.winners.length>=2:!!(me&&r.winners.some(w=>w.sid===me.sid));
   h+='<div class="v-unlock">'+(unlocked?'🏆 <b>'+r.winners.length+' 名召唤师达标晋级</b> · 下一关已解锁！':(!r.qualified.length?'⚠ 无人达到 80%，下一关未解锁':'⚠ 仅 '+r.qualified.length+' 人达标（需 2 人），下一关未解锁'))+
-    (unlocked&&iWin?'<br>✨ 恭喜你进入前两名，积分与勋章已发放！':(unlocked?'<br>你未进入前两名，本局无个人奖励。':''))+'</div>';
+    (unlocked&&iWin?'<br>✨ 恭喜你进入前两名，PK 积分已发放（冠军 +10 / 亚军 +5）！':(unlocked?'<br>你未进入前两名，本局不加积分。':''))+'</div>';
   /* 明细 */
   r.src.forEach((p,i)=>{h+=meRow(p,i)});
   h+='<div class="v-opts-bar" style="justify-content:center"><button class="vo-btn" data-vact="pkAgain">⚔ 再战一局</button><button class="vo-btn ghost" data-vact="backLobby">◀ 返回英雄大厅</button></div>';
@@ -729,7 +729,9 @@ function pkFinalize(){
   /* 本机模式：三个玩家同属一个学生，取最佳者；房间模式：仅当自己在前两名才发奖 */
   const me=pk.mode==='net'?pk.players[pk.mySlot||0]:null;
   const mySid=me&&me.sid;
-  const iWin=pk.mode==='local'?r.winners.length>=2:(me&&r.winners.some(w=>w.sid===mySid));
+  const myRank=pk.mode==='net'?r.winners.findIndex(w=>w.sid===mySid):(r.winners.length?0:-1);
+  const iWin=myRank>=0;
+  const pkReward=iWin?(myRank===0?10:5):0;
   if(r.winners.length>=2){
     playWinSfx();
     if(iWin){
@@ -740,10 +742,10 @@ function pkFinalize(){
       if(!prev||VKEY[rank]>VKEY[prev]){
         const oldM=prev?VMEDAL[prev].m:0;if(prev)v.medals[prev]--;v.medals[rank]++;
         const gained=VMEDAL[rank].m-oldM;v.merit+=gained;
-        addPoints({S:15,A:10,B:8}[rank],"词汇PK通关 "+VMEDAL[rank].n);
         v.best[vUnit]=rank;
       }
     }
+    if(pkReward)addPoints(pkReward,"词汇PK"+(myRank===0?"冠军":"亚军")+"奖励");
     const total=VERKEYS().length;
     if(vCleared()>=total&&!v.finale){v.finale=true;v.merit+=5000;toast('👑 '+VSETS[vVer].n+'全区域肃清！荣耀王者 +5000 战功')}
   }
