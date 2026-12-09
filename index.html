@@ -672,6 +672,7 @@ function syncRoster(){
   if(!sid)return;
   const snap={};DATA_FIELDS.forEach(k=>snap[k]=state[k]);
   snap.identity=state.identity;snap.lastActive=new Date().toISOString();
+  if(state.roster[sid]&&state.roster[sid].studentPin)snap.studentPin=state.roster[sid].studentPin;
   state.roster[sid]=snap;
 }
 function save(){syncRoster();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){};cloudPush()}
@@ -1470,11 +1471,11 @@ function drawLoginPage(){
   }
   h+='<div class="lp-roles"><button class="lp-role'+(loginRole==='student'?' on':'')+'" id="lpStuTab">👨‍🎓 学生登录</button><button class="lp-role'+(loginRole==='teacher'?' on':'')+'" id="lpTeaTab">👩‍🏫 教师登录</button></div>';
   if(loginRole==='student'){
-    h+='<div class="lp-form"><div class="hint" style="margin-bottom:12px">学生账号为姓名+学号（手册 7.1）：填写后即可打卡和练习，学习记录自动关联并上传云端，教师可查看。</div>';
-    h+='<input id="lpName" placeholder="姓名（账号）"><input id="lpSid" placeholder="学号"><button class="btn primary" id="lpStuGo" style="width:100%;padding:13px">登录学生身份</button>';
-    const ids=Object.keys(state.roster);
+    h+='<div class="lp-form"><div class="hint" style="margin-bottom:12px">学生账号为姓名+学号，学号须为 21 或 22 开头的四位数；初始密码为 985211，首次登录后须修改为 4–12 位数字密码。</div>';
+    h+='<input id="lpName" placeholder="姓名（账号）" autocomplete="off"><input id="lpSid" placeholder="学号（如 2101）" inputmode="numeric" maxlength="4" autocomplete="off"><input id="lpStuPin" type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off" placeholder="学生密码（4–12 位数字）"><button class="btn primary" id="lpStuGo" style="width:100%;padding:13px">登录学生身份</button>';
+    const ids=Object.keys(state.roster).filter(sid=>!sid.startsWith('pkroom_'));
     if(ids.length){
-      h+='<div class="lp-quick"><div class="section-title" style="font-size:13px">本机已有学生（点击直接登录）</div>';
+      h+='<div class="lp-quick"><div class="section-title" style="font-size:13px">本机已有学生（点击填入账号，仍需输入密码）</div>';
       ids.forEach(sid=>{const r=state.roster[sid]||{},nm=(r.identity&&r.identity.name)||r.name||sid;h+='<button class="btn ghost sm" data-lpst="'+esc(sid)+'" style="margin:0 6px 8px 0">'+esc(nm)+' · '+esc(sid)+'</button>'});
       h+='</div>';
     }
@@ -1490,7 +1491,8 @@ function drawLoginPage(){
   lp.innerHTML=h;
   $('#lpStuTab').onclick=()=>{loginRole='student';drawLoginPage()};
   $('#lpTeaTab').onclick=()=>{loginRole='teacher';drawLoginPage()};
-  if($('#lpStuGo'))$('#lpStuGo').onclick=()=>{const nm=$('#lpName').value.trim(),sd=$('#lpSid').value.trim();if(!nm||!sd){toast('请填写姓名和学号');return}hideLoginPage();switchStudent(nm,sd)};
+  if($('#lpStuGo'))$('#lpStuGo').onclick=()=>{if(studentLoginTry($('#lpName').value.trim(),$('#lpSid').value.trim(),$('#lpStuPin').value.trim()))hideLoginPage()};
+  if($('#lpStuPin'))$('#lpStuPin').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#lpStuGo').click()}};
   if($('#lpTeaGo'))$('#lpTeaGo').onclick=()=>{
     if(teacherLoginTry($('#lpPhone').value.trim(),$('#lpPin').value.trim())){
       setTeacherAuth(true);hideLoginPage();activeTab='teacher';window._autoPulled=false;render();window.scrollTo(0,0);toast('✅ 教师登录成功（本机保持）');
@@ -1503,7 +1505,7 @@ function drawLoginPage(){
     state.identity=null;practiceState.articleId=null;practiceState.submitted=false;practiceState.user={};practiceState.result=null;save();
     render();toast('已退出学生身份');showLoginPage(teacherAuthed?'switch':'auto');
   };
-  lp.querySelectorAll('[data-lpst]').forEach(b=>b.onclick=()=>{const sid=b.dataset.lpst,r=state.roster[sid]||{},nm=(r.identity&&r.identity.name)||r.name||sid;hideLoginPage();switchStudent(nm||sid,sid)});
+  lp.querySelectorAll('[data-lpst]').forEach(b=>b.onclick=()=>{const sid=b.dataset.lpst,r=state.roster[sid]||{},nm=(r.identity&&r.identity.name)||r.name||sid;$('#lpName').value=nm;$('#lpSid').value=sid;$('#lpStuPin').value='';$('#lpStuPin').focus()});
 }
 
 function openSwitchModal(){
@@ -1529,7 +1531,7 @@ function openSwitchModal(){
   const out=$('#swTeacherOut');if(out)out.onclick=()=>{setTeacherAuth(false);closeModal();if(!state.identity)showLoginPage('auto');else{render();toast('已退出教师身份')}};
   const login=$('#swTeacherLogin');if(login)login.onclick=()=>{closeModal();activeTab='teacher';render();window.scrollTo(0,0)};
   const neu=$('#swNewStu');if(neu)neu.onclick=()=>{closeModal();openIdentityModal()};
-  m.querySelectorAll('[data-swstudent]').forEach(b=>b.onclick=()=>{const sid=b.dataset.swstudent,r=state.roster[sid]||{},nm=(r.identity&&r.identity.name)||r.name||'';closeModal();switchStudent(nm||sid,sid)});
+  m.querySelectorAll('[data-swstudent]').forEach(b=>b.onclick=()=>{const sid=b.dataset.swstudent,r=state.roster[sid]||{},nm=(r.identity&&r.identity.name)||r.name||'';closeModal();loginRole='student';showLoginPage('switch');drawLoginPage();$('#lpName').value=nm;$('#lpSid').value=sid;$('#lpStuPin').focus()});
 }
 
 function openTeacherLoginModal(){
@@ -1567,17 +1569,48 @@ function openTeacherLoginModal(){
 
 function openIdentityModal(){
   const id=state.identity||{},m=$('#modal');
-  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>👤 学生身份认证</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:14px">填写后即可开始打卡和练习，学习记录会关联到你的姓名和学号。</div><div style="margin-bottom:10px"><div class="hint" style="margin-bottom:5px">姓名</div><input id="idName" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入姓名" value="'+esc(id.name||'')+'"></div><div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学号</div><input id="idSid" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入学号" value="'+esc(id.sid||'')+'"></div><button class="btn primary" id="saveIdentity" style="width:100%;padding:13px">保存并开始</button></div></div>';
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>👤 学生身份认证</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:14px">学号须为 21 或 22 开头的四位数；初始密码为 985211，首次登录后须修改密码。</div><div style="margin-bottom:10px"><div class="hint" style="margin-bottom:5px">姓名</div><input id="idName" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入姓名" value="'+esc(id.name||'')+'"></div><div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学号</div><input id="idSid" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="如 2101" inputmode="numeric" maxlength="4" value="'+esc(id.sid||'')+'"></div><div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学生密码</div><input id="idPin" type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="4–12 位数字密码"></div><button class="btn primary" id="saveIdentity" style="width:100%;padding:13px">验证并开始</button></div></div>';
   m.classList.remove('hidden');
   $('#closeModal').onclick=closeModal;
   $('#saveIdentity').onclick=()=>{
     const name=$('#idName').value.trim(),sid=$('#idSid').value.trim();
-    if(!name||!sid){toast('请填写姓名和学号');return}
-    switchStudent(name,sid);
+    if(studentLoginTry(name,sid,$('#idPin').value.trim()))closeModal();
   };
 }
+function validStudentSid(sid){return /^(?:21|22)\d{2}$/.test(String(sid||''))}
+function studentPasswordSet(sid){const s=state.roster[sid];return !!(s&&s.studentPin)}
+function setStudentPassword(sid,pin){
+  if(!validStudentSid(sid)){toast('学号须为 21 或 22 开头的四位数');return false}
+  if(!/^\d{4,12}$/.test(String(pin||''))){toast('学生密码须为 4–12 位数字');return false}
+  if(!state.roster[sid])return false;
+  state.roster[sid].studentPin=String(pin);save();return true;
+}
+const STUDENT_INITIAL_PIN='985211';
+function studentLoginTry(name,sid,pin){
+  if(!name||!validStudentSid(sid)){toast('请填写姓名，学号须为 21 或 22 开头的四位数');return false}
+  if(!/^\d{4,12}$/.test(String(pin||''))){toast('请输入 4–12 位数字密码');return false}
+  let r=state.roster[sid];
+  if(r&&r.studentPin){
+    if(r.studentPin!==pin){toast('学号或密码不正确');return false}
+    const nm=(r.identity&&r.identity.name)||r.name||name;
+    if(nm!==name){toast('姓名、学号或密码不正确');return false}
+  }else if(pin!==STUDENT_INITIAL_PIN){toast('首次登录请使用学生初始密码 985211');return false}
+  if(r&&r.identity&&r.identity.name&&r.identity.name!==name){toast('姓名、学号或密码不正确');return false}
+  switchStudent(name,sid);r=state.roster[sid];
+  if(!r.studentPin){r.studentPin=STUDENT_INITIAL_PIN;save()}
+  if(r.studentPin===STUDENT_INITIAL_PIN){toast('登录成功，请立即修改初始密码');setTimeout(()=>openStudentPinChange(),80)}
+  else toast('学生登录成功');
+  return true;
+}
+function openStudentPinChange(){
+  const sid=state.identity&&state.identity.sid;if(!sid)return;
+  const m=$('#modal');
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>🔑 修改学生密码</h3></div><div class="sheet-body"><div class="hint" style="margin-bottom:12px">请将初始密码改为自己的 4–12 位数字密码，修改后才能继续学习。</div><input id="changeStuPin" type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off" placeholder="输入新密码（4–12 位数字）" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px"><input id="changeStuPin2" type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off" placeholder="再次输入新密码" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px;margin-top:10px"><button class="btn primary" id="changeStuPinSave" style="width:100%;margin-top:12px;padding:12px">保存新密码</button></div></div>';
+  m.classList.remove('hidden');
+  $('#changeStuPinSave').onclick=()=>{const a=$('#changeStuPin').value.trim(),b=$('#changeStuPin2').value.trim();if(a!==b){toast('两次输入的密码不一致');return}if(a===STUDENT_INITIAL_PIN){toast('新密码不能与初始密码相同');return}if(setStudentPassword(sid,a)){closeModal();render();toast('学生密码已修改')}};
+}
 function switchStudent(name,sid){
-  if(badKey(sid)||!String(sid).trim()){toast('学号不合法');return}
+  if(!validStudentSid(sid)){toast('学号须为 21 或 22 开头的四位数');return false}
   syncRoster();
   const s=state.roster[sid],fresh=defState();
   DATA_FIELDS.forEach(k=>{state[k]=s&&s[k]!==undefined?JSON.parse(JSON.stringify(s[k])):fresh[k]});
@@ -1588,6 +1621,7 @@ function switchStudent(name,sid){
   practiceState.submitted=false;practiceState.user={};practiceState.result=null;
   save();closeModal();render();
   toast('已切换为 '+name+(s?'，已恢复之前的记录':'，新学生已创建'));
+  return true;
 }
 
 /* ======================= 教师后台 ======================= */
@@ -1700,7 +1734,7 @@ function openStudentDetail(sid){
   const s=state.roster[sid];if(!s)return;
   const id=s.identity||{},days=Object.keys(s.daily||{}).sort().reverse();
   let h='<div class="sheet"><div class="sheet-head"><h3>'+esc(id.name||'学生')+' · '+esc(id.sid||'')+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
-  h+='<div class="card"><div class="row" style="flex-wrap:wrap;gap:8px"><div class="hint" style="margin:0;flex:1;min-width:140px">当前学号：<b>'+esc(id.sid||'—')+'</b></div><button class="btn ghost sm" id="editSidBtn">✏️ 修改学号</button><button class="btn ghost sm" id="delStudentBtn" style="color:var(--accent)">🗑 删除学生</button></div><div class="hint" style="margin-top:6px">同名不同学号视为不同人员；删除会连同云端记录一起移除，不可恢复。</div></div>';
+  h+='<div class="card"><div class="row" style="flex-wrap:wrap;gap:8px"><div class="hint" style="margin:0;flex:1;min-width:140px">当前学号：<b>'+esc(id.sid||'—')+'</b></div><button class="btn ghost sm" id="editSidBtn">✏️ 修改学号</button><button class="btn ghost sm" id="resetStuPinBtn">🔑 重置学生密码</button><button class="btn ghost sm" id="delStudentBtn" style="color:var(--accent)">🗑 删除学生</button></div><div class="hint" style="margin-top:6px">同名不同学号视为不同人员；删除会连同云端记录一起移除，不可恢复。</div></div>';
   h+='<div class="grid3"><div class="card stat-card"><div class="stat-num">'+(s.points||0)+'</div><div class="stat-unit">积分</div></div><div class="card stat-card"><div class="stat-num">'+(s.totalQuestions?Math.round(s.totalCorrect/s.totalQuestions*100):0)+'%</div><div class="stat-unit">正确率</div></div><div class="card stat-card"><div class="stat-num">'+days.filter(k=>(s.daily[k].checked||[]).length).length+'</div><div class="stat-unit">打卡天数</div></div></div>';
   const svb=vocabAgg(s.vocab);
   const svAcc=svb.hit+svb.miss?Math.round(svb.hit/(svb.hit+svb.miss)*100):0;
@@ -1742,6 +1776,15 @@ function openStudentDetail(sid){
   const m=$('#modal');m.innerHTML=h;m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
   $('#editSidBtn').onclick=()=>openSidEditModal(sid);
   $('#delStudentBtn').onclick=()=>deleteStudentConfirm(sid);
+  $('#resetStuPinBtn').onclick=()=>openStudentPinReset(sid);
+}
+function openStudentPinReset(sid){
+  if(!teacherAuthed)return;
+  const s=state.roster[sid];if(!s)return;
+  const m=$('#modal');
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>🔑 重置学生密码</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:12px">'+esc((s.identity&&s.identity.name)||'学生')+' · '+esc(sid)+'</div><input id="resetStuPin" type="password" inputmode="numeric" minlength="4" maxlength="12" placeholder="输入新的 4–12 位数字密码" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px"><button class="btn primary" id="resetStuPinSave" style="width:100%;margin-top:12px;padding:12px">保存新密码</button></div></div>';
+  m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
+  $('#resetStuPinSave').onclick=()=>{if(setStudentPassword(sid,$('#resetStuPin').value.trim())){closeModal();toast('学生密码已重置')}};
 }
 function deleteStudentConfirm(sid){
   if(!teacherAuthed)return;
@@ -1780,7 +1823,7 @@ function openSidEditModal(oldSid){
 }
 function saveSidChange(oldSid,newSid){
   if(!teacherAuthed){toast('仅教师可修改学号');return}
-  if(!newSid||badKey(newSid)){toast('学号不合法');return}
+  if(!validStudentSid(newSid)){toast('学号须为 21 或 22 开头的四位数');return}
   if(newSid===oldSid){closeModal();toast('学号未改变');return}
   if(state.roster[newSid]){toast('该学号已存在，请先处理重复学生');return}
   const s=state.roster[oldSid];if(!s){toast('学生不存在');return}
@@ -2133,6 +2176,6 @@ render();
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261209e"></script>
+<script src="vocab-module.js?v=20261209f"></script>
 </body>
 </html>
