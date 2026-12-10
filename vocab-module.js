@@ -2,7 +2,8 @@
  * 英语学习台 · 词汇闯关模块（HONOR OF KINGS · 王者峡谷风格）
  * 界面：王者峡谷（金色+深蓝 / 英雄出场动画 / 领奖台）
  * 玩法：2~3 名召唤师各选不同英雄 → 同一关（各自乱序词序）PK
- *      结算：先筛准确率 ≥80%，再按用时升序；本机前两名解锁，多设备达标者人人解锁并加分
+ *      结算：先筛准确率 ≥80%，再按用时升序；两人 PK 只有更快者解锁并 +10 分（双方 4 分钟内达标则双双解锁加分），
+ *      三人及以上本机前两名解锁、多设备达标者人人解锁；加分前两名各 +10，全员 4 分钟内达标则全员 +10
  * 依赖：index.html 主脚本全局 state/save/addPoints/toast/esc/$/today/render/CLOUD/cloudHeaders
  * 数据：state.vocab={basic/adv/book:{best,bestAcc,merit,medals,hit,miss,mistakes}}
  * ============================================================ */
@@ -525,21 +526,32 @@ function pkRanking(){
   const q=src.filter(p=>p&&!p.left&&p.syncOk!==false&&typeof p.acc==='number'&&p.acc>=80&&p.win!==false&&!p.timeout).slice().sort((a,b)=>a.timeMs-b.timeMs);
   return {qualified:q,winners:q.slice(0,2),src:src};
 }
-/* PK 计分规则（2026-12-10 定稿）：
+/* PK 计分规则（2026-12-10 第二次修订）：
    达标 = 准确率 ≥80%、未超时、正常完成、同步有效；达标者按用时排名。
-   - 一般：达标的前两名各 +10 分，第三名及以后的达标者 +0 分（两人 PK 同此原则）；
-   - 特例：本局所有有效玩家都达标且都在 4 分钟内完成，则所有达标者各 +10 分。 */
+   - 两人 PK：只有用时更短且达标者解锁下一关并 +10 分，另一位不加分、不解锁；
+   - 三人及以上：达标的前两名各 +10 分，第三名及以后的达标者 +0 分；
+   - 特例（两人/多人通用）：本局所有有效玩家都达标且都在 4 分钟内完成，则全员解锁、各 +10 分。 */
 function pkScoring(r){
-  const live=(r&&r.src||[]).filter(p=>p&&!p.left&&p.syncOk!==false);
+  const src=(r&&r.src)||[];
+  const live=src.filter(p=>p&&!p.left&&p.syncOk!==false);
+  const duo=src.length===2;      // 两人 PK：默认只有更快的一位得分解锁
   const allFast=live.length>=2&&live.every(p=>r.qualified.some(q=>q.sid?q.sid===p.sid:q===p)&&p.timeMs<=PK_FAST_MS);
+  function qiOf(p){return p?r.qualified.findIndex(q=>p.sid?q.sid===p.sid:q===p):-1}
   function rewardOf(p){
-    if(!p)return 0;
-    const qi=r.qualified.findIndex(q=>p.sid?q.sid===p.sid:q===p);
+    const qi=qiOf(p);
     if(qi<0)return 0;              // 未达标不加分
     if(allFast)return 10;          // 全员 4 分钟内达标：人人 +10
-    return qi<2?10:0;              // 一般：前两名 +10，其余达标者 0
+    if(duo)return qi===0?10:0;     // 两人：只有用时更短者 +10
+    return qi<2?10:0;              // 三人及以上：前两名 +10，其余达标者 0
   }
-  return {allFast:allFast,rewardOf:rewardOf};
+  /* 是否解锁下一关：两人 PK 只有更快者（或全员极速达标时的两人）；三人及以上达标即解锁 */
+  function unlockOf(p){
+    const qi=qiOf(p);
+    if(qi<0)return false;
+    if(duo)return allFast||qi===0;
+    return true;
+  }
+  return {allFast:allFast,duo:duo,rewardOf:rewardOf,unlockOf:unlockOf};
 }
 
 /* ---------- 多设备同步开赛 ----------
@@ -735,7 +747,7 @@ function vLobbyHTML(){
   const ready=chosen.length>=need&&(m!=='net'||!!(pk&&pk.room));
   h+='<div class="v-opts-bar"><button class="vo-btn" data-vact="toSelect" '+(ready?'':'disabled')+'>▶ '+(m==='net'?'选择关卡并等待玩家':'选择关卡')+'</button>'+
     (!ready?'<span class="v-hint">'+(chosen.length<need?'先选择 '+(m==='net'?'1':'')+' 位英雄':(m==='net'?'请先创建或加入房间':''))+'</span>':'')+'</div></div>';
-  h+='<div class="vo-panel"><div class="v-hint">⚔ 对战规则：每位召唤师在同一关卡作答，但各自的词汇顺序随机打乱。<b style="color:#ff9a8a">每轮限时 5 分钟</b>，超时自动结束且不计入排名；<b style="color:#ff9a8a">同一单词累计答错 2 次，随机追加 1 个单词</b>（防作弊）。结算时先筛选准确率 <b style="color:#f0c674">≥80%</b> 的召唤师，再按<b style="color:#f0c674">用时从短到长</b>排序：<b style="color:#f0c674">前两名各 +10 分，第三名及以后不加分</b>；若<b style="color:#f0c674">全员都在 4 分钟内达标</b>，则<b style="color:#f0c674">全员各 +10 分</b>（两人、三人 PK 同一原则）。本机同屏前两名解锁下一关；<b style="color:#f0c674">多设备房间</b>则改为<b style="color:#f0c674">达标即解锁</b>——准确率 ≥80% 且在 5 分钟内完成者人人解锁。多设备房间<strong>必须全员准备、同一秒开赛</strong>：未同时开赛的设备本局无效，不加分也不解锁；规则见《英语学习台·完整部署指令手册》12.3。</div></div>';
+  h+='<div class="vo-panel"><div class="v-hint">⚔ 对战规则：每位召唤师在同一关卡作答，但各自的词汇顺序随机打乱。<b style="color:#ff9a8a">每轮限时 5 分钟</b>，超时自动结束且不计入排名；<b style="color:#ff9a8a">同一单词累计答错 2 次，随机追加 1 个单词</b>（防作弊）。结算时先筛选准确率 <b style="color:#f0c674">≥80%</b> 的召唤师，再按<b style="color:#f0c674">用时从短到长</b>排序。<b style="color:#f0c674">两人 PK</b>：只有<b style="color:#f0c674">用时更短且达标</b>的一位解锁下一关并 <b style="color:#f0c674">+10 分</b>，另一位不加分也不解锁；<b style="color:#f0c674">三人及以上</b>：达标<b style="color:#f0c674">前两名各 +10 分，第三名及以后不加分</b>。若<b style="color:#f0c674">全员都在 4 分钟内达标</b>，则<b style="color:#f0c674">全员解锁、各 +10 分</b>（两人、多人通用）。三人及以上本机同屏前两名解锁，<b style="color:#f0c674">多设备房间</b>则<b style="color:#f0c674">达标即解锁</b>。多设备房间<strong>必须全员准备、同一秒开赛</strong>：未同时开赛的设备本局无效，不加分也不解锁；规则见《英语学习台·完整部署指令手册》12.3。</div></div>';
   return h;
 }
 function vSelectHTML(){
@@ -745,7 +757,7 @@ function vSelectHTML(){
   h+='<div class="v-grid">';
   Object.keys(VD()).forEach(k=>{
     const u=VD()[k],b=v.best[k];
-    if(!vUnlocked(k))h+='<div class="v-card lk"><span class="rk" style="color:#9fb3d9">🔒</span><h4>'+u.en+'</h4><p>上一关准确率 ≥80% 即解锁（多设备达标即解锁）</p></div>';
+    if(!vUnlocked(k))h+='<div class="v-card lk"><span class="rk" style="color:#9fb3d9">🔒</span><h4>'+u.en+'</h4><p>上一关准确率 ≥80% 即解锁（两人 PK 取更快者，双方 4 分钟内达标则都解锁）</p></div>';
     else h+='<div class="v-card" data-vact="unit" data-u="'+k+'">'+(b?'<span class="rk">'+b+'</span>':'')+'<h4>'+u.en+'</h4><p>'+u.cn+' · '+u.words.length+' 题'+(vUnitAcc(v,k)?' · 最佳'+vUnitAcc(v,k)+'%':'')+'</p></div>';
   });
   h+='</div><div style="margin-top:12px"><button class="vo-btn ghost" data-vact="backLobby">◀ 返回英雄大厅</button></div></div>';
@@ -867,7 +879,7 @@ function vReadyHTML(){
       '<button class="vo-btn ghost" data-vact="pkAcct" data-i="'+i+'" style="padding:6px 11px;font-size:12px;min-height:0">'+(p.sid?'更换':'登录账号')+'</button></div>';
   });
   h+='</div>';
-  h+='<div class="v-hint" style="margin:10px 0 14px">点击开始后<strong>全员同一秒开打</strong>，每人拥有独立题目、血量和倒计时，互不切换。<b style="color:#ff9a8a">每轮限时 5 分钟</b>，超时不计入排名；准确率 ≥80% 的前两名（各自账号）解锁下一关并各加 10 分；若全员都在 4 分钟内达标，则全员各加 10 分。</div>'+
+  h+='<div class="v-hint" style="margin:10px 0 14px">点击开始后<strong>全员同一秒开打</strong>，每人拥有独立题目、血量和倒计时，互不切换。<b style="color:#ff9a8a">每轮限时 5 分钟</b>，超时不计入排名；两人 PK 由准确率 ≥80% 且用时更短的一位解锁并 +10 分，另一位不加分；三人及以上前两名各 +10 分；若全员都在 4 分钟内达标，则全员解锁并各加 10 分。</div>'+
     '<button class="vo-btn" data-vact="goPlay">⚔ 全员同时开始战斗</button></div>';
   return h;
 }
@@ -940,7 +952,7 @@ function vInterimHTML(){
 }
 function vResultHTML(){
   const r=pkRanking(),me=pk.mode==='net'?pk.players[pk.mySlot||0]:pk.players[0];
-  let h=vTitleHTML()+'<div class="vo-panel"><div class="vo-sub">▸ 最终战绩 · '+(pk.mode==='net'?'多设备：达标即解锁（≥80% 且 5 分钟内完成）':'本机前两名解锁（各自账号）')+'</div>';
+  let h=vTitleHTML()+'<div class="vo-panel"><div class="vo-sub">▸ 最终战绩 · '+((r.src||[]).length===2?'两人 PK：更快者达标即解锁并 +10，双方 4 分钟内达标则都解锁加分':(pk.mode==='net'?'多设备：达标即解锁（≥80% 且 5 分钟内完成）':'本机前两名解锁（各自账号）'))+'</div>';
   /* 获胜英雄登场：显示英雄名称、技能名与各自的标志性光环动画 */
   if(r.winners.length){
     h+='<div class="v-winners">';
@@ -974,16 +986,27 @@ function vResultHTML(){
     const myRw=(vLast&&vLast.reward)||0;
     if(badSync){
       info='⛔ <b>本局未在同一时刻开赛</b>（偏差 '+(Math.abs(me.syncSkew||0)/1000).toFixed(1)+' 秒）· <b>本局无效</b>：不加积分、不解锁下一关。<br><span style="opacity:.85">规则：无论几人 PK 都必须同时计时，未同时开赛的成绩一律作废。</span>';
+    }else if(!meOk){
+      info='⚠ 本局未达标：需准确率 ≥80% 且在 5 分钟内完成。下一关未解锁，本局不加积分。';
+      info+='<br><span style="opacity:.85">本局达标 '+r.qualified.length+' 人'+(r.winners.length?(' · 最快 '+(r.winners[0].acc||0)+'% / '+vfmt(r.winners[0].timeMs||0)):'')+'</span>';
+    }else if(sc.duo&&!(vLast&&vLast.iWin)){
+      info='⏱ 本局达标，但两人 PK 中<b>用时更长</b>：只有更快的一位解锁下一关并 +10 分。<br>✨ PK 积分：<b>0 分</b> · <b>下一关未解锁</b><br><span style="opacity:.85">例外：两人都在 4 分钟内达标时，双方都解锁、各 +10 分。</span>';
+      info+='<br><span style="opacity:.85">本局达标 '+r.qualified.length+' 人'+(r.winners.length?(' · 最快 '+(r.winners[0].acc||0)+'% / '+vfmt(r.winners[0].timeMs||0)):'')+'</span>';
     }else{
-      info=meOk?('🏆 本局达标（准确率 ≥80% 且 5 分钟内完成）· <b>下一关已解锁</b>！<br>✨ PK 积分：'+(myRw>0?('<b>+'+myRw+' 分</b>'):'<b>0 分</b>（第三名及以后不加分）')+' · '+(sc.allFast?'全员 4 分钟内达标，人人 +10':'达标前两名各 +10，其余达标者不加分'))
-        :'⚠ 本局未达标：需准确率 ≥80% 且在 5 分钟内完成。下一关未解锁，本局不加积分。';
+      info='🏆 本局达标（准确率 ≥80% 且 5 分钟内完成）· <b>下一关已解锁</b>！<br>✨ PK 积分：'+(myRw>0?('<b>+'+myRw+' 分</b>'):'<b>0 分</b>（'+(sc.duo?'本局未获名次':'第三名及以后不加分')+'）')+' · '+(sc.allFast?(sc.duo?'两人都在 4 分钟内达标，各 +10':'全员 4 分钟内达标，人人 +10'):(sc.duo?'两人 PK：更快者解锁并 +10':'达标前两名各 +10，其余达标者不加分'));
       info+='<br><span style="opacity:.85">本局达标 '+r.qualified.length+' 人'+(r.winners.length?(' · 最快 '+(r.winners[0].acc||0)+'% / '+vfmt(r.winners[0].timeMs||0)):'')+'</span>';
     }
   }else{
     const rows=(vLast&&vLast.rows)||[],got=rows.filter(x=>x.reward),unl=rows.filter(x=>x.unlock);
-    info=(unl.length>=2?'🏆 <b>'+unl.length+' 名召唤师达标晋级</b> · 下一关已解锁（记在各自账号）！':(!r.qualified.length?'⚠ 无人达到 80%，下一关未解锁':'⚠ 达标人数不足 2 人，下一关未解锁'))
-      +(got.length?'<br>✨ '+got.map(x=>esc(x.name||'玩家')+' +'+x.reward+'（'+(x.rank===1?'冠军':x.rank===2?'亚军':'全员极速达标')+'）').join(' ｜ ')+'，积分已记入各自账号。':'<br>本局不加积分。')
-      +(sc.allFast?'<br><span style="opacity:.85">全员 4 分钟内达标：所有达标者各 +10 分</span>':(r.qualified.length>2?'<br><span style="opacity:.85">达标前两名各 +10 分，第三名及以后达标者不加分</span>':''));
+    if(sc.duo){
+      if(unl.length>=2)info='🏆 两人都在 4 分钟内达标：<b>双方各 +10 分并解锁下一关</b>（记在各自账号）！';
+      else if(unl.length===1)info='🏆 <b>'+esc(unl[0].name||'玩家')+'</b> 用时更短且达标：<b>解锁下一关并 +10 分</b>。<br><span style="opacity:.85">两人 PK：另一位不加分、不解锁（双方都在 4 分钟内达标才双双解锁加分）。</span>';
+      else info='⚠ 无人达到 80%，下一关未解锁，本局不加积分。';
+    }else{
+      info=(unl.length>=2?'🏆 <b>'+unl.length+' 名召唤师达标晋级</b> · 下一关已解锁（记在各自账号）！':(!r.qualified.length?'⚠ 无人达到 80%，下一关未解锁':'⚠ 达标人数不足 2 人，下一关未解锁'))
+        +(got.length?'<br>✨ '+got.map(x=>esc(x.name||'玩家')+' +'+x.reward+'（'+(x.rank===1?'冠军':x.rank===2?'亚军':'全员极速达标')+'）').join(' ｜ ')+'，积分已记入各自账号。':'<br>本局不加积分。')
+        +(sc.allFast?'<br><span style="opacity:.85">全员 4 分钟内达标：所有达标者各 +10 分</span>':(r.qualified.length>2?'<br><span style="opacity:.85">达标前两名各 +10 分，第三名及以后达标者不加分</span>':''));
+    }
   }
   h+='<div class="v-unlock">'+info+'</div>';
   /* 明细：本机按账号显示各自奖励 */
@@ -1134,30 +1157,34 @@ function pkFinalize(){
     const myOk=!!(me&&!me.left&&me.syncOk!==false&&typeof me.acc==='number'&&me.acc>=80&&me.win!==false&&!me.timeout);
     const sc=pkScoring(r);
     const pkReward=sc.rewardOf(me);
-    if(myOk){
+    const myUnlock=sc.unlockOf(me);   // 两人 PK：只有更快者（或全员极速达标）才解锁
+    if(myUnlock){
       playWinSfx();
       vAwardTo(mySid,me.acc,me.timeMs,me.total);
       const v=vocabOfSid(mySid),total=VERKEYS().length;
       if(v&&vClearedIn(v)>=total&&!v.finale){v.finale=true;v.merit+=5000;toast('👑 '+VSETS[vVer].n+'全区域肃清！荣耀王者 +5000 战功')}
-      if(pkReward)addPoints(pkReward,"词汇PK"+(sc.allFast?"全员极速达标":(myRank===0?"冠军":myRank===1?"亚军":"达标"))+"奖励");
+      if(pkReward)addPoints(pkReward,"词汇PK"+(sc.allFast?"全员极速达标":(myRank===0?(sc.duo?"胜者":"冠军"):myRank===1?"亚军":"达标"))+"奖励");
     }
     const rows=r.src.map((p,i)=>{
-      const unlock=!!(p&&!p.left&&p.syncOk!==false&&typeof p.acc==='number'&&p.acc>=80&&p.win!==false&&!p.timeout);
+      const unlock=sc.unlockOf(p);
       return {sid:p.sid,name:p.name,hero:p.hero,acc:p.acc,timeMs:p.timeMs,reward:sc.rewardOf(p),unlock:unlock,rank:r.qualified.findIndex(q=>q.sid===p.sid)+1};
     });
-    vLast={ranking:r,iWin:myOk,reward:pkReward,rows:rows,allFast:sc.allFast};
+    vLast={ranking:r,iWin:myUnlock,reward:pkReward,rows:rows,allFast:sc.allFast,duo:sc.duo};
   }else{
-    /* 本机同屏：一人一账号，前两名（且至少 2 人达标）解锁下一关；加分按新规则（前两名 +10，全员 4 分钟内达标则人人 +10） */
+    /* 本机同屏：一人一账号。两人 PK 只有更快者解锁并加分（双方 4 分钟内达标则两人都解锁加分）；
+       三人及以上仍为前两名解锁（且至少 2 人达标），加分按 pkScoring */
     const win2=r.winners,canUnlock=win2.length>=2,sc=pkScoring(r);
     const rows=r.src.map(p=>{
-      const idx=win2.indexOf(p),unlock=canUnlock&&idx>=0,rw=sc.rewardOf(p);
+      const idx=win2.indexOf(p);
+      const unlock=sc.duo?sc.unlockOf(p):(canUnlock&&idx>=0);
+      const rw=sc.rewardOf(p);
       if(p.sid&&(unlock||rw)){
         if(unlock){
           vAwardTo(p.sid,p.acc,p.timeMs,p.total);
           const v=vocabOfSid(p.sid),total=VERKEYS().length;
           if(v&&vClearedIn(v)>=total&&!v.finale){v.finale=true;v.merit+=5000}
         }
-        if(rw)addPointsToSid(p.sid,rw,'词汇PK'+(idx===0?'冠军':idx===1?'亚军':(sc.allFast?'全员极速达标':'达标'))+'奖励');
+        if(rw)addPointsToSid(p.sid,rw,'词汇PK'+(idx===0?(sc.duo?'胜者':'冠军'):idx===1?'亚军':(sc.allFast?'全员极速达标':'达标'))+'奖励');
       }
       return {sid:p.sid,name:p.name,hero:p.hero,acc:p.acc,timeMs:p.timeMs,reward:rw,unlock:unlock,rank:idx>=0?idx+1:0};
     });
@@ -1167,7 +1194,7 @@ function pkFinalize(){
     if(iWin)playWinSfx();
     const got=rows.filter(x=>x.reward);
     if(got.length)toast('🎖 '+got.map(x=>(x.name||'玩家')+' +'+x.reward).join('、')+' 已记入各自账号');
-    vLast={ranking:r,iWin:iWin,reward:myRow?myRow.reward:0,rows:rows,canUnlock:canUnlock,allFast:sc.allFast};
+    vLast={ranking:r,iWin:iWin,reward:myRow?myRow.reward:0,rows:rows,canUnlock:sc.duo?rows.some(x=>x.unlock):canUnlock,allFast:sc.allFast,duo:sc.duo};
   }
   save();vPhase='result';render();window.scrollTo(0,0);
 }
@@ -1248,7 +1275,7 @@ function vocabAction(el){
   else if(a==="backLobby"){stopPkBattleAudio();vExitFullscreen();vPhase="lobby";render();window.scrollTo(0,0)}
   else if(a==="backSelect"){vPhase="select";render();window.scrollTo(0,0)}
   else if(a==="unit"){
-    if(!vUnlocked(el.dataset.u)){toast("🔒 上一关准确率需 ≥80%（本机 PK 取前两名，多设备达标即可）才能解锁（手册 12.3）");vBeep(160,.15,"sawtooth",.05);return}
+    if(!vUnlocked(el.dataset.u)){toast("🔒 上一关准确率需 ≥80%（两人 PK 取更快者，三人及以上取前两名）才能解锁（手册 12.3）");vBeep(160,.15,"sawtooth",.05);return}
     vUnit=el.dataset.u;
     /* 房间模式：房主（slot 0）改关卡后同步给房间，其他玩家跟随房主 */
     if(pk.mode==='net'&&pk.room){
@@ -1310,7 +1337,7 @@ function vocabAction(el){
     const total=VERKEYS().reduce((s,k)=>s+VD()[k].words.length,0);
     if(!n||n<1||n>total){toast("序号超出范围（1–"+total+"）");return}
     const target=vSectorOfIndex(n);
-    if(!vUnlocked(target)){toast("🔒 该关卡未解锁：上一关准确率需 ≥80%（多设备达标即解锁，手册 12.3）");vBeep(160,.15,"sawtooth",.05);return}
+    if(!vUnlocked(target)){toast("🔒 该关卡未解锁：上一关准确率需 ≥80%（两人 PK 取更快者，双方 4 分钟内达标则都解锁；手册 12.3）");vBeep(160,.15,"sawtooth",.05);return}
     vUnit=target;vPhase="brief";render();window.scrollTo(0,0);
   }
   else if(vPhase!=="play")return;
