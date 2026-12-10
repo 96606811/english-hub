@@ -736,6 +736,29 @@ function cloudPush(){
     }).then(r=>{cloudState=r.ok?'on':'error'}).catch(()=>{cloudState='error'});
   },800);
 }
+/* 本机多账号 PK：给其他账号加分（云端按增量合并，避免覆盖对方设备的最新进度） */
+let _awardQ={},_awardTimer=null;
+function cloudAwardToSid(sid,n){
+  if(!cloudReady()||!sid||!n||badKey(sid))return;
+  _awardQ[sid]=(_awardQ[sid]||0)+n;
+  clearTimeout(_awardTimer);
+  _awardTimer=setTimeout(flushCloudAwards,600);
+}
+async function flushCloudAwards(){
+  const q=_awardQ;_awardQ={};
+  for(const sid of Object.keys(q)){
+    const n=q[sid];if(!n)continue;
+    try{
+      const res=await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?sid=eq.'+encodeURIComponent(sid)+'&select=data,name',{headers:cloudHeaders()});
+      if(!res.ok)continue;
+      const row=(await res.json())[0];if(!row)continue;
+      const d=Object.assign({},row.data||{});
+      d.points=(+d.points||0)+n;d.totalEarned=(+d.totalEarned||0)+n;
+      const ts=new Date().toISOString();d.updated_at=ts;
+      await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?on_conflict=sid',{method:'POST',headers:cloudHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({sid:sid,name:row.name||'',data:d,updated_at:ts})});
+    }catch(e){}
+  }
+}
 /* 教师改学号：先删云端旧 sid 行，再写新 sid 行，避免旧记录复活 */
 async function cloudRenameSid(oldSid,newSid,snap){
   if(!cloudReady())return true;
@@ -2658,6 +2681,6 @@ render();
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261210a"></script>
+<script src="vocab-module.js?v=20261210b"></script>
 </body>
 </html>

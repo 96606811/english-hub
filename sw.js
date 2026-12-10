@@ -1,7 +1,7 @@
 /* 英语学习台 · 离线加速 Service Worker
    策略：网络优先（1.5 秒内响应则用网络保证内容最新），超时或断网立即回退本地缓存。
    效果：学生第二次打开起秒开；教师推送云端更新后，学生联网时自动拉新，下次打开即最新。 */
-const CACHE = 'enghub-v42';
+const CACHE = 'enghub-v43';
 const ASSETS = ['./', './daily-content.js', './vocab-data.js', './vocab-data-adv.js', './vocab-data-book.js', './vocab-module.js', './assets/hok-skill.wav', './assets/hok-victory.wav', './assets/hero-icons.webp'];
 
 self.addEventListener('install', e => {
