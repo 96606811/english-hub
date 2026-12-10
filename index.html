@@ -836,14 +836,43 @@ function autoClassIdBySid(sid){
   return c?c.id:'';
 }
 function classOf(sid){
+  const sd=String(sid||''),pref=sd.slice(0,2);
+  const auto=autoClassIdBySid(sid);
+  /* 学号 21 / 22 开头：强制按前缀归班（前缀班存在时），手动分班表与旧上报班级都不再覆盖 */
+  if(auto&&(pref==='21'||pref==='22'))return auto;
   const m=ORG.studentClass&&ORG.studentClass[sid];
   if(m&&classById(m))return m;
-  const auto=autoClassIdBySid(sid);
   if(auto)return auto;
   const r=state.roster[sid],c=(r&&r.identity&&r.identity.class)||'';
   return c&&classById(c)?c:'';
 }
 function classLabelOf(sid){return className(classOf(sid))||'未分班'}
+/* 确保「二21班 / 二22班」存在（缺则建），返回 {c21,c22} */
+function ensurePrefixClasses(){
+  const mk=function(nm,pre){let c=(ORG.classes||[]).find(function(x){return String(x.name||'').replace(/[^0-9]/g,'')===pre});if(!c){c={id:newCid(),name:nm};ORG.classes.push(c)}return c};
+  return {c21:mk('二21班','21'),c22:mk('二22班','22')};
+}
+/* 按学号前缀重新筛选班级：21 开头→二21班，22 开头→二22班；清理学号不匹配却挂在 21/22 班的误分记录 */
+function rescreenSidClasses(){
+  const cc=ensurePrefixClasses(),c21=cc.c21,c22=cc.c22;
+  let n21=0,n22=0,clean=0;
+  Object.keys(state.roster||{}).forEach(function(sid){
+    if(badKey(sid)||String(sid).indexOf('pkroom_')===0)return;
+    const sd=String(sid),pref=sd.slice(0,2),cid=pref==='21'?c21.id:(pref==='22'?c22.id:'');
+    if(!cid)return;
+    ORG.studentClass[sid]=cid;
+    const r=state.roster[sid];if(r)r.identity=Object.assign({},r.identity||{},{sid:sid,class:cid});
+    if(pref==='21')n21++;else n22++;
+  });
+  /* 清理：手动分班表里学号不是 21/22 开头、却被挂在 21/22 班的记录 */
+  Object.keys(ORG.studentClass||{}).forEach(function(sid){
+    const pref=String(sid).slice(0,2);if(pref==='21'||pref==='22')return;
+    const cid=ORG.studentClass[sid];
+    if(cid===c21.id||cid===c22.id){delete ORG.studentClass[sid];clean++}
+  });
+  saveOrg();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
+  return {n21:n21,n22:n22,clean:clean};
+}
 function setStudentClass(sid,cid){
   if(!sid)return false;
   if(cid)ORG.studentClass[sid]=cid;else delete ORG.studentClass[sid];
@@ -1066,7 +1095,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是外链导航。<b>打卡</b>页提供内置精选文章，<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-10h · 本地单文件 · 若打开后点击无反应，请确认用 Chrome/Edge 打开最新版文件</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-10i · 本地单文件 · 若打开后点击无反应，请确认用 Chrome/Edge 打开最新版文件</div>';
   return h;
 }
 
@@ -1870,7 +1899,10 @@ function studentLoginTry(name,sid,pin,classId){
   }else if(pin!==STUDENT_INITIAL_PIN){toast('首次登录请使用学生初始密码 985211');return false}
   if(r&&r.identity&&r.identity.name&&r.identity.name!==name){toast('姓名、学号或密码不正确');return false}
   switchStudent(name,sid,classId);r=state.roster[sid];
-  if(classId&&classById(classId)&&!classOf(sid))setStudentClass(sid,classId);
+  /* 学号 21 / 22 开头：登录就归入对应前缀班（写入手动表，导出与统计口径一致） */
+  const pcid=autoClassIdBySid(sid);
+  if(pcid&&/^2[12]/.test(String(sid)))setStudentClass(sid,pcid);
+  else if(classId&&classById(classId)&&!classOf(sid))setStudentClass(sid,classId);
   if(!r.studentPin){r.studentPin=STUDENT_INITIAL_PIN;save()}
   if(r.studentPin===STUDENT_INITIAL_PIN){toast('登录成功，请立即修改初始密码');setTimeout(()=>openStudentPinChange(),80)}
   else toast('学生登录成功');
@@ -1889,7 +1921,9 @@ function switchStudent(name,sid,classId){
   const s=state.roster[sid],fresh=defState();
   DATA_FIELDS.forEach(k=>{state[k]=s&&s[k]!==undefined?JSON.parse(JSON.stringify(s[k])):fresh[k]});
   const prevCls=(s&&s.identity&&s.identity.class)||'';
-  state.identity={name:name,sid:sid,class:(classId&&classById(classId))?classId:(classOf(sid)||prevCls||'')};
+  /* 学号 21/22 开头：登录 / 切换即按前缀锁定班级，忽略登录页下拉与旧的手动分班记录 */
+  const prefCls=autoClassIdBySid(sid),prefOk=prefCls&&/^2[12]/.test(String(sid));
+  state.identity={name:name,sid:sid,class:prefOk?prefCls:((classId&&classById(classId))?classId:(classOf(sid)||prevCls||''))};
   // 切换学生后，练习自动切到该学生的专属题（每人不同）
   const mine=assignArticles(sid,today());
   practiceState.articleId=mine.length?mine[0].id:null;
@@ -2017,8 +2051,8 @@ function orgManageHTML(){
   h+='<div class="hint" style="margin-bottom:8px">管理员可查看全部班级；一位老师可同时管理多个班级（点班级名即授权/取消）。配置保存在本机，可用「导出配置」在另一台设备「导入配置」。</div>';
   h+='<div class="row" style="gap:8px;flex-wrap:wrap;margin:2px 0 12px;padding:9px;background:var(--soft);border-radius:10px"><button class="btn primary sm" id="adminPinBtn">🔑 修改管理员密码</button><button class="btn ghost sm" id="orgExport">导出配置</button><button class="btn ghost sm" id="orgImport">导入配置</button></div>';
   h+='<div class="section-title" style="font-size:13px;margin-top:6px">🏷 班级 <span class="tag">'+ORG.classes.length+' 个</span></div>';
-  h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0 6px"><input id="newClassName" placeholder="如 二21班" style="flex:1;min-width:130px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><button class="btn primary sm" id="addClassBtn">＋ 新建班级</button><button class="btn ghost sm" id="autoClassBtn">⚡ 建二21/二22班</button></div>';
-  h+='<div class="hint" style="margin-bottom:10px;font-size:11px">自动归班规则：班级名里的数字即学号前缀——有「二21班」时，学号 21 开头的学生自动归入；「二22班」同理。手动分班优先于该规则。</div>';
+  h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0 6px"><input id="newClassName" placeholder="如 二21班" style="flex:1;min-width:130px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><button class="btn primary sm" id="addClassBtn">＋ 新建班级</button><button class="btn ghost sm" id="autoClassBtn">⚡ 建二21/二22班</button><button class="btn ghost sm" id="rescreenClassBtn">🔄 重新筛选 21/22 班</button></div>';
+  h+='<div class="hint" style="margin-bottom:10px;font-size:11px">归班规则（强制）：学号 21 开头的学生一律归「二21班」，22 开头归「二22班」，登录即生效，手动分班表与旧班级记录都不再覆盖。点「🔄 重新筛选」可把历史上误分进二21 / 二22 班的学生按学号一次性纠正。</div>';
   if(!ORG.classes.length)h+='<div class="hint" style="margin-bottom:8px">还没有班级。新建后可用「批量分班」按学号前缀一次性归班。</div>';
   ORG.classes.forEach(c=>{
     const n=base.filter(o=>classOf(o.sid)===c.id).length;
@@ -2044,10 +2078,8 @@ function autoCreatePrefixClasses(){
     const has=(ORG.classes||[]).some(function(c){return String(c.name||'').replace(/[^0-9]/g,'')===pre});
     if(!has){ORG.classes.push({id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:nm});added.push(nm)}
   });
-  saveOrg();render();
-  const n21=roleStudents().filter(function(o){return /^21/.test(String(o.sid))}).length;
-  const n22=roleStudents().filter(function(o){return /^22/.test(String(o.sid))}).length;
-  toast((added.length?('已创建 '+added.join('、')+'；'):'二21班 / 二22班 已存在；')+'21 开头 '+n21+' 人、22 开头 '+n22+' 人已自动归班');
+  const rs=rescreenSidClasses();render();
+  toast((added.length?('已创建 '+added.join('、')+'；'):'二21班 / 二22班 已存在；')+'已按学号重新筛选：21 开头 '+rs.n21+' 人、22 开头 '+rs.n22+' 人已归班'+(rs.clean?('，清理误分 '+rs.clean+' 人'):''));
 }
 function openBatchClassModal(cid){
   const c=classById(cid);if(!c||!adminAuthed)return;
@@ -2579,6 +2611,12 @@ $('#main').addEventListener('click',e=>{
   }
   if(e.target.id==='adminPinBtn'){openAdminPinModal();return}
   if(e.target.id==='autoClassBtn'){autoCreatePrefixClasses();return}
+  if(e.target.id==='rescreenClassBtn'){
+    if(!adminAuthed){toast('仅管理员可操作');return}
+    const rs=rescreenSidClasses();render();
+    toast('已按学号重新筛选：21 开头归二21班 '+rs.n21+' 人，22 开头归二22班 '+rs.n22+' 人'+(rs.clean?('，清理误分 '+rs.clean+' 人'):''));
+    return;
+  }
   if(e.target.id==='orgExport'){exportOrg();return}
   if(e.target.id==='orgImport'){openOrgImport();return}
   if(e.target.id==='teacherLoginHome'){showLoginPage('switch');return}
@@ -2682,6 +2720,6 @@ render();
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261210h"></script>
+<script src="vocab-module.js?v=20261210i"></script>
 </body>
 </html>
