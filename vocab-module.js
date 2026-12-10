@@ -105,6 +105,29 @@ document.head.insertAdjacentHTML("beforeend",`<style id="vocabStyle">
 .hs-sheet .hs-info small{color:#a8bce0}
 .hs-sheet .hg-pick{background:linear-gradient(180deg,#20304f,#131d33);color:#fff5cf}
 .hs-sheet .hg-pick:hover{border-color:rgba(240,198,116,.75);transform:translateY(-2px)}
+/* 寒暑假挑战 */
+.hv-head{display:flex;align-items:center;gap:10px}
+.hv-ico{width:40px;height:40px;flex:0 0 40px;border-radius:11px;display:grid;place-items:center;font-size:19px;font-weight:900;background:linear-gradient(160deg,rgba(143,212,255,.28),rgba(240,198,116,.12));border:1px solid rgba(143,212,255,.5);color:#d6ecff}
+.hv-head b{font-size:14px;color:#fff5cf}
+.hv-head small{display:block;font-size:11px;color:#9fb3d9;margin-top:3px;line-height:1.5}
+.hv-tok{color:#8fd4ff;font-size:15px}
+.hv-bar{height:7px;border-radius:6px;background:rgba(255,255,255,.09);overflow:hidden;margin-top:8px}
+.hv-bar i{display:block;height:100%;background:linear-gradient(90deg,#5fb8ff,#8dff9a);transition:.3s}
+.vops .hv-acts{margin-top:9px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hv-sum{display:flex;gap:10px 16px;flex-wrap:wrap;font-size:12px;color:#9fb3d9;margin-top:10px;border:1px solid rgba(143,212,255,.3);background:rgba(20,40,70,.5);border-radius:10px;padding:8px 10px}
+.hv-sum b{color:#fff5cf;font-size:14px}
+.hv-task{border:1px solid rgba(240,198,116,.22);border-radius:10px;padding:9px 10px;margin-top:8px;background:rgba(10,18,34,.62)}
+.hv-task.got{border-color:rgba(141,255,154,.42);background:rgba(20,60,28,.3)}
+.hv-trow{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-top:4px}
+.hv-trow b{font-size:12.5px;color:#fff5cf}
+.hv-trow small{font-size:10.5px;color:#9fb3d9;line-height:1.55}
+.hv-rw{font-size:11px;color:#8fd4ff;font-weight:800;white-space:nowrap}
+.hv-shop{display:grid;gap:7px;margin-top:8px}
+.hv-item{display:flex;align-items:center;gap:9px;border:1px solid rgba(143,212,255,.25);border-radius:10px;padding:8px 10px;background:rgba(12,22,40,.72)}
+.hv-item b{font-size:12.5px;color:#fff5cf}
+.hv-item small{display:block;font-size:10.5px;color:#9fb3d9;margin-top:2px;line-height:1.5}
+.hv-cost{margin-left:auto;font-size:11px;color:#8fd4ff;font-weight:800;white-space:nowrap}
+.hs-sheet .hv-item .vo-btn,.hs-sheet .hv-task .vo-btn{padding:4px 9px;font-size:11px}
 
 @keyframes heroCardIn{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes heroBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.055)}}
@@ -237,7 +260,9 @@ document.head.insertAdjacentHTML("beforeend",`<style id="vocabStyle">
 @keyframes heroBloom{0%,100%{transform:rotate(-10deg) scale(1);filter:drop-shadow(0 0 5px var(--fx2))}50%{transform:rotate(80deg) scale(1.15);filter:drop-shadow(0 0 16px var(--fx1)) brightness(1.25)}}
 /* 本机 2~3 人同屏并发：各自独立题目、血量、计时与点击区域 */
 .vops .v-simgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:10px;align-items:start}
-.vops .v-simplayer{border:1px solid rgba(240,198,116,.45);border-radius:12px;overflow:hidden;background:rgba(5,10,22,.82);min-width:0}
+.vops .v-simplayer{position:relative;border:1px solid rgba(240,198,116,.45);border-radius:12px;overflow:hidden;background:rgba(5,10,22,.82);min-width:0}
+.vops .v-simtoast{position:absolute;left:8px;right:8px;top:96px;z-index:6;pointer-events:none;opacity:0;transform:translateY(8px);transition:.18s;background:rgba(6,12,24,.94);border:1px solid rgba(240,198,116,.5);border-radius:9px;padding:7px 9px;font-size:12px;color:#ffe9b0;line-height:1.45;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.vops .v-simtoast.on{opacity:1;transform:none}
 .vops .v-simplayer.ended{opacity:.68}
 .vops .v-simhead{display:flex;align-items:center;gap:7px;padding:8px 10px;background:linear-gradient(90deg,rgba(240,198,116,.16),rgba(91,55,160,.15));border-bottom:1px solid rgba(240,198,116,.25)}
 .vops .v-simhead .av{width:34px;height:34px;font-size:21px;border-radius:8px;display:grid;place-items:center;flex:none}
@@ -421,8 +446,30 @@ const vGood=()=>playHitSfx();
 const vBad=()=>vBeep(160,.18,"sawtooth",.06);
 const vWin=()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>vBeep(f,.12),i*110));
 const vFail=()=>[400,300,220,150].forEach((f,i)=>setTimeout(()=>vBeep(f,.16,"sawtooth",.05),i*130));
-function speakEn(t){try{if(!("speechSynthesis" in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=.85;const vs=speechSynthesis.getVoices();const v=vs.find(x=>/en[-_]US|en[-_]GB/i.test(x.lang))||vs[0];if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
-const vSpeak=t=>speakEn(String(t).replace(/_{2,}/g," "));
+/* 发音：单独对战时先 cancel 保证反应快；本机同屏多人时各玩家独立发声，
+   不打断别人正在念的单词（同一玩家连点才覆盖自己的上一条），避免互相「抢麦」。 */
+let vSpeechQueued=0,vSpeechOwner={slot:-1,t:0};
+function speakEn(t,slot){
+  try{
+    if(!("speechSynthesis" in window))return;
+    const now=Date.now(),own=(typeof slot==='number'?slot:-1);
+    if(!isLocalSim()){
+      speechSynthesis.cancel();
+    }else{
+      if(vSpeechOwner.slot===own&&now-vSpeechOwner.t<260)return;
+      if(vSpeechQueued>=2&&vSpeechOwner.slot!==own)return;
+      if(vSpeechOwner.slot===own&&speechSynthesis.speaking)speechSynthesis.cancel();
+    }
+    vSpeechOwner={slot:own,t:now};vSpeechQueued++;
+    const u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=.85;
+    u.onend=function(){vSpeechQueued=Math.max(0,vSpeechQueued-1)};
+    u.onerror=function(){vSpeechQueued=Math.max(0,vSpeechQueued-1)};
+    const vc=speechSynthesis.getVoices();const v=vc.find(x=>/en[-_]US|en[-_]GB/i.test(x.lang))||vc[0];
+    if(v)u.voice=v;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+const vSpeak=(t,slot)=>speakEn(String(t).replace(/_{2,}/g," "),slot);
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function vfmt(ms){const s=Math.floor(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
 /* 每轮 PK 时限：5 分钟（300000ms）。超时自动结束本轮并判为未完成（不参与排名） */
@@ -805,6 +852,8 @@ function vLobbyHTML(){
   h+='</div>';
   /* 英雄状态条：段位 / 战功 / 星章 / 限免 / 商店 */
   h+=vHeroBarHTML();
+  /* 寒暑假挑战 */
+  h+=vHolidayCardHTML();
   /* 英雄选择 */
   const need=pkNeed();
   h+='<div class="vo-panel"><div class="vo-sub">▸ 选择英雄 · '+(m==='local'?'为 '+cnt+' 位召唤师各选 1 位不同英雄，同屏同时开战':'本设备选择 1 位英雄，其余玩家在各自设备选择')+'</div>';
@@ -1160,9 +1209,11 @@ function vStart(){
 }
 function vNextWave(){
   if(vs.done>=vs.total)return vEnd(true);
-  const pool=shuffle(vs.queue),pick=[],rest=[],seen={};
+  /* 队列里可能残留已答过的词（历史数据 / 旧逻辑加的词），必须先剔掉，否则会渲染成点不动的「已消灭」格 */
+  const pool=shuffle((vs.queue||[]).filter(w=>!vs.doneIds[w[0]])),pick=[],rest=[],seen={};
   for(const w of pool){if(pick.length<8&&!seen[w[2]]){seen[w[2]]=1;pick.push(w)}else rest.push(w)}
   while(pick.length<8&&rest.length)pick.push(rest.shift());
+  if(!pick.length){vs.queue=[];return vEnd(true)}
   vs.wave=pick;vs.waveCn=shuffle(vs.wave);vs.queue=rest;vs.selEn=null;vPaint();
 }
 function vPaint(){
@@ -1172,31 +1223,49 @@ function vPaint(){
   }
   const hud=$("#vhud"),pl=$("#vplay");if(hud)hud.innerHTML=vHudHTML();if(pl)pl.innerHTML=vMode==="match"?vMatchHTML():vAudioHTML();
 }
-/* 防作弊：同一单词累计答错 2 次，随机追加 1 个未完成单词 */
-function vPenaltyWord(word){
+/* 防作弊：同一单词累计答错 2 次，追加 1 个「复习单词」（已答过的词重新出现，必须再答对才算完成）。
+   实现要点：total 与 done 必须同步 +1，且被追加的词要先从 doneIds 里撤掉——
+   旧版是随机挑一个词塞进队列并 total++，但该词往往已在队列/已答过，永远答不了第二次，
+   于是 done 追不上 total，本轮卡死到 5 分钟超时，面板上还留下点不动的「已消灭」格。 */
+function vPenaltyWord(word,simI){
   if(!vs||!word)return;
   vs.wordMiss=vs.wordMiss||{};
   const n=(vs.wordMiss[word]||0)+1;vs.wordMiss[word]=n;
-  if(n!==2)return;
-  const all=VD()[vUnit].words,used=new Set([...vs.queue,...vs.wave].map(w=>w[0]));
-  let pool=all.filter(w=>!vs.doneIds[w[0]]&&!used.has(w[0]));
-  if(!pool.length)pool=all.filter(w=>!vs.doneIds[w[0]]);
-  if(!pool.length)pool=all;
-  const extra=pool[Math.floor(Math.random()*pool.length)];
+  if(n%2!==0)return;
+  const all=VD()[vUnit].words;
+  const pool=all.filter(w=>vs.doneIds[w[0]]);
+  const slot=(typeof simI==='number'?simI:-1);
+  if(!pool.length){vToast('同一单词错 2 次；本关还没有可复习的词，先继续答题',slot);return}
+  let extra=pool.filter(w=>w[0]===word)[0];
+  if(!extra)extra=pool[Math.floor(Math.random()*pool.length)];
+  delete vs.doneIds[extra[0]];      /* 撤掉完成标记：这个词要重新点一次 */
   vs.queue.push(extra);vs.total++;
-  toast('⚠ 同一单词错 2 次，随机增加 1 个单词：'+extra[0]);
+  vToast('同一单词错 2 次，追加 1 个复习单词：'+extra[0],slot);
 }
-function vPickEn(id){if(vs.ended||vs.doneIds[id])return;vs.selEn=id;vSpeak(id);vBeep(700,.05);vPaint()}
+/* 同屏多人：提示写进各自玩家卡片底部，不再用一个全局 toast 互相刷掉 */
+function vToast(msg,simI){
+  if(!isLocalSim()||typeof simI!=='number'||simI<0)return toast(msg);
+  const card=document.querySelector('[data-simplayer="'+simI+'"]');
+  if(!card)return toast(msg);
+  let el=card.querySelector('.v-simtoast');
+  if(!el){el=document.createElement('div');el.className='v-simtoast';card.appendChild(el)}
+  const hudEl=card.querySelector('.v-hud');
+  if(hudEl)el.style.top=(hudEl.offsetTop+hudEl.offsetHeight+4)+'px';
+  el.textContent=msg;el.classList.add('on');
+  clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),1700);
+}
+function vPickEn(id){if(vs.ended||vs.doneIds[id])return;vs.selEn=id;vSpeak(id,isLocalSim()?vsList.indexOf(vs):-1);vBeep(700,.05);vPaint()}
 function vPickCn(id){
-  if(vs.ended||!vs.selEn||vs.doneIds[id])return;
+  if(vs.ended||vs.doneIds[id])return;
   const battle=vs,simI=isLocalSim()?vsList.indexOf(vs):-1;
+  if(!vs.selEn){vToast('先点左侧英文单词，再点这里的中文',simI);return}
   if(id===vs.selEn){
     vs.doneIds[id]=true;vs.hit++;recordHit();vs.combo++;vs.bestCombo=Math.max(vs.bestCombo,vs.combo);
-    const gain=100+(vs.combo-1)*20;vs.score+=gain;vs.done++;vGood();speakEn(id);toast("✔ 已消灭 ["+id+"] +"+gain);vs.selEn=null;
+    const gain=100+(vs.combo-1)*20;vs.score+=gain;vs.done++;vGood();speakEn(id,simI);vToast("✔ 已消灭 ["+id+"] +"+gain,simI);vs.selEn=null;
     heroSkillHit(vs,simI,"match");
     setTimeout(()=>{vs=battle;if(vs.ended)return;if(vs.done>=vs.total)vEnd(true,false,simI);else if(!vs.wave.some(x=>!vs.doneIds[x[0]]))vNextWave();else vPaint()},350);
   }else{
-    vs.miss++;recordMiss(vs.selEn);vPenaltyWord(vs.selEn);
+    vs.miss++;recordMiss(vs.selEn);vPenaltyWord(vs.selEn,simI);
     const shielded=heroSkillShield(vs,simI);
     if(!shielded)vs.combo=0;
     if(!shielded)vs.hp-=15;
@@ -1205,7 +1274,7 @@ function vPickCn(id){
     const en1=root.querySelector('[data-vact="en"][data-w="'+CSS.escape(bad1)+'"]'),cn1=root.querySelector('[data-vact="cn"][data-w="'+CSS.escape(id)+'"]');
     if(en1)en1.classList.add("err");if(cn1)cn1.classList.add("err");
     setTimeout(()=>{vs=battle;if(vs.ended)return;vs._err=null;if(vs.hp<=0)vEnd(false,false,simI);else vPaint()},380);
-    const hud=$("#vhud");if(hud)hud.innerHTML=vHudHTML();toast("✖ 配对失败 -15 HP");
+    const hud=$("#vhud");if(hud)hud.innerHTML=vHudHTML();vToast("✖ 配对失败 -15 HP"+(shielded?"（护盾已吸收）":""),simI);
   }
 }
 function vNextQ(){
@@ -1219,8 +1288,8 @@ function vPickOpt(id){
   if(vs.ended||vs.q.answered)return;
   const battle=vs,simI=isLocalSim()?vsList.indexOf(vs):-1;
   vs.q.answered=true;vs.q.picked=id;
-  if(id===vs.q.item[0]){vs.hit++;recordHit();vs.combo++;vs.bestCombo=Math.max(vs.bestCombo,vs.combo);vs.score+=120+vs.combo*20;vs.done++;vGood();toast("✔ 命中目标 ["+vs.q.item[0]+"]");heroSkillHit(vs,simI,"audio")}
-  else{vs.miss++;recordMiss(vs.q.item[0]);vPenaltyWord(vs.q.item[0]);const sh=heroSkillShield(vs,simI);if(!sh)vs.combo=0;if(!sh)vs.hp-=15;vBad();toast("✖ 误击！目标为 ["+vs.q.item[0]+"]")}
+  if(id===vs.q.item[0]){vs.hit++;recordHit();vs.combo++;vs.bestCombo=Math.max(vs.bestCombo,vs.combo);vs.score+=120+vs.combo*20;vs.done++;vGood();vToast("✔ 命中目标 ["+vs.q.item[0]+"]",simI);heroSkillHit(vs,simI,"audio")}
+  else{vs.miss++;recordMiss(vs.q.item[0]);vPenaltyWord(vs.q.item[0],simI);const sh=heroSkillShield(vs,simI);if(!sh)vs.combo=0;if(!sh)vs.hp-=15;vBad();vToast("✖ 误击！目标为 ["+vs.q.item[0]+"]"+(sh?"（护盾已吸收）":""),simI)}
   vPaint();setTimeout(()=>{vs=battle;if(vs.ended)return;if(vs.hp<=0)vEnd(false,false,simI);else if(vs.done>=vs.total)vEnd(true,false,simI);else vNextQ()},battle.q.picked!==battle.q.item[0]?1100:650);
 }
 function vEnd(win,timedOut,simIndex){
@@ -1280,7 +1349,7 @@ function pkFinalize(){
     const rows=r.src.map((p,i)=>{
       const unlock=sc.unlockOf(p);
       const ok=!!(p&&!p.left&&p.syncOk!==false&&typeof p.acc==='number'&&p.acc>=80&&p.win!==false&&!p.timeout);
-      return {sid:p.sid,name:p.name,hero:p.hero,acc:p.acc,timeMs:p.timeMs,reward:sc.rewardOf(p),unlock:unlock,ok:ok,rank:r.qualified.findIndex(q=>q.sid===p.sid)+1};
+      return {sid:p.sid,name:p.name,hero:p.hero,acc:p.acc,timeMs:p.timeMs,reward:sc.rewardOf(p),unlock:unlock,ok:ok,rank:r.qualified.findIndex(q=>q.sid===p.sid)+1,hit:p.hit||0,miss:p.miss||0,timeout:!!p.timeout,left:!!p.left};
     });
     heroSettle(rows);
     vLast={ranking:r,iWin:myUnlock,reward:pkReward,rows:rows,allFast:sc.allFast,duo:sc.duo};
@@ -1301,7 +1370,7 @@ function pkFinalize(){
         if(rw)addPointsToSid(p.sid,rw,'词汇PK'+(idx===0?(sc.duo?'胜者':'冠军'):idx===1?'亚军':(sc.allFast?'全员极速达标':'达标'))+'奖励');
       }
       const ok=!!(p&&!p.left&&p.syncOk!==false&&typeof p.acc==='number'&&p.acc>=80&&p.win!==false&&!p.timeout);
-      return {sid:p.sid,name:p.name,hero:p.hero,acc:p.acc,timeMs:p.timeMs,reward:rw,unlock:unlock,ok:ok,rank:idx>=0?idx+1:0};
+      return {sid:p.sid,name:p.name,hero:p.hero,acc:p.acc,timeMs:p.timeMs,reward:rw,unlock:unlock,ok:ok,rank:idx>=0?idx+1:0,hit:p.hit||0,miss:p.miss||0,timeout:!!p.timeout,left:!!p.left};
     });
     heroSettle(rows);
     const mySid=state.identity&&state.identity.sid;
@@ -1349,12 +1418,13 @@ function heroWeekKey(){const d=new Date(),one=new Date(d.getFullYear(),0,1);cons
 function heroHash(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h>>>0}
 function heroRand(seed){let x=seed||1;return function(){x=(Math.imul(x,1103515245)+12345)>>>0;return x/4294967296}}
 function heroRotate(arr,n,seed){const a=arr.slice(),rnd=heroRand(heroHash(seed));for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a.slice(0,Math.min(n,a.length))}
-function heroAcctBlank(){return {coin:0,stars:0,owned:{},stats:{},starGot:{},gift:{picked:false,first:false,steps:{}},log:[],tickets:{},elite:false,claim:'',lastStreakBonus:0}}
+function heroAcctBlank(){return {coin:0,stars:0,owned:{},stats:{},starGot:{},gift:{picked:false,first:false,steps:{}},log:[],tickets:{},elite:false,claim:'',lastStreakBonus:0,ev:null}}
 function heroFill(a){
   const b=heroAcctBlank();
   Object.keys(b).forEach(k=>{if(a[k]===undefined)a[k]=b[k]});
   if(!a.gift||typeof a.gift!=='object')a.gift={picked:false,first:false,steps:{}};
   if(!a.gift.steps||typeof a.gift.steps!=='object')a.gift.steps={};
+  if(!a.ev||typeof a.ev!=='object')a.ev={k:'',cnt:{check:0,clear:0,ans:0,hit:0,pk:0},got:{},token:0,last:''};
   return a;
 }
 function heroAcct(){if(!state.heroAcct)state.heroAcct=heroAcctBlank();return heroFill(state.heroAcct)}
@@ -1592,6 +1662,7 @@ function heroSettle(rows){
     g.sort((x,y)=>((y.acc||0)-(x.acc||0))||((x.timeMs||0)-(y.timeMs||0)));
     g.slice(0,3).forEach((r,i)=>{if(!heroOwnedFor(r.sid,heroOf(r.hero)))return;heroCoinTo(r.sid,[20,15,10][i],'班级单局第'+(i+1)+'名')});
   });
+  rows.forEach(r=>{if(r&&r.sid)hdTrackRow(r)});
   heroGiftFirstBattle(state.identity&&state.identity.sid);
   heroGiftStep('play');
 }
@@ -1680,6 +1751,7 @@ function openHeroShop(){
 /* ---- 打卡联动：+5 战功、连续 7 天 +50、25% 概率体验卡 ---- */
 window.__heroCheckinHook=function(){
   const a=heroAcct();
+  hdTrackCheck(state.identity&&state.identity.sid);
   heroCoinTo(state.identity&&state.identity.sid,5,'每日打卡');
   const st=state.streak||0;
   if(st>=7&&st%7===0&&a.lastStreakBonus!==st){a.lastStreakBonus=st;heroCoinTo(state.identity&&state.identity.sid,50,'连续打卡 '+st+' 天')}
@@ -1688,6 +1760,176 @@ window.__heroCheckinHook=function(){
     if(pool.length){const h=pool[Math.floor(Math.random()*pool.length)];a.tickets[h.id]=(a.tickets[h.id]||0)+1;a.log.push({t:Date.now(),n:0,w:'签到体验卡 '+h.name});toast('🎫 获得 1 局体验卡：'+h.name)}
   }
 };
+
+/* ---------- 寒暑假挑战（限时活动 · 2026-12-10 上线） ----------
+ * 玩法：挑战期内累计打卡 / 首通关卡 / 答题量（均准≥85%）/ 关键对局，领活动代币，
+ *       代币可兑换限定英雄、战功、星章。数据存 heroAcct.ev，随 heroAcct 一起进 DATA_FIELDS。
+ * 口径：只在本期有效——换活动自动清零计数与代币；未兑换即结束，不补发。
+ * 边界：不改变 PK 计分与解锁判定，只做加法奖励；限免 / 体验卡对局照常计入答题与对局数。 */
+const HOLIDAY_CFG=[
+  {k:'winter',n:'寒假挑战',i:'寒',from:[12,1],to:[2,28],tip:'期末冲刺 + 寒假长线：每天练一点，攒代币换限定英雄'},
+  {k:'summer',n:'暑假挑战',i:'暑',from:[7,1],to:[8,31],tip:'暑假 62 天：长线闯关 + 对局，代币换限定英雄'}
+];
+const HOLIDAY_TASKS=[
+  {k:'check',n:'累计打卡',need:10,unit:'天',rw:30,tip:'每日打卡（阅读 / 练习 / 词汇任一模块）'},
+  {k:'clear',n:'首次通关',need:12,unit:'关',rw:40,tip:'词汇峡谷首通关卡，重复通关不计'},
+  {k:'ans',n:'答题量 · 均准 ≥85%',need:400,unit:'题',rw:30,acc:85,tip:'对局内答题总数，且累计平均准确率不低于 85%'},
+  {k:'pk',n:'关键对局',need:6,unit:'局',rw:40,tip:'完成结算的 PK 局数（本机 / 多设备均计，不算超时与撤离）'},
+  {k:'all',n:'四项全清',need:4,unit:'项',rw:20,tip:'领取上面四项后自动达成'}
+];
+const HOLIDAY_SHOP=[
+  {k:'limit',n:'限定英雄 1 位',cost:80,tip:'武则天 / 嬴政，优先补未拥有的'},
+  {k:'coin',n:'战功 500',cost:40,tip:'直接进英雄战功账户'},
+  {k:'star',n:'星章 5 枚',cost:30,tip:'直接进星章账户'}
+];
+function hdPad2(n){return (n<10?'0':'')+n}
+function hdDate(d){return (d.getMonth()+1)+'-'+hdPad2(d.getDate())}
+function hdToday(){const d=new Date();return d.getFullYear()+'-'+hdPad2(d.getMonth()+1)+'-'+hdPad2(d.getDate())}
+function hdWindow(cfg,y){
+  const cross=(cfg.to[0]<cfg.from[0])||(cfg.to[0]===cfg.from[0]&&cfg.to[1]<cfg.from[1]);
+  const s=new Date(y,cfg.from[0]-1,cfg.from[1],0,0,0,0);
+  const e=new Date(cross?y+1:y,cfg.to[0]-1,cfg.to[1],23,59,59,999);
+  return {cfg:cfg,s:s,e:e,key:cfg.k+'-'+s.getFullYear()};
+}
+function holidayNow(){
+  const now=new Date(),y=now.getFullYear();
+  let hit=null,next=null;
+  HOLIDAY_CFG.forEach(cfg=>{
+    [y-1,y,y+1].forEach(yy=>{
+      const w=hdWindow(cfg,yy);
+      if(now>=w.s&&now<=w.e)hit=w;
+      else if(w.s>now&&(!next||w.s<next.s))next=w;
+    });
+  });
+  const w=hit||next;if(!w)return null;
+  w.state=hit?'active':'soon';
+  w.left=Math.max(0,Math.ceil((w.e-now)/864e5));
+  w.await=Math.max(0,Math.ceil((w.s-now)/864e5));
+  w.total=Math.round((w.e-w.s)/864e5)+1;
+  return w;
+}
+function hdBlank(){return {k:'',cnt:{check:0,clear:0,ans:0,hit:0,pk:0},got:{},token:0,last:''}}
+function hdAcct(sid){
+  const a=heroAcctFor(sid);if(!a)return null;
+  const w=holidayNow();if(!w||w.state!=='active')return null;
+  if(!a.ev||typeof a.ev!=='object')a.ev=hdBlank();
+  const ev=a.ev;
+  if(!ev.cnt||typeof ev.cnt!=='object')ev.cnt={check:0,clear:0,ans:0,hit:0,pk:0};
+  if(!ev.got||typeof ev.got!=='object')ev.got={};
+  if(ev.k!==w.key){ev.k=w.key;ev.cnt={check:0,clear:0,ans:0,hit:0,pk:0};ev.got={};ev.token=0;ev.last=''}
+  return ev;
+}
+function hdCur(ev,t){
+  if(!ev)return 0;
+  if(t.k==='all')return HOLIDAY_TASKS.filter(x=>x.k!=='all'&&ev.got[x.k]).length;
+  return ev.cnt[t.k]||0;
+}
+function hdAccPct(ev){const a=(ev&&ev.cnt.ans)||0,h=(ev&&ev.cnt.hit)||0;return a?Math.round(h/a*100):0}
+function hdDone(ev,t){
+  if(!ev)return false;
+  if(t.k==='all')return HOLIDAY_TASKS.filter(x=>x.k!=='all').every(x=>!!ev.got[x.k]);
+  if((ev.cnt[t.k]||0)<t.need)return false;
+  if(t.acc&&hdAccPct(ev)<t.acc)return false;
+  return true;
+}
+function hdClaim(k){
+  const sid=state.identity&&state.identity.sid,ev=hdAcct(sid);
+  if(!ev){toast('挑战未开启，或还没登录学生账号');return false}
+  const t=HOLIDAY_TASKS.filter(x=>x.k===k)[0];if(!t)return false;
+  if(ev.got[k]){toast('该项奖励已领取');return false}
+  if(!hdDone(ev,t)){toast('任务还没完成，继续加油');return false}
+  ev.got[k]=1;ev.token=(ev.token||0)+t.rw;
+  toast('挑战任务完成：+'+t.rw+' 活动代币');
+  return true;
+}
+function hdShopOK(it,ev){
+  if(!ev||(ev.token||0)<it.cost)return false;
+  if(it.k==='limit'){const a=heroAcct();return HEROES.filter(h=>h.limited&&!a.owned[h.id]).length>0}
+  return true;
+}
+function hdBuy(k){
+  const sid=state.identity&&state.identity.sid,ev=hdAcct(sid);
+  if(!ev)return false;
+  const it=HOLIDAY_SHOP.filter(x=>x.k===k)[0];if(!it)return false;
+  if((ev.token||0)<it.cost){toast('活动代币不足：还差 '+(it.cost-(ev.token||0))+' 枚');return false}
+  if(k==='limit'){
+    const a=heroAcct(),lim=HEROES.filter(h=>h.limited&&!a.owned[h.id]);
+    if(!lim.length){toast('两位限定英雄都已在阵容中');return false}
+    const h=lim[0];a.owned[h.id]=1;ev.token-=it.cost;
+    a.log.push({t:Date.now(),n:0,w:'寒暑假挑战兑换 '+h.name});if(a.log.length>240)a.log=a.log.slice(-240);
+    toast('兑换成功：限定英雄 '+h.name);
+    return true;
+  }
+  ev.token-=it.cost;
+  if(k==='coin')heroCoinTo(sid,500,'寒暑假挑战兑换');
+  else if(k==='star')heroStarTo(sid,5,'寒暑假挑战兑换');
+  toast('兑换成功：'+it.n);
+  return true;
+}
+/* 打卡联动：同一天只记 1 次 */
+function hdTrackCheck(sid){
+  const ev=hdAcct(sid);if(!ev)return;
+  const tk=hdToday();
+  if(ev.last===tk)return;
+  ev.last=tk;ev.cnt.check=(ev.cnt.check||0)+1;
+}
+/* 对局联动：一局只记 1 次；超时 / 撤离不计对局数 */
+function hdTrackRow(r){
+  if(!r||!r.sid||r.left||r.timeout)return;
+  const ev=hdAcct(r.sid);if(!ev)return;
+  ev.cnt.pk=(ev.cnt.pk||0)+1;
+  const h=(r.hit||0)+(r.miss||0);
+  if(h){ev.cnt.ans=(ev.cnt.ans||0)+h;ev.cnt.hit=(ev.cnt.hit||0)+(r.hit||0)}
+  if(r.unlock)ev.cnt.clear=(ev.cnt.clear||0)+1;
+}
+/* 大厅卡片 */
+function vHolidayCardHTML(){
+  const w=holidayNow();if(!w)return '';
+  if(w.state==='soon'){
+    return '<div class="vo-panel hv-card"><div class="hv-head"><span class="hv-ico">'+w.cfg.i+'</span><div><b>'+w.cfg.n+'</b>'+
+      '<small>未开启 · '+w.await+' 天后开始（'+hdDate(w.s)+' — '+hdDate(w.e)+'）</small></div></div>'+
+      '<div class="v-hint" style="margin-top:6px">'+w.cfg.tip+'</div>'+
+      '<div class="hv-acts"><button class="vo-btn ghost" data-vact="holiday">查看挑战规则</button></div></div>';
+  }
+  const ev=hdAcct(state.identity&&state.identity.sid);
+  const tok=ev?(ev.token||0):0,done=ev?HOLIDAY_TASKS.filter(t=>ev.got[t.k]).length:0;
+  return '<div class="vo-panel hv-card"><div class="hv-head"><span class="hv-ico">'+w.cfg.i+'</span><div><b>'+w.cfg.n+' · 进行中</b>'+
+    '<small>剩 '+w.left+' / '+w.total+' 天 · 已领 '+done+'/'+HOLIDAY_TASKS.length+' 项 · 活动代币 <b class="hv-tok">'+tok+'</b></small></div></div>'+
+    '<div class="hv-bar"><i style="width:'+Math.round(done/HOLIDAY_TASKS.length*100)+'%"></i></div>'+
+    '<div class="hv-acts"><button class="vo-btn" data-vact="holiday">'+w.cfg.i+' 查看挑战任务</button><span class="v-hint">'+w.cfg.tip+'</span></div></div>';
+}
+/* 挑战弹窗：任务 + 兑换 */
+function openHoliday(){
+  const m=document.getElementById('modal');if(!m)return;
+  const w=holidayNow();if(!w){toast('当前没有可用的寒暑假挑战');return}
+  const sid=state.identity&&state.identity.sid,ev=hdAcct(sid);
+  const tok=ev?(ev.token||0):0;
+  const gotN=ev?HOLIDAY_TASKS.filter(t=>ev.got[t.k]).length:0;
+  const limOwn=HEROES.filter(h=>h.limited&&heroAcct().owned[h.id]).length;
+  const tasks=HOLIDAY_TASKS.map(t=>{
+    const cur=hdCur(ev,t),ok=hdDone(ev,t),got=ev&&ev.got[t.k];
+    const pct=Math.min(100,Math.round(cur/t.need*100));
+    return '<div class="hv-task'+(got?' got':'')+'"><div class="hv-trow"><b>'+t.n+'</b><span class="hv-rw">+'+t.rw+' 代币</span></div>'+
+      '<div class="hv-bar"><i style="width:'+pct+'%"></i></div>'+
+      '<div class="hv-trow"><small>'+cur+' / '+t.need+' '+t.unit+' · '+t.tip+(t.acc?' · 当前均准 '+hdAccPct(ev)+'%':'')+'</small>'+
+      '<button class="vo-btn ghost" data-hvclaim="'+t.k+'"'+((ok&&!got)?'':' disabled')+'>'+(got?'已领取':'领取')+'</button></div></div>';
+  }).join('');
+  const shop=HOLIDAY_SHOP.map(it=>{
+    const ok=hdShopOK(it,ev);
+    return '<div class="hv-item"><div style="flex:1;min-width:0"><b>'+it.n+'</b><small>'+it.tip+'</small></div>'+
+      '<span class="hv-cost">'+it.cost+' 代币</span><button class="vo-btn ghost" data-hvbuy="'+it.k+'"'+(ok?'':' disabled')+'>兑换</button></div>';
+  }).join('');
+  m.innerHTML='<div class="sheet hs-sheet"><div class="sheet-head"><h3>'+w.cfg.i+' '+w.cfg.n+' · '+w.key+'</h3></div><div class="sheet-body">'+
+    '<div class="hint">挑战期 '+hdDate(w.s)+' — '+hdDate(w.e)+'（共 '+w.total+' 天'+(w.state==='active'?('，剩 '+w.left+' 天'):('，'+w.await+' 天后开始'))+'）。任务进度与代币只在本期有效，活动结束后未兑换的代币清零、不补发；限免 / 体验卡对局照常计入答题与对局数。</div>'+
+    '<div class="hv-sum"><span>活动代币 <b class="hv-tok">'+tok+'</b></span><span>已领任务 <b>'+gotN+'/'+HOLIDAY_TASKS.length+'</b></span><span>限定英雄 <b>'+limOwn+'/2</b></span>'+(ev?'':'<span>未登录：进度需登录学生账号后记录</span>')+'</div>'+
+    '<div class="vo-sub" style="margin-top:12px">▸ 挑战任务</div>'+tasks+
+    '<div class="vo-sub" style="margin-top:14px">▸ 代币兑换</div><div class="hv-shop">'+shop+'</div>'+
+    '<button class="vo-btn ghost" id="hvClose" style="width:100%;margin-top:12px">关闭</button></div></div>';
+  m.classList.remove('hidden');
+  m.querySelectorAll('[data-hvclaim]').forEach(b=>b.onclick=()=>{if(hdClaim(b.dataset.hvclaim)){openHoliday();render()}});
+  m.querySelectorAll('[data-hvbuy]').forEach(b=>b.onclick=()=>{if(hdBuy(b.dataset.hvbuy)){openHoliday();render()}});
+  const cl=document.getElementById('hvClose');if(cl)cl.onclick=()=>closeModal();
+}
 
 /* ---------- 动作分发 ---------- */
 function vocabAction(el){
@@ -1701,6 +1943,7 @@ function vocabAction(el){
   else if(a==="pkCount"){const max=pk&&pk.mode==='net'?8:3,c=Math.max(2,Math.min(max,parseInt(el.dataset.c,10)||3));if(pk){if(pk.room){toast('房间人数已锁定，请先撤离房间再修改');return}pk.count=c;pk.heroes=pk.heroes.slice(0,c);pk.players=[];pk.accounts=(pk.accounts||[]).slice(0,c);if(pk.mySlot>=c)pk.mySlot=0}render()}
   else if(a==="heroShop"){openHeroShop()}
   else if(a==="heroGift"){openHeroGift()}
+  else if(a==="holiday"){openHoliday()}
   else if(a==="heroPage"){
     const p=parseInt(el.dataset.p,10);heroPage=Math.max(0,Math.min(heroPages()-1,Number.isFinite(p)?p:0));render();return;
   }
@@ -1813,7 +2056,7 @@ function vocabAction(el){
     }
   }
   else if(a==="abort"){if(confirm("确定撤离本次对战？本局进度不计入奖励。")){stopVTimer();stopPkBattleAudio();pkStopInterim();pkStopPoll();pkStopWait();pkDropCountdown();vExitFullscreen();vPhase="lobby";render()}}
-  else if(a==="rev"){vSpeak(el.dataset.w)}
+  else if(a==="rev"){vSpeak(el.dataset.w,isLocalSim()?vsList.indexOf(vs):-1)}
   else if(a==="jump"){
     const n=parseInt(($("#vJump")||{}).value,10);
     const total=VERKEYS().reduce((s,k)=>s+VD()[k].words.length,0);
@@ -1825,7 +2068,7 @@ function vocabAction(el){
   else if(vPhase!=="play")return;
   else if(a==="en")vPickEn(el.dataset.w);
   else if(a==="cn")vPickCn(el.dataset.w);
-  else if(a==="spk"){if(vs&&vs.q)speakEn(vs.q.item[0])}
+  else if(a==="spk"){if(vs&&vs.q)speakEn(vs.q.item[0],isLocalSim()?vsList.indexOf(vs):-1)}
   else if(a==="opt")vPickOpt(el.dataset.w);
 }
 
@@ -1836,7 +2079,7 @@ window._vdbg={VERKEYS:VERKEYS,vocab:vocab,vEnd:vEnd,vStart:vStart,vNow:vNow,pkCl
   pkNetBegin:pkNetBegin,pkWaitTick:pkWaitTick,pkTryStartRound:pkTryStartRound,pkSetReady:pkSetReady,pkReadyPoll:pkReadyPoll,pkLeaveRoom:pkLeaveRoom,pkIsStarter:pkIsStarter,
   pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkRoomPatchAll:pkRoomPatchAll,pkSyncPlayers:pkSyncPlayers,
   pkBindAcct:pkBindAcct,pkAcctModal:pkAcctModal,pkAcctList:pkAcctList,vocabOfSid:vocabOfSid,addPointsToSid:addPointsToSid,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,unitKeys:()=>Object.keys(VD()),last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,
-  HEROES:HEROES,HERO_CLASSES:HERO_CLASSES,HERO_PRICE:HERO_PRICE,HERO_RANKS:HERO_RANKS,HERO_GATE:HERO_GATE,heroAcct:heroAcct,heroAcctFor:heroAcctFor,heroBuy:heroBuy,heroGiftPick:heroGiftPick,heroSettle:heroSettle,heroRank:heroRank,heroAvgAcc:heroAvgAcc,heroFreeIds:heroFreeIds,heroShopIds:heroShopIds,heroProfOK:heroProfOK,heroProfOf:heroProfOf,heroMedalSum:heroMedalSum,heroExchangeMedal:heroExchangeMedal,heroClassClaim:heroClassClaim,heroUnlockHidden:heroUnlockHidden,openHeroModal:openHeroModal,openHeroShop:openHeroShop,openHeroGift:openHeroGift,HERO_SKILL:HERO_SKILL,HERO_SKILL_CAP:HERO_SKILL_CAP,heroSkillHit:heroSkillHit,heroSkillShield:heroSkillShield,heroSkillPayout:heroSkillPayout,heroSkillSlot:heroSkillSlot,heroSkillOwned:heroSkillOwned,vHudHTML:vHudHTML,vPickCn:vPickCn,vPickOpt:vPickOpt,freshBattle:freshBattle,vEnd:vEnd,vStart:vStart,vPaint:vPaint,setVsObj:o=>{vs=o},getVs:()=>vs,vHeroBarHTML:vHeroBarHTML,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio};
+  HEROES:HEROES,HERO_CLASSES:HERO_CLASSES,HERO_PRICE:HERO_PRICE,HERO_RANKS:HERO_RANKS,HERO_GATE:HERO_GATE,heroAcct:heroAcct,heroAcctFor:heroAcctFor,heroBuy:heroBuy,heroGiftPick:heroGiftPick,heroSettle:heroSettle,heroRank:heroRank,heroAvgAcc:heroAvgAcc,heroFreeIds:heroFreeIds,heroShopIds:heroShopIds,heroProfOK:heroProfOK,heroProfOf:heroProfOf,heroMedalSum:heroMedalSum,heroExchangeMedal:heroExchangeMedal,heroClassClaim:heroClassClaim,heroUnlockHidden:heroUnlockHidden,openHeroModal:openHeroModal,openHeroShop:openHeroShop,openHeroGift:openHeroGift,HERO_SKILL:HERO_SKILL,HERO_SKILL_CAP:HERO_SKILL_CAP,heroSkillHit:heroSkillHit,heroSkillShield:heroSkillShield,heroSkillPayout:heroSkillPayout,heroSkillSlot:heroSkillSlot,heroSkillOwned:heroSkillOwned,vToast:vToast,speakEn:speakEn,vSpeechState:()=>({queued:vSpeechQueued,owner:vSpeechOwner.slot}),setVsList:a=>{vsList=a},vsList:()=>vsList,vNextWave:vNextWave,words:(k)=>{const u=VD()[k||vUnit];return u?u.words:[]},holidayNow:holidayNow,hdAcct:hdAcct,hdDone:hdDone,hdClaim:hdClaim,hdBuy:hdBuy,hdTrackCheck:hdTrackCheck,hdTrackRow:hdTrackRow,hdAccPct:hdAccPct,hdCur:hdCur,vHolidayCardHTML:vHolidayCardHTML,openHoliday:openHoliday,HOLIDAY_TASKS:HOLIDAY_TASKS,HOLIDAY_SHOP:HOLIDAY_SHOP,HOLIDAY_CFG:HOLIDAY_CFG,vHudHTML:vHudHTML,vPickCn:vPickCn,vPickOpt:vPickOpt,freshBattle:freshBattle,vEnd:vEnd,vStart:vStart,vPaint:vPaint,setVsObj:o=>{vs=o},getVs:()=>vs,vHeroBarHTML:vHeroBarHTML,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio};
 if(!state.vocab)save();
 if(activeTab==="vocab")render();
 })();
