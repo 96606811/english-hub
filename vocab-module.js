@@ -296,6 +296,14 @@ document.head.insertAdjacentHTML("beforeend",`<style id="vocabStyle">
 /* PK 开战闪屏与战斗音效提示 */
 .pk-start-flash{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:100000;pointer-events:none;font-size:clamp(64px,12vw,150px);font-weight:900;color:#ffd76a;text-shadow:0 0 18px #ff6b3d,0 0 50px #b57cff;animation:pkFlash .36s ease-out}
 @keyframes pkFlash{0%{opacity:0;transform:translate(-50%,-50%) scale(1.8)}35%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:.9;transform:translate(-50%,-50%) scale(.94)}}
+.pk-start-flash b{display:block}.pk-start-flash small{display:block;font-size:clamp(12px,2.2vw,22px);line-height:1.4;color:#fff5cf;text-shadow:none;letter-spacing:2px;font-weight:700}
+.vk-comm{border:1px solid rgba(240,198,116,.42);background:linear-gradient(90deg,rgba(240,198,116,.14),rgba(108,140,255,.08));border-radius:10px;padding:8px 12px;margin:8px 0;font-size:13px;color:#fff5cf;text-align:center;letter-spacing:.4px}
+.vk-rule-sec{margin:10px 0;border:1px solid rgba(255,255,255,.13);border-radius:10px;padding:9px 11px;background:rgba(255,255,255,.035)}
+.vk-rule-sec h4{margin:0 0 6px;color:#ffd76a;font-size:13px;letter-spacing:.5px}
+.vk-rule-sec p,.vk-rule-sec li{font-size:12px;line-height:1.75;color:#dbe4f6;margin:2px 0}
+.vk-line{display:flex;gap:8px;align-items:flex-start;padding:3px 0}
+.vk-key{flex:0 0 104px;color:#ffd76a;font-weight:800}
+.vk-rule-sec ol{margin:4px 0 0 18px;padding:0}
 /* 三人全屏战场：整个作答区占满屏幕，三名玩家固定并排，各自分区内部滚动 */
 #main:fullscreen,body.v-focusmode #main{width:100vw;height:100vh;max-width:none;margin:0;padding:0;overflow:hidden;background:#070d1c;color:#fff}
 body.v-focusmode #main{position:fixed;inset:0;z-index:99999}
@@ -455,8 +463,12 @@ function stopPkBattleAudio(){
 function showPkStartFlash(){
   pkStartTimers.forEach(t=>clearTimeout(t));pkStartTimers=[];const old=document.getElementById('pkStartFlash');if(old)old.remove();
   const host=document.fullscreenElement||document.body;if(!host)return;
-  const ov=document.createElement('div');ov.id='pkStartFlash';ov.className='pk-start-flash';ov.textContent='3';host.appendChild(ov);
-  pkStartTimers.push(setTimeout(()=>{ov.textContent='2'},360),setTimeout(()=>{ov.textContent='1'},720),setTimeout(()=>{ov.textContent='开战！';pkTone(990,.18,.07,'square')},1080),setTimeout(()=>ov.remove(),1600));
+  const ov=document.createElement('div');ov.id='pkStartFlash';ov.className='pk-start-flash';
+  ov.innerHTML='<b>3</b><small>'+VK_COMMS.incoming+'</small>';host.appendChild(ov);
+  const vkSetN=n=>{const b=ov.querySelector('b');if(b){b.textContent=n;b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}};
+  pkStartTimers.push(setTimeout(()=>vkSetN('2'),360),setTimeout(()=>vkSetN('1'),720),
+    setTimeout(()=>{const b=ov.querySelector('b'),sm=ov.querySelector('small');if(b)b.textContent=VK_COMMS.launch;if(sm)sm.textContent='';pkTone(990,.18,.07,'square')},1080),
+    setTimeout(()=>ov.remove(),1600));
 }
 const vGood=()=>playHitSfx();
 const vBad=()=>vBeep(160,.18,"sawtooth",.06);
@@ -863,6 +875,9 @@ function viewVocab(){
   return '<div class="vops">'+h+'</div>';
 }
 function vTitleHTML(){return '<div class="vo-title">⚔ 王者荣耀 · 词汇峡谷<small>HONOR OF KINGS · VOCAB ARENA</small></div>'}
+/* 峡谷指令与课堂台词（2026-12-11）：只在展示层融入，不改对战数值与计分口径 */
+const VK_COMMS={welcome:'欢迎来到单词峡谷，请选择你的英雄！',incoming:'敌军还有 5 秒到达战场，请做好准备！',launch:'全军出击！',
+  praise:['不愧是你！秀到我了！','你很强！'],cheer:'没事再来！'};
 function vLobbyHTML(){
   /* 新手礼包：首次进入自动弹出；若关闭过则自动补发默认 ★★★，避免无英雄可玩 */
   const _ha=heroAcct();
@@ -902,6 +917,7 @@ function vLobbyHTML(){
   h+=vHolidayCardHTML();
   /* 英雄选择 */
   const need=pkNeed();
+  h+='<div class="vk-comm">🔊 '+VK_COMMS.welcome+'</div>';
   h+='<div class="vo-panel"><div class="vo-sub">▸ 选择英雄 · '+(m==='local'?'为 '+cnt+' 位召唤师各选 1 位不同英雄，同屏同时开战':(m==='solo'?'选择 1 位英雄出战 · 单人挑战词序同样随机打乱':'本设备选择 1 位英雄，其余玩家在各自设备选择'))+'</div>';
   h+='<div class="v-heroes">';
   if(heroPage>=heroPages())heroPage=heroPages()-1;
@@ -944,7 +960,7 @@ function vLobbyHTML(){
   const ready=chosen.length>=need&&(m!=='net'||!!(pk&&pk.room));
   h+='<div class="v-opts-bar"><button class="vo-btn" data-vact="toSelect" '+(ready?'':'disabled')+'>▶ '+(m==='net'?'选择关卡并等待玩家':'选择关卡')+'</button>'+
     (!ready?'<span class="v-hint">'+(chosen.length<need?'先选择 '+(m==='net'?'1':'')+' 位英雄':(m==='net'?'请先创建或加入房间':''))+'</span>':'')+'</div></div>';
-  h+='<div class="vo-panel"><div class="v-hint">⚔ 对战规则：每位召唤师在同一关卡作答，但各自的词汇顺序随机打乱。<b style="color:#ff9a8a">每轮限时 5 分钟</b>，超时自动结束且不计入排名；<b style="color:#ff9a8a">同一单词累计答错 2 次，随机追加 1 个单词</b>（防作弊）。结算时先筛选准确率 <b style="color:#f0c674">≥80%</b> 的召唤师，再按<b style="color:#f0c674">用时从短到长</b>排序。<b style="color:#f0c674">两人 PK</b>：只有<b style="color:#f0c674">用时更短且达标</b>的一位解锁下一关并 <b style="color:#f0c674">+10 分</b>，另一位不加分也不解锁；<b style="color:#f0c674">三人及以上</b>：达标<b style="color:#f0c674">前两名各 +10 分，第三名及以后不加分</b>。若<b style="color:#f0c674">全员都在 4 分钟内达标</b>，则<b style="color:#f0c674">全员解锁、各 +10 分</b>（两人、多人通用）。三人及以上本机同屏前两名解锁，<b style="color:#f0c674">多设备房间</b>则<b style="color:#f0c674">达标即解锁</b>。多设备房间<strong>必须全员准备、同一秒开赛</strong>：未同时开赛的设备本局无效，不加分也不解锁；规则见《英语学习台·完整部署指令手册》12.3。</div></div>';
+  h+='<div class="vo-panel"><div class="v-opts-bar" style="margin-bottom:8px"><button class="vo-btn ghost" data-vact="rules">📖 峡谷指令 · 开局流程 / 操作 / 课堂台词</button></div><div class="v-hint">⚔ 对战规则：每位召唤师在同一关卡作答，但各自的词汇顺序随机打乱。<b style="color:#ff9a8a">每轮限时 5 分钟</b>，超时自动结束且不计入排名；<b style="color:#ff9a8a">同一单词累计答错 2 次，随机追加 1 个单词</b>（防作弊）。结算时先筛选准确率 <b style="color:#f0c674">≥80%</b> 的召唤师，再按<b style="color:#f0c674">用时从短到长</b>排序。<b style="color:#f0c674">两人 PK</b>：只有<b style="color:#f0c674">用时更短且达标</b>的一位解锁下一关并 <b style="color:#f0c674">+10 分</b>，另一位不加分也不解锁；<b style="color:#f0c674">三人及以上</b>：达标<b style="color:#f0c674">前两名各 +10 分，第三名及以后不加分</b>。若<b style="color:#f0c674">全员都在 4 分钟内达标</b>，则<b style="color:#f0c674">全员解锁、各 +10 分</b>（两人、多人通用）。三人及以上本机同屏前两名解锁，<b style="color:#f0c674">多设备房间</b>则<b style="color:#f0c674">达标即解锁</b>。多设备房间<strong>必须全员准备、同一秒开赛</strong>：未同时开赛的设备本局无效，不加分也不解锁；规则见《英语学习台·完整部署指令手册》12.3。</div></div>';
   return h;
 }
 function vSelectHTML(){
@@ -1049,7 +1065,7 @@ function vReadyHTML(){
     const ps=(pk.roomData&&pk.roomData.players)||pk.players||[];
     const live=ps.filter(p=>!p.left),readyN=live.filter(p=>p.ready).length;
     const me=ps[pk.mySlot]||{},sa=pk.roomData&&pk.roomData.startAt;
-    let h=vTitleHTML()+'<div class="vo-panel"><div class="vo-sub">▸ 同步准备室 · 房间 '+esc(pk.room||'')+' · 关卡 '+esc(vUnit?VD()[vUnit].en:'')+'</div>';
+    let h=vTitleHTML()+'<div class="vo-panel"><div class="vk-comm">🔊 '+VK_COMMS.incoming+'</div><div class="vo-sub">▸ 同步准备室 · 房间 '+esc(pk.room||'')+' · 关卡 '+esc(vUnit?VD()[vUnit].en:'')+'</div>';
     h+='<div class="v-sync-tip">⏱ <b>同时计时</b>：'+(sa?'统一开赛时刻已确定，倒计时结束<strong>同一秒开打</strong>':'已准备 '+readyN+' / '+live.length+' 人，<strong>全员准备后统一倒计时 6 秒开赛</strong>')+'。没有同时开赛的设备本局<span style="color:#ff9a8a">无效，不加积分、不解锁</span>。</div>';
     h+='<div class="v-sync-list">';
     live.forEach((p,i)=>{
@@ -1068,7 +1084,7 @@ function vReadyHTML(){
     h+='<div class="v-hint" style="text-align:center;margin-top:8px">'+(live.length<2?'至少需要 2 台设备才能开赛，把房间号发给同学加入。':'全员准备后自动倒计时开赛；中途加入或掉线的设备按「未同时开赛」处理，本局无效。')+'</div></div>';
     return h;
   }
-  let h=vTitleHTML()+'<div class="vo-panel v-ready"><div class="vo-sub">本机 '+pk.count+' 人同时就位 · 一人一个账号 · 同一倒计时开战</div>';
+  let h=vTitleHTML()+'<div class="vo-panel v-ready"><div class="vk-comm">🔊 '+VK_COMMS.incoming+'</div><div class="vo-sub">本机 '+pk.count+' 人同时就位 · 一人一个账号 · 同一倒计时开战</div>';
   h+='<div class="v-sync-tip">👥 本轮 <b>'+pk.count+' 人 PK 就登录 '+pk.count+' 个账号</b>：每位玩家的积分、最佳准确率与解锁进度都记在自己的账号上，赛后各自独立结算。</div>';
   h+='<div class="v-acct-list">';
   pk.players.forEach((p,i)=>{
@@ -1093,7 +1109,10 @@ function vPlayHTML(){
   const me=pk.players[pk.cur],hero=heroOf(me.hero);
   return vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px"><div class="v-turnbar"><div class="av" style="'+heroBg(hero)+'"></div>'+
     '<b style="color:#ffd76a">玩家 '+(pk.cur+1)+' · '+hero.name+'</b><span class="v-meta">词序 '+me.seed+'</span>'+
-    '<button class="vo-btn ghost" data-vact="mute" style="padding:6px 12px;font-size:12px">'+(pkMuted?'🔇 音效关':'🔊 音效开')+'</button><button class="vo-btn ghost" data-vact="abort" style="margin-left:auto;padding:6px 12px;font-size:12px">✕ 撤离</button></div>'+
+    '<button class="vo-btn ghost" data-vact="mute" style="padding:6px 12px;font-size:12px">'+(pkMuted?'🔇 音效关':'🔊 音效开')+'</button>'+
+    '<button class="vo-btn ghost" data-vact="mission" style="padding:6px 12px;font-size:12px">📋 任务</button>'+
+    '<button class="vo-btn ghost" data-vact="hint" style="padding:6px 12px;font-size:12px">🔊 请求提示</button>'+
+    '<button class="vo-btn ghost" data-vact="abort" style="margin-left:auto;padding:6px 12px;font-size:12px">✕ 撤离</button></div>'+
     '<div class="v-hud" id="vhud">'+vHudHTML()+'</div></div>'+
     '<div class="vo-panel" id="vplay">'+(vMode==="match"?vMatchHTML():vAudioHTML())+'</div>';
 }
@@ -1213,6 +1232,7 @@ function vResultHTML(){
         +(sc.allFast?'<br><span style="opacity:.85">全员 4 分钟内达标：所有达标者各 +10 分</span>':(r.qualified.length>2?'<br><span style="opacity:.85">达标前两名各 +10 分，第三名及以后达标者不加分</span>':''));
     }
   }
+  h+='<div class="vk-comm vk-result">🔊 '+(meOk?VK_COMMS.praise[0]:VK_COMMS.cheer)+'</div>';
   h+='<div class="v-unlock">'+info+'</div>';
   /* 明细：本机按账号显示各自奖励 */
   const lrows=(vLast&&vLast.rows)||[];
@@ -1426,6 +1446,7 @@ function vSoloResultHTML(){
          ? ('✅ 本局达标，进度 <b>'+pass+'/'+need+'</b>：<b>再通过 '+Math.max(0,need-pass)+' 个达标短局</b>即可解锁下一关并领取奖励。')
          : ((acc<SOLO_ACC?('准确率还差 <b>'+(SOLO_ACC-acc)+'</b> 个百分点'):'用时超过 <b>3 分钟</b>')+'：本局未达标、<b>不计进度</b>，也不加积分。')))+
      '</div>';
+  h+='<div class="vk-comm vk-result">🔊 '+(ok?(d.done?VK_COMMS.praise[0]:VK_COMMS.praise[1]):VK_COMMS.cheer)+'</div>';
   h+='<div class="v-opts-bar" style="justify-content:center"><button class="vo-btn" data-vact="pkAgain">⚡ 再挑战一次</button><button class="vo-btn ghost" data-vact="backLobby">◀ 返回英雄大厅</button></div>';
   h+='</div>';
   return h;
@@ -1893,6 +1914,81 @@ function openHeroShop(){
   const cl=document.getElementById('hsClose');if(cl)cl.onclick=()=>closeModal();
 }
 
+/* ---- 峡谷指令：把开局流程 / 六条操作 / 规则 / 课堂台词融入展示层（不改计分） ---- */
+function openRulesModal(){
+  const m=document.getElementById('modal');if(!m)return;
+  const sec=(t,b)=>'<div class="vk-rule-sec"><h4>'+t+'</h4>'+b+'</div>';
+  const li=(k,v)=>'<div class="vk-line"><span class="vk-key">'+k+'</span><span>'+v+'</span></div>';
+  const body=
+    sec('一、开局流程指令',
+      li('1 选择英雄','点击英雄卡片选定己方角色。本机同屏为每人各选 1 位不同英雄；多设备为每台设备选 1 位。')+
+      li('2 征召倒计时','选定英雄 → 选择关卡 → 进入同步准备室。<b>几方都选定英雄并全员准备后，统一倒计时 6 秒开赛</b>；房主也可直接点「立即统一开赛」。')+
+      li('3 开战','点「开始对战 / 全员同时开始战斗」进入单词对战；开战闪屏会显示「'+VK_COMMS.launch+'」。'))+
+    sec('二、对战交互操作指令',
+      li('发射 launch','先点左侧英文目标，再点右侧对应中文释义，即提交答案发起攻击：答对消灭目标，答错己方 −15 HP。')+
+      li('火箭 rocket','点击 HUD 上的技能格查看英雄技能。技能按连击自动结算（战功 / 护盾 / 回血 / 时间扭转），<b>不改命中、失误、准确率、用时、排名与解锁</b>。')+
+      li('任务 mission','对局中点「📋 任务」查看本轮单词任务与消灭进度（查看不暂停计时，请尽快返回）。')+
+      li('移动','切换对局状态：全屏对战 / 退出全屏、返回大厅、再战一局、切换关卡等界面切换。')+
+      li('取消 cancel','选将时再次点击已选英雄可取消；准备室可取消准备；对局中「撤离」放弃本局（本局不计奖励）。')+
+      li('请求 require','点「🔊 请求提示」朗读当前单词并给出首字母 / 释义方向；点英文卡片或喇叭可反复听发音，不影响准确率。'))+
+    sec('三、游戏规则',
+      '<p>屏幕展示英文单词，学生点击对应的中文释义。<b>回答正确</b>：消灭目标、连击 +1、获得战功；<b>回答错误</b>：己方 −15 HP（英雄护盾可挡一次，但仍记一次失误）。率先完成本关目标且 HP 未归零者胜出。</p>'+
+      '<p>PK 结算按<b>准确率 + 用时</b>：两人 PK 取更快且达标者解锁并 +10（双方 4 分钟内达标则都加分）；三人及以上前两名各 +10（全员 4 分钟内达标则人人 +10）。单人挑战为 70 词 / 3 分钟 / ≥95%，累计 2 个达标短局解锁下一关。</p>'+
+      '<p style="color:#ffb0a5">口径说明：本平台按上面的「准确率 + 用时」结算，<b>不以打空对方血量判定胜负</b>；HP 只用于即时反馈与护盾 / 时间扭转技能展示，不改变排名与解锁。</p>')+
+    sec('四、配套语音台词（课堂播放 / 老师口述）',
+      '<p>'+VK_COMMS.welcome+'<br>'+VK_COMMS.incoming+'<br>'+VK_COMMS.launch+'<br>'+
+      VK_COMMS.praise[0]+' / '+VK_COMMS.praise[1]+' / '+VK_COMMS.cheer+'</p>'+
+      '<p style="opacity:.8">页面已在选将、准备室、开战闪屏与战报中同步显示这些台词，老师可照着口述。</p>');
+  m.innerHTML='<div class="sheet hs-sheet"><div class="sheet-head"><h3>📖 峡谷指令 · 玩法与课堂台词</h3></div><div class="sheet-body">'+body+'<button class="btn ghost" id="vkClose" style="width:100%;margin-top:12px">关闭</button></div></div>';
+  m.classList.remove('hidden');
+  const cl=document.getElementById('vkClose');if(cl)cl.onclick=()=>closeModal();
+}
+function openMissionModal(){
+  const m=document.getElementById('modal');if(!m)return;
+  const u=VD()[vUnit]||{en:'',words:[]},done=vs?Object.keys(vs.doneIds||{}).length:0,total=vs?vs.total:u.words.length;
+  const wave=(vs&&vs.wave)||[];
+  const list=wave.map(w=>'<li>'+esc(w[0])+' — '+esc(w[2])+(vs.doneIds[w[0]]?' ✔':'')+'</li>').join('');
+  const all=u.words.slice(0,20).map(w=>'<li>'+esc(w[0])+' — '+esc(w[2])+'</li>').join('');
+  m.innerHTML='<div class="sheet hs-sheet"><div class="sheet-head"><h3>📋 本轮单词任务</h3></div><div class="sheet-body">'+
+    '<div class="hint">'+esc(u.en)+' · 已消灭 <b style="color:#8dff9a">'+done+'</b> / '+total+' · 限时 '+(pk&&pk.mode==='solo'?'3 分钟':'5 分钟')+'（查看任务不暂停计时）</div>'+
+    '<div class="vk-rule-sec"><p>'+(list?'当前这一屏的单词：':'本关目标词表（先背再打，节选前 20 个）：')+'</p><ol>'+(list||all)+'</ol></div>'+
+    '<button class="btn ghost" id="msClose" style="width:100%;margin-top:10px">返回对战</button></div></div>';
+  m.classList.remove('hidden');
+  const cl=document.getElementById('msClose');if(cl)cl.onclick=()=>closeModal();
+}
+function openRocketModal(){
+  const m=document.getElementById('modal');if(!m)return;
+  const slot=isLocalSim()?Math.max(0,vsSlot(vs)):0;
+  const hid=(pk&&pk.heroes&&pk.heroes[slot])||(pk&&pk.heroes&&pk.heroes[0])||'';
+  const hero=hid?heroOf(hid):null;
+  if(!hero){toast('请先选择英雄');return}
+  const c=HERO_CLASSES[hero.cls],sk=HERO_SKILL[hero.cls]||HERO_SKILL.burst;
+  const warp=hero.rarity>=HERO_ULT_MIN_RARITY;
+  const own=heroSkillOwned(slot);
+  m.innerHTML='<div class="sheet hs-sheet"><div class="sheet-head"><h3>🚀 火箭 · '+esc(hero.name)+' 技能</h3></div><div class="sheet-body">'+
+    '<div class="hint">职业：'+esc(c.n)+' · '+esc(c.task)+' · 稀有度 '+hero.rarity+' 星'+(own?'':' · 限免 / 体验卡对局不计战功')+'</div>'+
+    '<div class="vk-rule-sec"><h4>实战效果</h4>'+
+      '<p>被动 / 一技能 / 二技能：对口题型答对额外 <b>+'+sk.coin+'</b> 战功（单局上限 '+HERO_SKILL_CAP+'）；每局 1 次护盾可挡一次 −15 HP（仍记失误）。</p>'+
+      '<p>大招：连击达到 '+sk.ult+'、'+(sk.ult*2)+' 时各触发一次（每轮最多 '+HERO_ULT_MAX+' 次）——'+
+      (warp?'<b style="color:#ffd76a">时间扭转：己方限时 +10 秒、敌方 −10 秒</b>':'<b style="color:#8dff9a">回血</b>')+'。</p>'+
+      '<p style="color:#ffb0a5">火箭 / 技能<b>只影响战功与护盾 / 回血 / 加时</b>，不改命中、失误、准确率、用时、排名和解锁。</p></div>'+
+    '<button class="btn ghost" id="rkClose" style="width:100%;margin-top:10px">返回对战</button></div></div>';
+  m.classList.remove('hidden');
+  const cl=document.getElementById('rkClose');if(cl)cl.onclick=()=>closeModal();
+}
+function vkRequestHint(){
+  if(!vs||vs.ended){toast('当前没有进行中的对战');return}
+  const simI=isLocalSim()?vsSlot(vs):-1;
+  let w=vs.selEn||((vs.q&&vs.q.item)||[])[0]||'';
+  if(!w){const nx=(vs.wave||[]).find(x=>!vs.doneIds[x[0]]);w=nx?nx[0]:''}
+  if(!w){toast('本轮没有待作答的单词');return}
+  const row=(VD()[vUnit].words||[]).find(x=>x[0]===w)||[];
+  const cn=row[2]||'';
+  speakEn(w,simI);
+  vBeep(880,.06);
+  vToast('🔊 请求支援：'+w+' · '+(cn?cn.slice(0,1)+'…（释义方向） · ':'')+'首字母 '+w[0]+' · 共 '+w.length+' 个字母',simI);
+}
+
 /* ---- 打卡联动：+5 战功、连续 7 天 +50、25% 概率体验卡 ---- */
 window.__heroCheckinHook=function(){
   const a=heroAcct();
@@ -2078,7 +2174,11 @@ function openHoliday(){
 
 /* ---------- 动作分发 ---------- */
 function vocabAction(el){
+  if(el.classList&&el.classList.contains('skill')&&vPhase==='play'){openRocketModal();return}
   const a=el.dataset.vact;
+  if(a==='rules'){openRulesModal();return}
+  if(a==='mission'){openMissionModal();return}
+  if(a==='hint'){vkRequestHint();return}
   if(isLocalSim()&&['en','cn','spk','opt'].includes(a)){
     let i=Number(el.dataset.pi);
     /* data-pi 缺失或越界（历史/重绘异常）时，从所在玩家面板推导槽位，保证"点了有反应" */
@@ -2237,7 +2337,7 @@ function vocabAction(el){
 /* 对外暴露 */
 window.viewVocab=viewVocab;
 window.vocabAction=vocabAction;
-window._vdbg={VERKEYS:VERKEYS,vocab:vocab,vEnd:vEnd,vStart:vStart,vNow:vNow,pkClockOff:()=>pkClockOff,pkClockN:()=>pkClockN,
+window._vdbg={VK_COMMS:VK_COMMS,openRulesModal:openRulesModal,openMissionModal:openMissionModal,openRocketModal:openRocketModal,vkRequestHint:vkRequestHint,VERKEYS:VERKEYS,vocab:vocab,vEnd:vEnd,vStart:vStart,vNow:vNow,pkClockOff:()=>pkClockOff,pkClockN:()=>pkClockN,
   pkNetBegin:pkNetBegin,pkWaitTick:pkWaitTick,pkTryStartRound:pkTryStartRound,pkSetReady:pkSetReady,pkReadyPoll:pkReadyPoll,pkLeaveRoom:pkLeaveRoom,pkIsStarter:pkIsStarter,
   pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkRoomPatchAll:pkRoomPatchAll,pkSyncPlayers:pkSyncPlayers,
   pkBindAcct:pkBindAcct,pkAcctModal:pkAcctModal,pkAcctList:pkAcctList,vocabOfSid:vocabOfSid,addPointsToSid:addPointsToSid,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,unitKeys:()=>Object.keys(VD()),last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,
