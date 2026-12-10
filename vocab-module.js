@@ -152,6 +152,9 @@ document.head.insertAdjacentHTML("beforeend",`<style id="vocabStyle">
 .vops .v-hud .st small{display:block;font-size:9px;color:#9fb3d9;letter-spacing:2px}
 .vops .v-hud .st b{color:#f0c674}
 .vops .v-hud .st.combo b{color:#8dff9a}
+.vops .v-hud .st.skill{min-width:64px;border-color:rgba(240,198,116,.55);background:linear-gradient(180deg,rgba(240,198,116,.14),rgba(8,14,28,.7))}
+.vops .v-hud .st.skill b{color:#ffd76a}
+.vops .v-hud .st.skill .sk-sh{font-style:normal;font-size:10px;margin-left:2px}
 .vops .v-hp{flex:1;min-width:110px;height:20px;border:1px solid rgba(240,198,116,.3);background:rgba(8,14,28,.7);position:relative;overflow:hidden;border-radius:10px}
 .vops .v-hp i{display:block;height:100%;background:linear-gradient(90deg,#e5484d,#f0c674);transition:.3s}
 .vops .v-hp span{position:absolute;right:7px;top:2px;font-size:11px;color:#fff5cf;font-weight:700}
@@ -1004,8 +1007,10 @@ function vSimPlayerHTML(i){
 function vSimHudHTML(i){const old=vs;vs=vsList[i];const h=vHudHTML();vs=old;return h}
 function vHudHTML(){
   const used=Math.max(0,vNow()-vs.t0),left=Math.max(0,PK_TIME_MS-used),urgent=left<=60000;
+  const slot=isLocalSim()?Math.max(0,vsList.indexOf(vs)):-1,hhero=heroSkillHero(slot),hcls=hhero?HERO_CLASSES[hhero.cls]:null;
   return '<div class="st"><small>HP</small><b>'+vs.hp+'</b></div><div class="v-hp"><i style="width:'+Math.max(0,vs.hp)+'%"></i><span>'+vs.hp+'</span></div>'+
     '<div class="st"><small>命中</small><b>'+vs.hit+'</b></div><div class="st combo"><small>连击</small><b>'+vs.combo+'</b></div>'+
+    '<div class="st skill" title="职业技能：对口题型答对额外战功；每局 1 次护盾（失误不扣 HP）；连击达标触发大招；单局上限 '+(HERO_SKILL_CAP)+' 战功"><small>技·'+(hcls?hcls.short:'能')+'</small><b>'+(vs.skillCoin||0)+'</b>'+(vs.shieldLeft?'<i class="sk-sh">盾</i>':'')+'</div>'+
     '<div class="st" title="每轮限时 5 分钟，超时自动结束"><small>剩余</small><b style="'+(urgent?'color:#ff6b6b;animation:vblink 1s infinite':'')+'">'+vfmt(left)+'</b></div>'+
     '<div class="st"><small>进度</small><b>'+Math.round(vs.done/vs.total*100)+'%</b></div>';
 }
@@ -1121,7 +1126,7 @@ function vResultHTML(){
 }
 
 /* ---------- 战斗引擎 ---------- */
-function freshBattle(seed){const u=VD()[vUnit];return {hp:100,score:0,combo:0,bestCombo:0,hit:0,miss:0,done:0,total:u.words.length,queue:shuffle(u.words),wave:[],waveCn:[],doneIds:{},wordMiss:{},selEn:null,q:null,t0:vNow(),seed:seed,ended:false,timeout:false}}
+function freshBattle(seed){const u=VD()[vUnit];return {hp:100,score:0,combo:0,bestCombo:0,hit:0,miss:0,done:0,total:u.words.length,queue:shuffle(u.words),wave:[],waveCn:[],doneIds:{},wordMiss:{},selEn:null,q:null,t0:vNow(),seed:seed,ended:false,timeout:false,skillCoin:0,shieldLeft:1,ultDone:false,skillPaid:false}}
 function vStart(){
   stopVTimer();
   if(pk.mode==='local'){
@@ -1188,9 +1193,14 @@ function vPickCn(id){
   if(id===vs.selEn){
     vs.doneIds[id]=true;vs.hit++;recordHit();vs.combo++;vs.bestCombo=Math.max(vs.bestCombo,vs.combo);
     const gain=100+(vs.combo-1)*20;vs.score+=gain;vs.done++;vGood();speakEn(id);toast("✔ 已消灭 ["+id+"] +"+gain);vs.selEn=null;
+    heroSkillHit(vs,simI,"match");
     setTimeout(()=>{vs=battle;if(vs.ended)return;if(vs.done>=vs.total)vEnd(true,false,simI);else if(!vs.wave.some(x=>!vs.doneIds[x[0]]))vNextWave();else vPaint()},350);
   }else{
-    vs.miss++;recordMiss(vs.selEn);vPenaltyWord(vs.selEn);vs.combo=0;vs.hp-=15;const bad1=vs.selEn;vs.selEn=null;vs._err={en:bad1,cn:id};vBad();vPaint();
+    vs.miss++;recordMiss(vs.selEn);vPenaltyWord(vs.selEn);
+    const shielded=heroSkillShield(vs,simI);
+    if(!shielded)vs.combo=0;
+    if(!shielded)vs.hp-=15;
+    const bad1=vs.selEn;vs.selEn=null;vs._err={en:bad1,cn:id};vBad();vPaint();
     const root=isLocalSim()?document.querySelector('[data-simplayer="'+simI+'"]'):document;
     const en1=root.querySelector('[data-vact="en"][data-w="'+CSS.escape(bad1)+'"]'),cn1=root.querySelector('[data-vact="cn"][data-w="'+CSS.escape(id)+'"]');
     if(en1)en1.classList.add("err");if(cn1)cn1.classList.add("err");
@@ -1209,8 +1219,8 @@ function vPickOpt(id){
   if(vs.ended||vs.q.answered)return;
   const battle=vs,simI=isLocalSim()?vsList.indexOf(vs):-1;
   vs.q.answered=true;vs.q.picked=id;
-  if(id===vs.q.item[0]){vs.hit++;recordHit();vs.combo++;vs.bestCombo=Math.max(vs.bestCombo,vs.combo);vs.score+=120+vs.combo*20;vs.done++;vGood();toast("✔ 命中目标 ["+vs.q.item[0]+"]")}
-  else{vs.miss++;recordMiss(vs.q.item[0]);vPenaltyWord(vs.q.item[0]);vs.combo=0;vs.hp-=15;vBad();toast("✖ 误击！目标为 ["+vs.q.item[0]+"]")}
+  if(id===vs.q.item[0]){vs.hit++;recordHit();vs.combo++;vs.bestCombo=Math.max(vs.bestCombo,vs.combo);vs.score+=120+vs.combo*20;vs.done++;vGood();toast("✔ 命中目标 ["+vs.q.item[0]+"]");heroSkillHit(vs,simI,"audio")}
+  else{vs.miss++;recordMiss(vs.q.item[0]);vPenaltyWord(vs.q.item[0]);const sh=heroSkillShield(vs,simI);if(!sh)vs.combo=0;if(!sh)vs.hp-=15;vBad();toast("✖ 误击！目标为 ["+vs.q.item[0]+"]")}
   vPaint();setTimeout(()=>{vs=battle;if(vs.ended)return;if(vs.hp<=0)vEnd(false,false,simI);else if(vs.done>=vs.total)vEnd(true,false,simI);else vNextQ()},battle.q.picked!==battle.q.item[0]?1100:650);
 }
 function vEnd(win,timedOut,simIndex){
@@ -1220,6 +1230,7 @@ function vEnd(win,timedOut,simIndex){
     const to=!!timedOut;if(to)win=false;
     const elapsed=Math.max(0,Math.min(vNow()-s.t0,PK_TIME_MS)),acc=s.hit+s.miss?Math.round(s.hit/(s.hit+s.miss)*100):0;
     Object.assign(pk.players[i],{acc:acc,timeMs:elapsed,hit:s.hit,miss:s.miss,done:s.done,total:s.total,win:win,timeout:to,combo:s.bestCombo,seed:s.seed});
+    heroSkillPayout(s,i,!to);
     if(to)toast('⏰ 玩家 '+(i+1)+' 超时，本轮不计入排名');
     if(vsList.every(x=>x.ended)){
       stopVTimer();pk.justDone=0;pkFinalize();return;
@@ -1240,6 +1251,7 @@ function vEnd(win,timedOut,simIndex){
   const elapsed=Math.max(0,Math.min(vNow()-vs.t0,PK_TIME_MS)),acc=vs.hit+vs.miss?Math.round(vs.hit/(vs.hit+vs.miss)*100):0;
   const me=pk.players[pk.cur];
   Object.assign(me,{acc:acc,timeMs:elapsed,hit:vs.hit,miss:vs.miss,done:vs.done,total:vs.total,win:win,timeout:to,combo:vs.bestCombo,seed:vs.seed});
+  heroSkillPayout(vs,-1,!to&&me.syncOk!==false);
   pk.justDone=pk.cur;vPhase="interim";
   if(to)toast('⏰ 时间到！本轮超过 5 分钟，自动结束（本轮不计入排名）');
   if(pk.mode==='net'){pk.submitting=true;pkRoomSubmit().then(()=>{pk.submitting=false;render();pkRoomPoll();pkInterimPoll()}).catch(()=>{pk.submitting=false;render();pkInterimPoll()})}
@@ -1378,6 +1390,85 @@ function heroRank(){const c=vCleared(),a=heroAvgAcc();let r=HERO_RANKS[0];HERO_R
 function heroRankOK(label){return heroRankIdx(heroRank())>=heroRankIdxByLabel(label)}
 function heroProfOf(sid,hid){const a=heroAcctFor(sid),st=a&&a.stats&&a.stats[hid];return {g:(st&&st.g)||0,best:(st&&st.best)||0}}
 function heroProfOK(sid,hid){const p=heroProfOf(sid,hid);return p.g>=3&&p.best>=80}
+
+/* ---------- 职业技能 · 对战实效 ----------
+ * 原则：技能只影响「战功」与「护盾/回血」，不改命中率、用时、排名与解锁判定。
+ * task: 对口题型（match=词义配对 / audio=听音选词 / any=全部）；coin: 对口答对额外战功；
+ * ult: 大招触发连击数；ultCoin: 大招战功；每局技能战功上限 HERO_SKILL_CAP。
+ */
+const HERO_SKILL={
+  burst :{task:'match',coin:2,ult:5,ultCoin:8},
+  blade :{task:'match',coin:2,ult:4,ultCoin:10},
+  order :{task:'audio',coin:2,ult:4,ultCoin:10},
+  build :{task:'match',coin:3,ult:6,ultCoin:12},
+  patch :{task:'match',coin:2,ult:5,ultCoin:8},
+  scout :{task:'audio',coin:2,ult:6,ultCoin:10},
+  ear   :{task:'audio',coin:3,ult:3,ultCoin:10},
+  writer:{task:'match',coin:3,ult:6,ultCoin:12},
+  command:{task:'any',coin:1,ult:4,ultCoin:12}
+};
+const HERO_SKILL_CAP=30;   /* 单局技能战功上限 */
+const HERO_SKILL_HP=10;    /* 大招回血 */
+function heroSkillSlot(simI){
+  if(!pk)return 0;
+  if(Number.isInteger(simI)&&simI>=0)return simI;
+  return pk.mode==='local'?(pk.cur||0):(pk.mySlot||0);
+}
+function heroSkillSid(simI){
+  const slot=heroSkillSlot(simI),acc=(pk&&pk.accounts&&pk.accounts[slot])||null;
+  return (acc&&acc.sid)||(pk&&pk.players&&pk.players[slot]&&pk.players[slot].sid)||(state.identity&&state.identity.sid)||'';
+}
+function heroSkillHero(simI){
+  const slot=heroSkillSlot(simI),pl=pk&&pk.players&&pk.players[slot];
+  return pl?heroOf(pl.hero):null;
+}
+function heroSkillOwned(simI,hero){return !!(hero&&heroOwnedFor(heroSkillSid(simI),hero))}
+/* 答对一次：累计技能战功 + 检查大招 */
+function heroSkillHit(s,simI,kind){
+  if(!s)return 0;
+  const hero=heroSkillHero(simI);if(!hero)return 0;
+  const cfg=HERO_SKILL[hero.cls];if(!cfg)return 0;
+  const cls=HERO_CLASSES[hero.cls];
+  s.skillCoin=s.skillCoin||0;
+  let add=0;
+  if(cfg.task==='any'||cfg.task===kind)add=cfg.coin;
+  if(add&&s.skillCoin<HERO_SKILL_CAP){
+    const give=Math.min(add,HERO_SKILL_CAP-s.skillCoin);
+    s.skillCoin+=give;
+    if(!heroSkillOwned(simI,hero))toast('🎖 '+cls.n+' 被动生效（限免 / 体验卡不计战功）');
+    else toast('🎖 '+cls.passive+' 生效 +'+give+' 技能战功');
+  }
+  if(!s.ultDone&&s.combo>=cfg.ult){
+    s.ultDone=true;
+    if(s.hp<100)s.hp=Math.min(100,s.hp+HERO_SKILL_HP);
+    if(heroSkillOwned(simI,hero)&&s.skillCoin<HERO_SKILL_CAP){
+      const g2=Math.min(cfg.ultCoin,HERO_SKILL_CAP-s.skillCoin);s.skillCoin+=g2;
+      toast('🌟 大招「'+cls.ult+'」触发：回血 '+HERO_SKILL_HP+' · 战功 +'+g2);
+    }else toast('🌟 大招「'+cls.ult+'」触发：回血 '+HERO_SKILL_HP);
+  }
+  return s.skillCoin;
+}
+/* 首次配对失误：每局 1 次护盾，免扣 HP（失误仍计入，不影响准确率） */
+function heroSkillShield(s,simI){
+  if(!s)return false;
+  if((s.shieldLeft||0)<=0)return false;
+  s.shieldLeft--;
+  const hero=heroSkillHero(simI),cls=hero?HERO_CLASSES[hero.cls]:null;
+  toast('🛡 '+(cls?cls.s2:'英雄护盾')+' 生效：本次失误不扣 HP（失误仍计入准确率）');
+  return true;
+}
+/* 对局有效时发放技能战功（超时 / 未同时开赛不算） */
+function heroSkillPayout(s,simI,valid){
+  if(!s||s.skillPaid)return 0;
+  s.skillPaid=true;
+  if(!valid||!s.skillCoin)return 0;
+  const hero=heroSkillHero(simI);if(!hero)return 0;
+  if(!heroSkillOwned(simI,hero))return 0;
+  const sid=heroSkillSid(simI);
+  if(!sid)return 0;
+  return heroCoinTo(sid,s.skillCoin,'技能战功 · '+hero.name);
+}
+
 function heroCanPick(sid,h){const a=heroAcctFor(sid);if(!a||!h)return false;if(a.owned[h.id])return true;if(heroFreeIds().indexOf(h.id)>=0)return true;return ((a.tickets&&a.tickets[h.id])||0)>0}
 function heroMedalSum(){const v=vocab();return ['S','A','B','C'].reduce((n,k)=>n+(v.medals[k]||0),0)}
 function heroClassAvg(){
@@ -1546,11 +1637,14 @@ function openHeroModal(hid){
   }
   const skills=own?('<div class="hc-skills">'+[['被动',c.passive],['一技能',c.s1],['二技能',c.s2],['大招',c.ult]].map(x=>'<div class="hc-skill"><b>'+x[0]+'</b>'+x[1]+'</div>').join('')+'<p>'+c.desc+'</p></div>')
     :'<div class="hint">未解锁只展示立绘与简介，购买后可查看技能文案。</div>';
+  const sk=HERO_SKILL[h.cls]||HERO_SKILL.command;
+  const taskN=sk.task==='any'?'任意题型':(sk.task==='match'?'词义配对':'听音选词');
+  const effect=own?('<div class="hint" style="margin-top:8px;border-left:3px solid rgba(240,198,116,.55);padding-left:8px">▸ 实战效果：对口题型「'+taskN+'」答对 +'+sk.coin+' 战功；每局 1 次「'+c.s2+'」可挡一次失误（不扣 HP，仍计准确率）；连击 '+sk.ult+' 触发大招「'+c.ult+'」，回血 '+HERO_SKILL_HP+'、战功 +'+sk.ultCoin+'；单局技能战功上限 '+HERO_SKILL_CAP+'。限免 / 体验卡不计战功。</div>'):'';
   m.innerHTML='<div class="sheet hs-sheet"><div class="sheet-head"><h3>'+h.name+'</h3></div><div class="sheet-body">'+
     '<div class="hc-top"><div class="hc-big" style="'+heroBg(h)+'"></div><div><div class="hc-rar">'+'★'.repeat(h.rarity)+'</div>'+
     '<div class="hint">'+c.i+' '+c.n+' · '+c.task+'</div><div class="hint">'+h.title+(h.limited?' · 限定':' · 战功商店')+'</div>'+
     '<div class="hint">熟练度 '+prof.g+' 局 · 最佳 '+(prof.best||0)+'%</div></div></div>'+
-    skills+acts+'<button class="btn ghost" id="heroClose" style="width:100%;margin-top:12px">关闭</button></div></div>';
+    skills+effect+acts+'<button class="btn ghost" id="heroClose" style="width:100%;margin-top:12px">关闭</button></div></div>';
   m.classList.remove('hidden');
   m.querySelectorAll('[data-hero-buy]').forEach(b=>{b.onclick=()=>{if(heroBuy(hid,b.dataset.heroBuy)){closeModal();render()}}});
   const cl=document.getElementById('heroClose');if(cl)cl.onclick=()=>closeModal();
@@ -1741,8 +1835,8 @@ window.vocabAction=vocabAction;
 window._vdbg={VERKEYS:VERKEYS,vocab:vocab,vEnd:vEnd,vStart:vStart,vNow:vNow,pkClockOff:()=>pkClockOff,pkClockN:()=>pkClockN,
   pkNetBegin:pkNetBegin,pkWaitTick:pkWaitTick,pkTryStartRound:pkTryStartRound,pkSetReady:pkSetReady,pkReadyPoll:pkReadyPoll,pkLeaveRoom:pkLeaveRoom,pkIsStarter:pkIsStarter,
   pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkRoomPatchAll:pkRoomPatchAll,pkSyncPlayers:pkSyncPlayers,
-  pkBindAcct:pkBindAcct,pkAcctModal:pkAcctModal,pkAcctList:pkAcctList,vocabOfSid:vocabOfSid,addPointsToSid:addPointsToSid,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,
-  HEROES:HEROES,HERO_CLASSES:HERO_CLASSES,HERO_PRICE:HERO_PRICE,HERO_RANKS:HERO_RANKS,HERO_GATE:HERO_GATE,heroAcct:heroAcct,heroAcctFor:heroAcctFor,heroBuy:heroBuy,heroGiftPick:heroGiftPick,heroSettle:heroSettle,heroRank:heroRank,heroAvgAcc:heroAvgAcc,heroFreeIds:heroFreeIds,heroShopIds:heroShopIds,heroProfOK:heroProfOK,heroProfOf:heroProfOf,heroMedalSum:heroMedalSum,heroExchangeMedal:heroExchangeMedal,heroClassClaim:heroClassClaim,heroUnlockHidden:heroUnlockHidden,openHeroModal:openHeroModal,openHeroShop:openHeroShop,openHeroGift:openHeroGift,vHeroBarHTML:vHeroBarHTML,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio};
+  pkBindAcct:pkBindAcct,pkAcctModal:pkAcctModal,pkAcctList:pkAcctList,vocabOfSid:vocabOfSid,addPointsToSid:addPointsToSid,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,unitKeys:()=>Object.keys(VD()),last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,
+  HEROES:HEROES,HERO_CLASSES:HERO_CLASSES,HERO_PRICE:HERO_PRICE,HERO_RANKS:HERO_RANKS,HERO_GATE:HERO_GATE,heroAcct:heroAcct,heroAcctFor:heroAcctFor,heroBuy:heroBuy,heroGiftPick:heroGiftPick,heroSettle:heroSettle,heroRank:heroRank,heroAvgAcc:heroAvgAcc,heroFreeIds:heroFreeIds,heroShopIds:heroShopIds,heroProfOK:heroProfOK,heroProfOf:heroProfOf,heroMedalSum:heroMedalSum,heroExchangeMedal:heroExchangeMedal,heroClassClaim:heroClassClaim,heroUnlockHidden:heroUnlockHidden,openHeroModal:openHeroModal,openHeroShop:openHeroShop,openHeroGift:openHeroGift,HERO_SKILL:HERO_SKILL,HERO_SKILL_CAP:HERO_SKILL_CAP,heroSkillHit:heroSkillHit,heroSkillShield:heroSkillShield,heroSkillPayout:heroSkillPayout,heroSkillSlot:heroSkillSlot,heroSkillOwned:heroSkillOwned,vHudHTML:vHudHTML,vPickCn:vPickCn,vPickOpt:vPickOpt,freshBattle:freshBattle,vEnd:vEnd,vStart:vStart,vPaint:vPaint,setVsObj:o=>{vs=o},getVs:()=>vs,vHeroBarHTML:vHeroBarHTML,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio};
 if(!state.vocab)save();
 if(activeTab==="vocab")render();
 })();
