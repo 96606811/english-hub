@@ -310,6 +310,22 @@ body.v-focusmode #main{position:fixed;inset:0;z-index:99999}
 #main:fullscreen .v-simplayer .v-hud,body.v-focusmode #main .v-simplayer .v-hud{padding:5px}
 #main:fullscreen .v-simplayer .v-tile,body.v-focusmode #main .v-simplayer .v-tile{min-height:38px;padding:7px 4px}
 @media(max-width:760px){#main:fullscreen .v-simgrid,body.v-focusmode #main .v-simgrid{grid-template-columns:repeat(var(--sim-count,3),minmax(0,1fr));gap:3px}#main:fullscreen .vops,body.v-focusmode #main .vops{padding:3px}#main:fullscreen .v-simplayer .v-tile,body.v-focusmode #main .v-simplayer .v-tile{font-size:10px;padding:5px 2px}}
+/* 横屏三人同屏：压缩顶栏说明 / 头部 / HUD，把高度让给答题区，减少滚动 */
+@media (orientation:landscape) and (max-height:520px){
+  #main:fullscreen .vops,body.v-focusmode #main .vops{padding:4px;gap:5px}
+  #main:fullscreen .vops>.vo-panel,body.v-focusmode #main .vops>.vo-panel{padding:4px 8px;margin:0}
+  #main:fullscreen .vops>.vo-panel .v-hint,body.v-focusmode #main .vops>.vo-panel .v-hint{display:none}
+  #main:fullscreen .vops>.vo-panel .vo-btn,body.v-focusmode #main .vops>.vo-panel .vo-btn{min-height:30px;padding:5px 10px;font-size:12px}
+  #main:fullscreen .v-simhead,body.v-focusmode #main .v-simhead{padding:3px 6px}
+  #main:fullscreen .v-simhead small,body.v-focusmode #main .v-simhead small{font-size:9px}
+  #main:fullscreen .v-simplayer .v-hud,body.v-focusmode #main .v-simplayer .v-hud{padding:3px;gap:4px;margin-bottom:4px}
+  #main:fullscreen .v-simplayer .v-hud .st,body.v-focusmode #main .v-simplayer .v-hud .st{padding:2px 5px;min-width:0;font-size:11px}
+  #main:fullscreen .v-simplayer .v-hud .st small,body.v-focusmode #main .v-simplayer .v-hud .st small{font-size:8px;letter-spacing:0}
+  #main:fullscreen .v-simplayer .v-hud .st.skill,body.v-focusmode #main .v-simplayer .v-hud .st.skill{min-width:0}
+  #main:fullscreen .v-simplayer .v-hud .v-hp,body.v-focusmode #main .v-simplayer .v-hud .v-hp{height:14px;min-width:54px}
+  #main:fullscreen .v-simplayer .v-hud .v-hp span,body.v-focusmode #main .v-simplayer .v-hud .v-hp span{font-size:10px}
+  #main:fullscreen .v-simplayer .v-tile,body.v-focusmode #main .v-simplayer .v-tile{min-height:30px;padding:4px 3px;font-size:11px}
+}
 .vops .v-unlock{border:1px solid #f0c674;border-radius:10px;padding:11px 14px;margin:10px 0;background:rgba(240,198,116,.09);font-size:13px;color:#fff5cf;text-align:center}
 .vops .v-unlock b{color:#ffd76a}
 .vops .v-reward{font-size:12px;color:#9fb3d9;line-height:1.8;margin-top:8px}
@@ -502,6 +518,8 @@ let vs=null,vTimer=null,vsList=null; // vsList：本机同屏并发的每位玩�
 let pk=null; // PK 会话
 const isLocalSim=()=>!!(pk&&pk.mode==='local'&&vsList);
 let simRenderIndex=-1;
+/* 战场槽位：优先用固定 _slot，兜底才回退 indexOf，避免异步回调中 vs 引用漂移导致重绘错面板 / 点不动 */
+function vsSlot(x){if(x&&Number.isInteger(x._slot)&&x._slot>=0)return x._slot;return vsList?vsList.indexOf(x):-1}
 function vocab(){
   if(!state.vocab)state.vocab={};
   const sv=state.vocab;
@@ -1056,7 +1074,7 @@ function vSimPlayerHTML(i){
 function vSimHudHTML(i){const old=vs;vs=vsList[i];const h=vHudHTML();vs=old;return h}
 function vHudHTML(){
   const used=Math.max(0,vNow()-vs.t0),left=Math.max(0,PK_TIME_MS-used),urgent=left<=60000;
-  const slot=isLocalSim()?Math.max(0,vsList.indexOf(vs)):-1,hhero=heroSkillHero(slot),hcls=hhero?HERO_CLASSES[hhero.cls]:null;
+  const slot=isLocalSim()?Math.max(0,vsSlot(vs)):-1,hhero=heroSkillHero(slot),hcls=hhero?HERO_CLASSES[hhero.cls]:null;
   return '<div class="st"><small>HP</small><b>'+vs.hp+'</b></div><div class="v-hp"><i style="width:'+Math.max(0,vs.hp)+'%"></i><span>'+vs.hp+'</span></div>'+
     '<div class="st"><small>命中</small><b>'+vs.hit+'</b></div><div class="st combo"><small>连击</small><b>'+vs.combo+'</b></div>'+
     '<div class="st skill" title="职业技能：对口题型答对额外战功；每局 1 次护盾（失误不扣 HP）；连击达标触发大招；单局上限 '+(HERO_SKILL_CAP)+' 战功"><small>技·'+(hcls?hcls.short:'能')+'</small><b>'+(vs.skillCoin||0)+'</b>'+(vs.shieldLeft?'<i class="sk-sh">盾</i>':'')+'</div>'+
@@ -1181,7 +1199,7 @@ function vStart(){
   if(pk.mode==='local'){
     pkMuted=false; // 本机 PK 每局自动打开音效
     const t0=vNow(); // 全员同一时间轴，天然同时计时
-    vsList=pk.players.map(p=>{p.seed=seedCode();const s=freshBattle(p.seed);s.t0=t0;return s});
+    vsList=pk.players.map((p,i)=>{p.seed=seedCode();const s=freshBattle(p.seed);s.t0=t0;s._slot=i;return s});
     vs=vsList[0];vPhase="play";
     vsList.forEach((s,i)=>{vs=s;if(vMode==="match")vNextWave();else vNextQ()});
   }else{
@@ -1218,7 +1236,7 @@ function vNextWave(){
 }
 function vPaint(){
   if(isLocalSim()){
-    const i=vsList.indexOf(vs),hud=$("#vhud-"+i),pl=$("#vplay-"+i);
+    const i=vsSlot(vs),hud=$("#vhud-"+i),pl=$("#vplay-"+i);
     if(hud)hud.innerHTML=vHudHTML();if(pl){simRenderIndex=i;pl.innerHTML=vMode==="match"?vMatchHTML():vAudioHTML();simRenderIndex=-1}return;
   }
   const hud=$("#vhud"),pl=$("#vplay");if(hud)hud.innerHTML=vHudHTML();if(pl)pl.innerHTML=vMode==="match"?vMatchHTML():vAudioHTML();
@@ -1254,10 +1272,10 @@ function vToast(msg,simI){
   el.textContent=msg;el.classList.add('on');
   clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),1700);
 }
-function vPickEn(id){if(vs.ended||vs.doneIds[id])return;vs.selEn=id;vSpeak(id,isLocalSim()?vsList.indexOf(vs):-1);vBeep(700,.05);vPaint()}
+function vPickEn(id){if(vs.ended||vs.doneIds[id])return;vs.selEn=id;vSpeak(id,isLocalSim()?vsSlot(vs):-1);vBeep(700,.05);vPaint()}
 function vPickCn(id){
   if(vs.ended||vs.doneIds[id])return;
-  const battle=vs,simI=isLocalSim()?vsList.indexOf(vs):-1;
+  const battle=vs,simI=isLocalSim()?vsSlot(vs):-1;
   if(!vs.selEn){vToast('先点左侧英文单词，再点这里的中文',simI);return}
   if(id===vs.selEn){
     vs.doneIds[id]=true;vs.hit++;recordHit();vs.combo++;vs.bestCombo=Math.max(vs.bestCombo,vs.combo);
@@ -1286,7 +1304,7 @@ function vNextQ(){
 }
 function vPickOpt(id){
   if(vs.ended||vs.q.answered)return;
-  const battle=vs,simI=isLocalSim()?vsList.indexOf(vs):-1;
+  const battle=vs,simI=isLocalSim()?vsSlot(vs):-1;
   vs.q.answered=true;vs.q.picked=id;
   if(id===vs.q.item[0]){vs.hit++;recordHit();vs.combo++;vs.bestCombo=Math.max(vs.bestCombo,vs.combo);vs.score+=120+vs.combo*20;vs.done++;vGood();vToast("✔ 命中目标 ["+vs.q.item[0]+"]",simI);heroSkillHit(vs,simI,"audio")}
   else{vs.miss++;recordMiss(vs.q.item[0]);vPenaltyWord(vs.q.item[0],simI);const sh=heroSkillShield(vs,simI);if(!sh)vs.combo=0;if(!sh)vs.hp-=15;vBad();vToast("✖ 误击！目标为 ["+vs.q.item[0]+"]"+(sh?"（护盾已吸收）":""),simI)}
@@ -1294,7 +1312,7 @@ function vPickOpt(id){
 }
 function vEnd(win,timedOut,simIndex){
   if(isLocalSim()){
-    const i=Number.isInteger(simIndex)?simIndex:vsList.indexOf(vs),s=vsList[i];
+    const i=Number.isInteger(simIndex)?simIndex:vsSlot(vs),s=vsList[i];
     if(!s||s.ended)return;s.ended=true;s.timeout=!!timedOut;
     const to=!!timedOut;if(to)win=false;
     const elapsed=Math.max(0,Math.min(vNow()-s.t0,PK_TIME_MS)),acc=s.hit+s.miss?Math.round(s.hit/(s.hit+s.miss)*100):0;
@@ -1935,7 +1953,13 @@ function openHoliday(){
 function vocabAction(el){
   const a=el.dataset.vact;
   if(isLocalSim()&&['en','cn','spk','opt'].includes(a)){
-    const i=Number(el.dataset.pi);if(!Number.isInteger(i)||!vsList[i]||vsList[i].ended)return;
+    let i=Number(el.dataset.pi);
+    /* data-pi 缺失或越界（历史/重绘异常）时，从所在玩家面板推导槽位，保证"点了有反应" */
+    if(!Number.isInteger(i)||i<0||!vsList[i]){
+      const card=el.closest&&el.closest('[data-simplayer]');
+      if(card){const ci=Number(card.getAttribute('data-simplayer'));if(Number.isInteger(ci))i=ci}
+    }
+    if(!Number.isInteger(i)||!vsList[i]||vsList[i].ended)return;
     vs=vsList[i];
   }
   if(a==="ver"){if(el.dataset.v!==vVer){vVer=el.dataset.v;vPhase="lobby";vBeep(600,.05);render();window.scrollTo(0,0)}}
@@ -2056,7 +2080,7 @@ function vocabAction(el){
     }
   }
   else if(a==="abort"){if(confirm("确定撤离本次对战？本局进度不计入奖励。")){stopVTimer();stopPkBattleAudio();pkStopInterim();pkStopPoll();pkStopWait();pkDropCountdown();vExitFullscreen();vPhase="lobby";render()}}
-  else if(a==="rev"){vSpeak(el.dataset.w,isLocalSim()?vsList.indexOf(vs):-1)}
+  else if(a==="rev"){vSpeak(el.dataset.w,isLocalSim()?vsSlot(vs):-1)}
   else if(a==="jump"){
     const n=parseInt(($("#vJump")||{}).value,10);
     const total=VERKEYS().reduce((s,k)=>s+VD()[k].words.length,0);
@@ -2068,7 +2092,7 @@ function vocabAction(el){
   else if(vPhase!=="play")return;
   else if(a==="en")vPickEn(el.dataset.w);
   else if(a==="cn")vPickCn(el.dataset.w);
-  else if(a==="spk"){if(vs&&vs.q)speakEn(vs.q.item[0],isLocalSim()?vsList.indexOf(vs):-1)}
+  else if(a==="spk"){if(vs&&vs.q)speakEn(vs.q.item[0],isLocalSim()?vsSlot(vs):-1)}
   else if(a==="opt")vPickOpt(el.dataset.w);
 }
 
