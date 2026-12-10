@@ -205,6 +205,44 @@ document.head.insertAdjacentHTML("beforeend",`<style id="vocabStyle">
 .vops .v-opt:active{transform:scale(.98)}
 .vops .v-opt.good{border-color:#8dff9a;background:rgba(30,80,40,.5);color:#8dff9a;font-weight:700}
 .vops .v-opt.bad{border-color:#e5484d;background:rgba(229,72,77,.2);color:#ffb0a5}
+/* ===== 命中/失误特效（参考视频：绿格、战功飘字、COMBO 横幅、K.O.） ===== */
+.vops .v-tile.sel{animation:vselGlow 1.4s ease-in-out infinite}
+@keyframes vselGlow{0%,100%{box-shadow:0 0 0 1px #ffd76a,0 0 10px rgba(255,215,106,.35)}50%{box-shadow:0 0 0 2px #ffd76a,0 0 22px rgba(255,215,106,.75)}}
+.vops .v-tile.v-hit{border-color:#8dff9a!important;background:linear-gradient(180deg,rgba(60,220,120,.55),rgba(20,90,45,.75))!important;color:#f4fff6!important;box-shadow:0 0 0 2px rgba(141,255,154,.95),0 0 24px rgba(90,255,140,.75);animation:vtilePop .4s ease-out}
+.vops .v-tile.v-press{animation:vtilePop .26s ease-out}
+@keyframes vtilePop{0%{transform:scale(1)}40%{transform:scale(1.05)}100%{transform:scale(1)}}
+.vops .v-simplayer.v-goodflash{box-shadow:0 0 0 2px rgba(141,255,154,.85),inset 0 0 34px rgba(90,255,140,.28)}
+.vops .v-simplayer.v-badflash{animation:vcardShake .4s}
+@keyframes vcardShake{0%,100%{transform:translate(0)}20%{transform:translate(-4px,1px)}40%{transform:translate(4px,-1px)}60%{transform:translate(-3px,0)}80%{transform:translate(3px,0)}}
+.v-fx{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:9;border-radius:inherit}
+.v-fx.global{position:fixed;inset:0;border-radius:0;z-index:9998}
+.v-fx-el{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
+.v-fx-el .v-burst{position:absolute;left:0;top:0;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;animation:vBurst .58s ease-out forwards}
+.v-burst.good{background:radial-gradient(circle,rgba(210,255,220,.95),rgba(80,230,130,.45) 45%,rgba(40,180,90,0) 72%);box-shadow:0 0 30px rgba(120,255,160,.85)}
+.v-burst.bad{background:radial-gradient(circle,rgba(255,205,205,.95),rgba(230,60,60,.45) 45%,rgba(180,20,20,0) 72%);box-shadow:0 0 30px rgba(255,90,90,.8)}
+@keyframes vBurst{0%{transform:scale(.25);opacity:1}100%{transform:scale(7.5);opacity:0}}
+.v-fx-el .v-spark{position:absolute;left:0;top:0;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;animation:vSpark .64s ease-out forwards}
+.v-spark.good{background:#b6ffc6;box-shadow:0 0 10px rgba(120,255,160,.95)}
+.v-spark.bad{background:#ffb3b3;box-shadow:0 0 10px rgba(255,90,90,.9)}
+@keyframes vSpark{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(.15);opacity:0}}
+.v-fx-el .v-float{position:absolute;left:0;top:0;white-space:nowrap;font-family:Consolas,"Microsoft YaHei",monospace;font-weight:900;font-size:22px;color:#ffe08a;text-shadow:0 0 14px rgba(255,215,106,.95),0 2px 4px rgba(0,0,0,.9);animation:vFloatUp 1s cubic-bezier(.18,.82,.28,1) forwards}
+.v-fx-el .v-float.bad{color:#ff9b9b;text-shadow:0 0 14px rgba(255,80,80,.95),0 2px 4px rgba(0,0,0,.9)}
+@keyframes vFloatUp{0%{transform:translate(-50%,-50%) scale(.7);opacity:0}16%{transform:translate(-50%,-70%) scale(1.18);opacity:1}46%{transform:translate(-50%,-105%) scale(1)}100%{transform:translate(-50%,-190%) scale(.96);opacity:0}}
+.v-fx-el .v-banner{position:absolute;left:0;top:0;transform-origin:center;text-align:center;white-space:nowrap;padding:5px 16px 7px;border-radius:10px;background:linear-gradient(180deg,rgba(46,22,0,.86),rgba(18,9,0,.72));border:1px solid rgba(255,200,90,.42);box-shadow:0 0 26px rgba(255,160,30,.32);animation:vBannerIn 1.32s cubic-bezier(.16,.9,.24,1) forwards}
+.v-banner b{display:block;font-family:Consolas,"Microsoft YaHei",monospace;font-weight:900;font-size:clamp(18px,4.4vw,32px);letter-spacing:3px;font-style:italic;color:#fff3c8;text-shadow:0 0 20px rgba(255,190,60,.95),0 0 46px rgba(255,120,20,.55),0 3px 6px rgba(0,0,0,.9)}
+.v-banner.blood b{color:#ffd0a0;text-shadow:0 0 20px rgba(255,90,40,.95),0 0 50px rgba(255,40,0,.6),0 3px 6px #000}
+.v-banner.miss b{color:#ffb0b0;text-shadow:0 0 18px rgba(255,60,60,.9),0 3px 6px #000}
+.v-banner.big b{font-size:clamp(21px,5.4vw,40px);background:linear-gradient(180deg,#fff9d8,#ffc24d 60%,#ff8a00);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(255,170,40,.85))}
+.v-banner small{display:block;margin-top:2px;font-size:11px;letter-spacing:5px;color:#ffe4a8;opacity:.9}
+@keyframes vBannerIn{0%{transform:translate(-50%,-50%) scale(1.7) skewX(-12deg);opacity:0;filter:blur(8px)}14%{transform:translate(-50%,-50%) scale(1) skewX(-12deg);opacity:1;filter:none}74%{transform:translate(-50%,-50%) scale(1.02) skewX(-12deg);opacity:1}100%{transform:translate(-50%,-50%) scale(1.08) skewX(-12deg);opacity:0}}
+.v-fx .v-ko{position:absolute;left:0;top:0;transform:translate(-50%,-50%);text-align:center;font-family:Consolas,"Microsoft YaHei",monospace;font-weight:900;font-style:italic;font-size:clamp(52px,11vw,116px);letter-spacing:8px;color:#eafcff;text-shadow:0 0 22px rgba(150,240,255,.95),0 0 60px rgba(60,160,255,.7),0 6px 10px #000;animation:vKoIn 1.45s cubic-bezier(.15,.9,.2,1) forwards}
+.v-ko.victory{color:#fff6cd;text-shadow:0 0 24px rgba(255,210,90,1),0 0 70px rgba(255,140,20,.8),0 6px 10px #000}
+.v-ko.timeup{color:#ffd2d2;text-shadow:0 0 22px rgba(255,90,90,.95),0 0 60px rgba(200,20,20,.7),0 6px 10px #000;font-size:clamp(40px,8vw,92px)}
+.v-ko small{display:block;margin-top:6px;font-size:14px;letter-spacing:9px;font-style:normal;font-weight:700;color:#ffe9bd;opacity:.95}
+@keyframes vKoIn{0%{transform:translate(-50%,-50%) scale(2.7);opacity:0;letter-spacing:34px}18%{transform:translate(-50%,-50%) scale(1);opacity:1;letter-spacing:8px}26%{transform:translate(-50%,-50%) scale(1.08);letter-spacing:8px}72%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-50%) scale(1.12);opacity:0}}
+.v-fx .v-vig{position:absolute;inset:0;box-shadow:inset 0 0 90px 26px rgba(190,20,30,.7);animation:vVig 1.45s ease-out forwards}
+.v-fx .v-vig.gold{box-shadow:inset 0 0 90px 26px rgba(255,180,40,.5)}
+@keyframes vVig{0%{opacity:0}22%{opacity:1}100%{opacity:0}}
 /* 就绪 / 过渡 */
 .vops .v-ready{text-align:center;padding:20px 8px}
 .vops .v-ready .av{width:96px;height:96px;border-radius:50%;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;font-size:52px;animation:readyIn 2.4s ease-in-out infinite}
@@ -996,6 +1034,35 @@ function vBriefHTML(){
   return h;
 }
 /* ---------- 本机多账号：每位玩家登录自己的账号 ---------- */
+/* 本机同屏 PK 要登录同学的账号，但学生端本机 roster 通常只有自己一个人，
+   于是「账号列表里只有一个人、其他人显示不出来」。这里按需从云端拉「学号 + 姓名」
+   补进 roster（只补身份，不覆盖任何做题数据），任何同学都能在本机登录一次。 */
+let pkRosterAt=0,pkRosterBusy=false;
+function pkPullRoster(force){
+  if(typeof CLOUD==='undefined'||!CLOUD||!CLOUD.url||!CLOUD.key)return Promise.resolve(0);
+  const now=Date.now();
+  if(!force&&(pkRosterBusy||now-pkRosterAt<30000))return Promise.resolve(0);
+  pkRosterBusy=true;
+  return fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?select=sid,name,updated_at',{headers:cloudHeaders()})
+    .then(r=>r.ok?r.json():Promise.reject(new Error('HTTP '+r.status)))
+    .then(rows=>{
+      let n=0;
+      (rows||[]).forEach(r=>{
+        const sid=r.sid;if(!sid||sid.indexOf('pkroom_')===0)return;
+        if(typeof badKey==='function'&&badKey(sid))return;
+        if(!state.roster)state.roster={};
+        const cur=state.roster[sid];
+        if(!cur){state.roster[sid]={identity:{sid:sid,name:r.name||sid},lastActive:r.updated_at||null};n++}
+        else if(!cur.identity){cur.identity={sid:sid,name:r.name||sid};n++}
+        else if(r.name&&cur.identity.name!==r.name){cur.identity.name=r.name;n++}
+      });
+      pkRosterAt=now;
+      if(n){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+      return n;
+    })
+    .catch(()=>0)
+    .then(n=>{pkRosterBusy=false;return n});
+}
 function pkAcctList(){
   const out=[];
   Object.keys(state.roster||{}).forEach(sid=>{
@@ -1014,7 +1081,7 @@ function pkBindAcct(i,sid,pin){
   if(!sid){toast('请选择或输入学号');return false}
   if(!pin){toast('请输入该账号的密码');return false}
   const r=state.roster&&state.roster[sid];
-  if(!r||!r.identity){toast('未找到该账号，请先让这位同学用自己的账号登录一次');return false}
+  if(!r||!r.identity){toast('本机没有 '+sid+' 这个账号：先点「刷新名单」从云端拉取，或让该同学在本机登录一次');return false}
   const nm=(r.identity&&r.identity.name)||r.name||sid;
   if(pkAcctUsed(i).indexOf(sid)>=0){toast('该账号已被本轮其他玩家使用，请登录自己的账号');return false}
   if(r.studentPin){if(String(r.studentPin)!==pin){toast('密码不正确');return false}}
@@ -1029,35 +1096,51 @@ function pkBindAcct(i,sid,pin){
 function pkAcctModal(i){
   i=parseInt(i,10);if(!(i>=0))return;
   const m=document.getElementById('modal');if(!m)return;
-  const cur=(pk.accounts&&pk.accounts[i])||null;
-  const rows=pkAcctList(),used=pkAcctUsed(i);
   m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>玩家 '+(i+1)+' · 登录账号</h3></div><div class="sheet-body">'+
-    '<div class="hint" style="margin-bottom:10px">本轮 <b>'+pk.count+' 人 PK 就要登录 '+pk.count+' 个账号</b>：积分、最佳准确率与解锁进度都记在各自账号上，赛后各自结算。</div>'+
-    '<input id="pkAcctSearch" placeholder="搜索姓名或学号" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:10px">'+
-    '<div id="pkAcctList" style="max-height:220px;overflow:auto;margin-top:8px;padding-right:2px">'+
-      (rows.length?rows.map(r=>{const isUsed=used.indexOf(r.sid)>=0;return '<button class="pk-acct-pick'+(cur&&cur.sid===r.sid?' on':'')+(isUsed?' used':'')+'" data-pkacct="'+esc(r.sid)+'">'+(isUsed?'🚫 ':'👤 ')+'<b>'+esc(r.name)+'</b><small>'+esc(r.sid)+'</small></button>'}).join(''):'<div class="hint">本机还没有任何学生账号，请先让学生用自己的账号登录一次。</div>')+
-    '</div>'+
-    '<input id="pkAcctSid" placeholder="学号" value="'+(cur?esc(cur.sid):'')+'" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;margin-top:10px">'+
-    '<input id="pkAcctPin" type="password" inputmode="numeric" autocomplete="off" placeholder="该账号的密码" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;margin-top:8px">'+
+    '<div class="hint" style="margin-bottom:10px">本轮 <b>'+pk.count+' 人 PK 就要登录 '+pk.count+' 个账号</b>：积分、最佳准确率与解锁进度都记在各自账号上，赛后各自结算。列表里看不到同学时，点「刷新名单」从云端拉取全班账号。</div>'+
+    '<div style="display:flex;gap:8px;margin-bottom:8px"><input id="pkAcctSearch" placeholder="搜索姓名或学号" style="flex:1;border:1px solid var(--line);border-radius:9px;padding:10px"><button class="btn" id="pkAcctPull" style="padding:10px 12px;white-space:nowrap">刷新名单</button></div>'+
+    '<div id="pkAcctList" style="max-height:220px;overflow:auto;padding-right:2px"></div>'+
+    '<input id="pkAcctSid" placeholder="学号" value="" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;margin-top:10px">'+
+    '<input id="pkAcctPin" type="password" inputmode="numeric" autocomplete="off" placeholder="该账号的密码（首次为 985211）" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;margin-top:8px">'+
     '<button class="btn primary" id="pkAcctGo" style="width:100%;margin-top:12px;padding:12px">登录并继续</button>'+
     '</div></div>';
   m.classList.remove('hidden');
-  let pick=cur?cur.sid:'';
-  m.querySelectorAll('[data-pkacct]').forEach(b=>{b.onclick=()=>{
-    if(b.classList.contains('used')){toast('该账号已被本轮其他玩家使用');return}
-    pick=b.dataset.pkacct;
-    m.querySelectorAll('[data-pkacct]').forEach(x=>x.classList.remove('on'));b.classList.add('on');
-    const si=document.getElementById('pkAcctSid');if(si)si.value=pick;
-    const pi=document.getElementById('pkAcctPin');if(pi)pi.focus();
-  }});
-  const se=document.getElementById('pkAcctSearch');
-  if(se)se.oninput=()=>{const q=se.value.trim().toLowerCase();m.querySelectorAll('[data-pkacct]').forEach(b=>{b.style.display=(!q||b.textContent.toLowerCase().indexOf(q)>=0)?'':'none'})};
+  const picked=()=>{const c=(pk.accounts&&pk.accounts[i])||null;return c?c.sid:''};
+  let pick=picked();
+  const sidEl=()=>document.getElementById('pkAcctSid');
+  if(sidEl()&&pick)sidEl().value=pick;
+  const paint=()=>{
+    const box=document.getElementById('pkAcctList');if(!box)return;
+    const rows=pkAcctList(),used=pkAcctUsed(i),cur=(pk.accounts&&pk.accounts[i])||null;
+    box.innerHTML=rows.length?rows.map(r=>{
+      const isUsed=used.indexOf(r.sid)>=0;
+      return '<button class="pk-acct-pick'+(cur&&cur.sid===r.sid?' on':'')+(isUsed?' used':'')+'" data-pkacct="'+esc(r.sid)+'">'+(isUsed?'🚫 ':'👤 ')+'<b>'+esc(r.name)+'</b><small>'+esc(r.sid)+'</small></button>';
+    }).join(''):'<div class="hint">本机还没有学生账号：点「刷新名单」从云端拉取全班，或直接输入学号 + 密码登录。</div>';
+    box.querySelectorAll('[data-pkacct]').forEach(b=>{b.onclick=()=>{
+      if(b.classList.contains('used')){toast('该账号已被本轮其他玩家使用');return}
+      pick=b.dataset.pkacct;
+      box.querySelectorAll('[data-pkacct]').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+      if(sidEl())sidEl().value=pick;
+      const pi=document.getElementById('pkAcctPin');if(pi)pi.focus();
+    }});
+    const se=document.getElementById('pkAcctSearch');
+    if(se)se.oninput=()=>{const q=se.value.trim().toLowerCase();box.querySelectorAll('[data-pkacct]').forEach(b=>{b.style.display=(!q||b.textContent.toLowerCase().indexOf(q)>=0)?'':'none'})};
+  };
+  paint();
+  const pull=document.getElementById('pkAcctPull');
+  if(pull)pull.onclick=()=>{
+    pull.disabled=true;pull.textContent='拉取中…';
+    pkPullRoster(true).then(n=>{pull.disabled=false;pull.textContent='刷新名单';paint();
+      toast(n?'已从云端拉取 '+n+' 个账号':'名单没有变化（或云端不可用）')});
+  };
   const go=document.getElementById('pkAcctGo');
   if(go)go.onclick=()=>{
-    const sidEl=document.getElementById('pkAcctSid'),pinEl=document.getElementById('pkAcctPin');
-    const sid=(sidEl&&sidEl.value.trim())||pick;
+    const pinEl=document.getElementById('pkAcctPin');
+    const sid=(sidEl()&&sidEl().value.trim())||pick;
     if(pkBindAcct(i,sid,(pinEl&&pinEl.value)||'')){closeModal();render();toast('玩家 '+(i+1)+' 已登录')}
   };
+  /* 打开弹窗顺手后台拉一次，拉到就刷新列表 */
+  if(!pkRosterAt)pkPullRoster().then(n=>{if(n){paint();toast('已补充 '+n+' 个云端账号')}});
 }
 function vReadyHTML(){
   if(!pk)return vLobbyHTML();
@@ -1084,6 +1167,7 @@ function vReadyHTML(){
     h+='<div class="v-hint" style="text-align:center;margin-top:8px">'+(live.length<2?'至少需要 2 台设备才能开赛，把房间号发给同学加入。':'全员准备后自动倒计时开赛；中途加入或掉线的设备按「未同时开赛」处理，本局无效。')+'</div></div>';
     return h;
   }
+  if(!pkRosterAt&&!pkRosterBusy)setTimeout(()=>{pkPullRoster().then(n=>{if(n&&vPhase==='ready'){render();toast('已从云端补充 '+n+' 个账号')}})},60);
   let h=vTitleHTML()+'<div class="vo-panel v-ready"><div class="vk-comm">🔊 '+VK_COMMS.incoming+'</div><div class="vo-sub">本机 '+pk.count+' 人同时就位 · 一人一个账号 · 同一倒计时开战</div>';
   h+='<div class="v-sync-tip">👥 本轮 <b>'+pk.count+' 人 PK 就登录 '+pk.count+' 个账号</b>：每位玩家的积分、最佳准确率与解锁进度都记在自己的账号上，赛后各自独立结算。</div>';
   h+='<div class="v-acct-list">';
@@ -1096,8 +1180,10 @@ function vReadyHTML(){
       '<button class="vo-btn ghost" data-vact="pkAcct" data-i="'+i+'" style="padding:6px 11px;font-size:12px;min-height:0">'+(p.sid?'更换':'登录账号')+'</button></div>';
   });
   h+='</div>';
-  h+='<div class="v-hint" style="margin:10px 0 14px">点击开始后<strong>全员同一秒开打</strong>，每人拥有独立题目、血量和倒计时，互不切换。<b style="color:#ff9a8a">每轮限时 5 分钟</b>，超时不计入排名；两人 PK 由准确率 ≥80% 且用时更短的一位解锁并 +10 分，另一位不加分；三人及以上前两名各 +10 分；若全员都在 4 分钟内达标，则全员解锁并各加 10 分。</div>'+
-    '<button class="vo-btn" data-vact="goPlay">⚔ 全员同时开始战斗</button></div>';
+  const unlogged=pk.players.filter(p=>!p.sid).length;
+  h+='<div class="v-hint" style="margin:10px 0 10px">'+(unlogged?'<b style="color:#ff9a8a">还有 '+unlogged+' 位未登录账号。</b>':'')+'点击开始后<strong>全员同一秒开打</strong>，每人独立题目、血量和倒计时。账号列表来自本机与云端名单，看不到同学时点「🔄 刷新名单」。</div>'+
+    '<div class="v-hint" style="margin-bottom:12px"><b style="color:#ff9a8a">每轮限时 5 分钟</b>，超时不计入排名；两人 PK 由准确率 ≥80% 且用时更短的一位解锁并 +10 分，另一位不加分；三人及以上前两名各 +10 分；若全员都在 4 分钟内达标，则全员解锁并各加 10 分。</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="vo-btn ghost" data-vact="pkAcctPull">🔄 刷新名单</button><button class="vo-btn" data-vact="goPlay" style="flex:1">⚔ 全员同时开始战斗</button></div></div>';
   return h;
 }
 function vPlayHTML(){
@@ -1108,7 +1194,7 @@ function vPlayHTML(){
   }
   const me=pk.players[pk.cur],hero=heroOf(me.hero);
   return vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px"><div class="v-turnbar"><div class="av" style="'+heroBg(hero)+'"></div>'+
-    '<b style="color:#ffd76a">玩家 '+(pk.cur+1)+' · '+hero.name+'</b><span class="v-meta">词序 '+me.seed+'</span>'+
+    '<b style="color:#ffd76a">玩家 '+(pk.cur+1)+' · '+esc((me.sid&&(acctNameOf(me.sid)||me.name))||hero.name)+'</b><span class="v-meta">'+hero.name+' · 词序 '+me.seed+'</span>'+
     '<button class="vo-btn ghost" data-vact="mute" style="padding:6px 12px;font-size:12px">'+(pkMuted?'🔇 音效关':'🔊 音效开')+'</button>'+
     '<button class="vo-btn ghost" data-vact="mission" style="padding:6px 12px;font-size:12px">📋 任务</button>'+
     '<button class="vo-btn ghost" data-vact="hint" style="padding:6px 12px;font-size:12px">🔊 请求提示</button>'+
@@ -1120,7 +1206,7 @@ function vSimPlayerHTML(i){
   const old=vs;vs=vsList[i];simRenderIndex=i;
   const p=pk.players[i],hero=heroOf(p.hero),body=vMode==="match"?vMatchHTML():vAudioHTML();
   simRenderIndex=-1;vs=old;
-  return '<section class="v-simplayer '+(vsList[i].ended?'ended':'')+'" data-simplayer="'+i+'"><div class="v-simhead"><div class="av" style="'+heroBg(hero)+'"></div><div><b>玩家 '+(i+1)+' · '+hero.name+'</b><br><small>词序 '+esc(p.seed)+' · '+hero.skill+'</small></div><span class="vo-badge '+(vsList[i].ended?'g':'')+'" style="margin-left:auto">'+(vsList[i].ended?'已完成':'作战中')+'</span></div><div class="v-hud" id="vhud-'+i+'">'+vSimHudHTML(i)+'</div><div class="v-simbody" id="vplay-'+i+'">'+body+'</div></section>';
+  return '<section class="v-simplayer '+(vsList[i].ended?'ended':'')+'" data-simplayer="'+i+'"><div class="v-simhead"><div class="av" style="'+heroBg(hero)+'"></div><div><b>玩家 '+(i+1)+' · '+esc((p.sid&&(acctNameOf(p.sid)||p.name))||hero.name)+'</b><br><small>'+hero.name+' · 词序 '+esc(p.seed)+' · '+hero.skill+'</small></div><span class="vo-badge '+(vsList[i].ended?'g':'')+'" style="margin-left:auto">'+(vsList[i].ended?'已完成':'作战中')+'</span></div><div class="v-hud" id="vhud-'+i+'">'+vSimHudHTML(i)+'</div><div class="v-simbody" id="vplay-'+i+'">'+body+'</div></section>';
 }
 function vSimHudHTML(i){const old=vs;vs=vsList[i];const h=vHudHTML();vs=old;return h}
 function vHudHTML(){
@@ -1137,7 +1223,7 @@ function vMatchHTML(){
   let h='<div class="v-cols"><div class="v-col"><div class="v-head">'+lh+'</div>';
   vs.wave.forEach(w=>{h+='<div class="v-tile en'+(vs.doneIds[w[0]]?" done":(vs.selEn===w[0]?" sel":""))+'" data-vact="en" data-pi="'+(isLocalSim()?simRenderIndex:-1)+'" data-w="'+esc(w[0])+'">'+esc(w[0])+(w[1]?' <span class="ph">['+esc(w[1])+']</span>':"")+'</div>'});
   h+='</div><div class="v-col"><div class="v-head">'+rh+'</div>';
-  vs.waveCn.forEach(w=>{h+='<div class="v-tile'+(vs.doneIds[w[0]]?" done":"")+'" data-vact="cn" data-pi="'+(isLocalSim()?simRenderIndex:-1)+'" data-w="'+esc(w[0])+'">'+esc(w[2])+'</div>'});
+  vs.waveCn.forEach(w=>{h+='<div class="v-tile'+(vs.doneIds[w[0]]?" done":(vs.selCn===w[0]?" sel":""))+'" data-vact="cn" data-pi="'+(isLocalSim()?simRenderIndex:-1)+'" data-w="'+esc(w[0])+'">'+esc(w[2])+'</div>'});
   return h+'</div></div>';
 }
 function vAudioHTML(){
@@ -1246,7 +1332,7 @@ function vResultHTML(){
 }
 
 /* ---------- 战斗引擎 ---------- */
-function freshBattle(seed,cap){const u=VD()[vUnit];let pool=u.words;if(cap&&pool.length>cap)pool=shuffle(pool).slice(0,cap);return {hp:100,score:0,combo:0,bestCombo:0,hit:0,miss:0,done:0,total:pool.length,queue:shuffle(pool),wave:[],waveCn:[],doneIds:{},wordMiss:{},selEn:null,q:null,t0:vNow(),seed:seed,ended:false,timeout:false,skillCoin:0,shieldLeft:1,ultCount:0,tBonus:0,skillPaid:false}}
+function freshBattle(seed,cap){const u=VD()[vUnit];let pool=u.words;if(cap&&pool.length>cap)pool=shuffle(pool).slice(0,cap);return {hp:100,score:0,combo:0,bestCombo:0,hit:0,miss:0,done:0,total:pool.length,queue:shuffle(pool),wave:[],waveCn:[],doneIds:{},wordMiss:{},selEn:null,selCn:null,firstHit:false,q:null,t0:vNow(),seed:seed,ended:false,timeout:false,skillCoin:0,shieldLeft:1,ultCount:0,tBonus:0,skillPaid:false}}
 function vStart(){
   stopVTimer();
   if(pk.mode==='local'){
@@ -1285,7 +1371,7 @@ function vNextWave(){
   for(const w of pool){if(pick.length<8&&!seen[w[2]]){seen[w[2]]=1;pick.push(w)}else rest.push(w)}
   while(pick.length<8&&rest.length)pick.push(rest.shift());
   if(!pick.length){vs.queue=[];return vEnd(true)}
-  vs.wave=pick;vs.waveCn=shuffle(vs.wave);vs.queue=rest;vs.selEn=null;vPaint();
+  vs.wave=pick;vs.waveCn=shuffle(vs.wave);vs.queue=rest;vs.selEn=null;vs.selCn=null;vPaint();
 }
 function vPaint(){
   if(isLocalSim()){
@@ -1325,28 +1411,178 @@ function vToast(msg,simI){
   el.textContent=msg;el.classList.add('on');
   clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),1700);
 }
-function vPickEn(id){if(vs.ended||vs.doneIds[id])return;vs.selEn=id;vSpeak(id,isLocalSim()?vsSlot(vs):-1);vBeep(700,.05);vPaint()}
+/* ---------- 双向配对：先点英文、先点中文都可以 ---------- */
+function vTileOf(simI,a,w){
+  const root=isLocalSim()?document.querySelector('[data-simplayer="'+simI+'"]'):document;
+  return root?root.querySelector('[data-vact="'+a+'"][data-w="'+CSS.escape(w)+'"]')||null:null;
+}
+function vPressTile(el){
+  if(!el)return;el.classList.remove('v-press');void el.offsetWidth;el.classList.add('v-press');
+  setTimeout(()=>{try{el.classList.remove('v-press')}catch(e){}},300);
+}
+function vPickEn(id){
+  if(vs.ended||vs.doneIds[id])return;
+  const simI=isLocalSim()?vsSlot(vs):-1;
+  /* 已经先选了中文：这次点英文就是提交答案 */
+  if(vs.selCn!=null)return vJudge(id,vs.selCn,simI);
+  vs.selEn=id;vSpeak(id,simI);vBeep(700,.05);vPaint();
+  vPressTile(vTileOf(simI,'en',id));
+}
 function vPickCn(id){
   if(vs.ended||vs.doneIds[id])return;
-  const battle=vs,simI=isLocalSim()?vsSlot(vs):-1;
-  if(!vs.selEn){vToast('先点左侧英文单词，再点这里的中文',simI);return}
-  if(id===vs.selEn){
-    vs.doneIds[id]=true;vs.hit++;recordHit();vs.combo++;vs.bestCombo=Math.max(vs.bestCombo,vs.combo);
-    const gain=100+(vs.combo-1)*20;vs.score+=gain;vs.done++;vGood();speakEn(id,simI);vToast("✔ 已消灭 ["+id+"] +"+gain,simI);vs.selEn=null;
+  const simI=isLocalSim()?vsSlot(vs):-1;
+  /* 没有选中英文：把这一项当作先选中的中文，等英文来配 */
+  if(vs.selEn==null){
+    vs.selCn=id;vBeep(760,.05);vPaint();
+    vPressTile(vTileOf(simI,'cn',id));
+    vToast('已选中文，再点左侧对应英文即可',simI);
+    return;
+  }
+  vJudge(vs.selEn,id,simI);
+}
+function vJudge(enId,cnId,simI){
+  const battle=vs;
+  const enEl=vTileOf(simI,'en',enId),cnEl=vTileOf(simI,'cn',cnId);
+  vs.selEn=null;vs.selCn=null;
+  if(enId===cnId){
+    vs.doneIds[enId]=true;vs.hit++;recordHit();vs.combo++;vs.bestCombo=Math.max(vs.bestCombo,vs.combo);
+    const gain=100+(vs.combo-1)*20;vs.score+=gain;vs.done++;
+    if(enEl)enEl.classList.add('v-hit');if(cnEl)cnEl.classList.add('v-hit');
+    vFxHit(simI,cnEl||enEl,gain,vs.combo);
+    vToast("✔ 已消灭 ["+enId+"] +"+gain,simI);
     heroSkillHit(vs,simI,"match");
     setTimeout(()=>{vs=battle;if(vs.ended)return;if(vs.done>=vs.total)vEnd(true,false,simI);else if(!vs.wave.some(x=>!vs.doneIds[x[0]]))vNextWave();else vPaint()},350);
   }else{
-    vs.miss++;recordMiss(vs.selEn);vPenaltyWord(vs.selEn,simI);
+    vs.miss++;recordMiss(enId);vPenaltyWord(enId,simI);
     const shielded=heroSkillShield(vs,simI);
     if(!shielded)vs.combo=0;
     if(!shielded)vs.hp-=15;
-    const bad1=vs.selEn;vs.selEn=null;vs._err={en:bad1,cn:id};vBad();vPaint();
-    const root=isLocalSim()?document.querySelector('[data-simplayer="'+simI+'"]'):document;
-    const en1=root.querySelector('[data-vact="en"][data-w="'+CSS.escape(bad1)+'"]'),cn1=root.querySelector('[data-vact="cn"][data-w="'+CSS.escape(id)+'"]');
+    vs._err={en:enId,cn:cnId};
+    vFxMiss(simI,enEl,cnEl,shielded);
+    vPaint();
+    const en1=vTileOf(simI,'en',enId),cn1=vTileOf(simI,'cn',cnId);
     if(en1)en1.classList.add("err");if(cn1)cn1.classList.add("err");
-    setTimeout(()=>{vs=battle;if(vs.ended)return;vs._err=null;if(vs.hp<=0)vEnd(false,false,simI);else vPaint()},380);
-    const hud=$("#vhud");if(hud)hud.innerHTML=vHudHTML();vToast("✖ 配对失败 -15 HP"+(shielded?"（护盾已吸收）":""),simI);
+    setTimeout(()=>{vs=battle;if(vs.ended)return;vs._err=null;if(vs.hp<=0)vEnd(false,false,simI);else vPaint()},420);
+    const hud=(simI>=0?$("#vhud-"+simI):null)||$("#vhud");if(hud)hud.innerHTML=vHudHTML();
+    vToast("✖ 配对失败 -15 HP"+(shielded?"（护盾已吸收）":""),simI);
   }
+}
+/* ---------- 战斗特效引擎（动画 + 合成音效，不依赖额外音频文件） ---------- */
+function vFxLayer(simI){
+  if(isLocalSim()){
+    const i=(typeof simI==='number'&&simI>=0)?simI:vsSlot(vs);
+    const card=i>=0?document.querySelector('[data-simplayer="'+i+'"]'):null;
+    if(card){
+      let l=null;for(let k=0;k<card.children.length;k++){const c=card.children[k];if(c.classList&&c.classList.contains('v-fx')){l=c;break}}
+      if(!l){l=document.createElement('div');l.className='v-fx';card.appendChild(l)}
+      return l;
+    }
+  }
+  const host=document.fullscreenElement||document.body;
+  let l=document.getElementById('vfxGlobal');
+  if(!l||l.parentElement!==host){
+    if(l&&l.parentElement)l.parentElement.removeChild(l);
+    l=document.createElement('div');l.id='vfxGlobal';l.className='v-fx global';host.appendChild(l);
+  }
+  return l;
+}
+function vFxXY(layer,el){
+  const lr=layer.getBoundingClientRect();
+  if(!lr.width&&!lr.height)return{x:0,y:0};
+  if(!el)return{x:lr.width/2,y:lr.height*0.42};
+  const r=el.getBoundingClientRect();
+  return{x:Math.max(8,Math.min(lr.width-8,r.left-lr.left+r.width/2)),y:Math.max(8,Math.min(lr.height-8,r.top-lr.top+r.height/2))};
+}
+function vFxNode(layer,x,y,html,life){
+  const w=document.createElement('div');w.className='v-fx-el';w.style.left=x+'px';w.style.top=y+'px';
+  if(html)w.innerHTML=html;layer.appendChild(w);
+  setTimeout(()=>{try{w.remove()}catch(e){}},life||1200);
+  return w;
+}
+function vFxBurst(layer,x,y,good){
+  const w=vFxNode(layer,x,y,'<i class="v-burst '+(good?'good':'bad')+'"></i>',760);
+  for(let i=0;i<8;i++){
+    const a=Math.PI*2*i/8+Math.random()*.55,d=34+Math.random()*30;
+    const n=document.createElement('i');n.className='v-spark '+(good?'good':'bad');
+    n.style.setProperty('--dx',(Math.cos(a)*d).toFixed(1)+'px');n.style.setProperty('--dy',(Math.sin(a)*d).toFixed(1)+'px');
+    w.appendChild(n);
+  }
+  return w;
+}
+function vFxFloat(layer,x,y,text,bad){
+  return vFxNode(layer,x,y-16,'<b class="v-float'+(bad?' bad':'')+'">'+text+'</b>',1000);
+}
+function vFxBanner(layer,main,sub,cls){
+  const lr=layer.getBoundingClientRect();
+  return vFxNode(layer,Math.max(70,lr.width/2),Math.max(52,lr.height*0.24),
+    '<div class="v-banner '+(cls||'')+'"><b>'+main+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</div>',1360);
+}
+function vFxFlashCard(simI,cls,ms){
+  if(!isLocalSim())return;
+  const i=(typeof simI==='number'&&simI>=0)?simI:vsSlot(vs);
+  const card=i>=0?document.querySelector('[data-simplayer="'+i+'"]'):null;
+  if(!card)return;
+  card.classList.remove(cls);void card.offsetWidth;card.classList.add(cls);
+  setTimeout(()=>{try{card.classList.remove(cls)}catch(e){}},ms||620);
+}
+const VFX_COMBO={5:['UNSTOPPABLE','势不可挡'],8:['DOMINATING','主宰比赛'],10:['GODLIKE','超神']};
+function vFxHit(simI,el,gain,combo){
+  const layer=vFxLayer(simI);const xy=vFxXY(layer,el);
+  vFxBurst(layer,xy.x,xy.y,true);
+  vFxFloat(layer,xy.x,xy.y,'+'+gain,false);
+  const first=!vs.firstHit;if(first)vs.firstHit=true;
+  if(first)vFxBanner(layer,'FIRST BLOOD','首杀','blood');
+  else if(VFX_COMBO[combo])vFxBanner(layer,VFX_COMBO[combo][0],VFX_COMBO[combo][1],'big comb');
+  else if(combo>=2)vFxBanner(layer,'COMBO ×'+combo,'连击','combo');
+  if(combo>=3){
+    const root=isLocalSim()?document.querySelector('[data-simplayer="'+((typeof simI==='number'&&simI>=0)?simI:vsSlot(vs))+'"]'):document;
+    const av=root?root.querySelector('.v-simhead .av, .v-turnbar .av'):null;
+    if(av){const q=vFxXY(layer,av);vFxBurst(layer,q.x,q.y,true)}
+  }
+  vSfx('hit');if(first||combo>=2)vSfx('combo');
+  vFxFlashCard(simI,'v-goodflash',620);
+}
+function vFxMiss(simI,enEl,cnEl,shielded){
+  const layer=vFxLayer(simI);const xy=vFxXY(layer,cnEl||enEl);
+  vFxBurst(layer,xy.x,xy.y,false);
+  vFxFloat(layer,xy.x,xy.y,shielded?'盾':'−15',true);
+  if(!shielded&&vs.bestCombo>=3)vFxBanner(layer,'MISS','连击中断','miss');
+  vSfx('wrong');
+  vFxFlashCard(simI,'v-badflash',420);
+}
+function vFxBig(kind,simI){
+  const layer=vFxLayer(simI);const lr=layer.getBoundingClientRect();
+  const cx=lr.width/2||window.innerWidth/2,cy=(lr.height||window.innerHeight)*0.4;
+  const box=document.createElement('div');
+  box.innerHTML=kind==='ko'?'<div class="v-ko">K.O.<small>目标已倒下</small></div>'
+    :(kind==='timeup'?'<div class="v-ko timeup">TIME UP<small>时间到</small></div>'
+    :'<div class="v-ko victory">VICTORY<small>战斗胜利</small></div>');
+  const ko=box.firstChild;ko.style.left=cx+'px';ko.style.top=cy+'px';layer.appendChild(ko);
+  const vg=document.createElement('div');vg.className='v-vig'+(kind==='victory'?' gold':'');layer.appendChild(vg);
+  setTimeout(()=>{try{ko.remove();vg.remove()}catch(e){}},1520);
+}
+function vNoise(dur,vol){
+  if(pkMuted)return;
+  try{
+    AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+    if(AC.state==='suspended')AC.resume().catch(()=>{});
+    const n=Math.max(1,Math.floor(AC.sampleRate*dur)),buf=AC.createBuffer(1,n,AC.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<n;i++){const k=1-i/n;d[i]=(Math.random()*2-1)*k*k}
+    const src=AC.createBufferSource();src.buffer=buf;
+    const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=1400;
+    const g=AC.createGain();g.gain.setValueAtTime(vol,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+dur);
+    src.connect(f);f.connect(g);g.connect(AC.destination);src.start();
+  }catch(e){}
+}
+function vSfx(type){
+  if(pkMuted)return;
+  try{
+    if(type==='hit'){playHitSfx();pkTone(900,.06,.045,'triangle');pkTone(1350,.05,.03,'sine',.04)}
+    else if(type==='combo'){pkTone(680,.08,.05,'square');pkTone(900,.08,.05,'square',.08);pkTone(1200,.14,.055,'square',.16)}
+    else if(type==='wrong'){vNoise(.2,.05);pkTone(150,.2,.06,'sawtooth');pkTone(72,.3,.05,'sine',.02)}
+    else if(type==='ko'){vNoise(.4,.09);pkTone(58,.55,.09,'sine');pkTone(44,.65,.06,'sine',.06)}
+    else if(type==='victory'){[523,659,784,1047,1319].forEach((f,i)=>pkTone(f,.24,.07,'triangle',i*.08))}
+  }catch(e){}
 }
 function vNextQ(){
   if(vs.done>=vs.total)return vEnd(true);
@@ -1359,7 +1595,7 @@ function vPickOpt(id){
   if(vs.ended||vs.q.answered)return;
   const battle=vs,simI=isLocalSim()?vsSlot(vs):-1;
   vs.q.answered=true;vs.q.picked=id;
-  if(id===vs.q.item[0]){vs.hit++;recordHit();vs.combo++;vs.bestCombo=Math.max(vs.bestCombo,vs.combo);vs.score+=120+vs.combo*20;vs.done++;vGood();vToast("✔ 命中目标 ["+vs.q.item[0]+"]",simI);heroSkillHit(vs,simI,"audio")}
+  if(id===vs.q.item[0]){vs.hit++;recordHit();vs.combo++;vs.bestCombo=Math.max(vs.bestCombo,vs.combo);vs.score+=120+vs.combo*20;vs.done++;vGood();vFxHit(simI,null,vs.score,vs.combo);vToast("✔ 命中目标 ["+vs.q.item[0]+"]",simI);heroSkillHit(vs,simI,"audio")}
   else{vs.miss++;recordMiss(vs.q.item[0]);vPenaltyWord(vs.q.item[0],simI);const sh=heroSkillShield(vs,simI);if(!sh)vs.combo=0;if(!sh)vs.hp-=15;vBad();vToast("✖ 误击！目标为 ["+vs.q.item[0]+"]"+(sh?"（护盾已吸收）":""),simI)}
   vPaint();setTimeout(()=>{vs=battle;if(vs.ended)return;if(vs.hp<=0)vEnd(false,false,simI);else if(vs.done>=vs.total)vEnd(true,false,simI);else vNextQ()},battle.q.picked!==battle.q.item[0]?1100:650);
 }
@@ -1371,6 +1607,8 @@ function vEnd(win,timedOut,simIndex){
     const elapsed=Math.max(0,Math.min(vNow()-s.t0,vsLimit(s))),acc=s.hit+s.miss?Math.round(s.hit/(s.hit+s.miss)*100):0;
     Object.assign(pk.players[i],{acc:acc,timeMs:elapsed,hit:s.hit,miss:s.miss,done:s.done,total:s.total,win:win,timeout:to,combo:s.bestCombo,seed:s.seed});
     heroSkillPayout(s,i,!to);
+    vSfx(to?'wrong':(s.hp<=0?'ko':'victory'));
+    vFxBig(to?'timeup':(s.hp<=0?'ko':'victory'),i);
     if(to)toast('⏰ 玩家 '+(i+1)+' 超时，本轮不计入排名');
     if(vsList.every(x=>x.ended)){
       stopVTimer();pk.justDone=0;pkFinalize();return;
@@ -1388,6 +1626,8 @@ function vEnd(win,timedOut,simIndex){
   const to=!!timedOut;
   if(to)win=false; // 超时一律判为未完成，不参与排名
   if(win)vWin();else vFail();
+  if(win)vSfx('victory');else vSfx(to?'wrong':'ko');
+  setTimeout(()=>vFxBig(to?'timeup':(win?'victory':'ko'),-1),160);
   const elapsed=Math.max(0,Math.min(vNow()-vs.t0,vsLimit(vs))),acc=vs.hit+vs.miss?Math.round(vs.hit/(vs.hit+vs.miss)*100):0;
   const me=pk.players[pk.cur];
   Object.assign(me,{acc:acc,timeMs:elapsed,hit:vs.hit,miss:vs.miss,done:vs.done,total:vs.total,win:win,timeout:to,combo:vs.bestCombo,seed:vs.seed});
@@ -1925,7 +2165,7 @@ function openRulesModal(){
       li('2 征召倒计时','选定英雄 → 选择关卡 → 进入同步准备室。<b>几方都选定英雄并全员准备后，统一倒计时 6 秒开赛</b>；房主也可直接点「立即统一开赛」。')+
       li('3 开战','点「开始对战 / 全员同时开始战斗」进入单词对战；开战闪屏会显示「'+VK_COMMS.launch+'」。'))+
     sec('二、对战交互操作指令',
-      li('发射 launch','先点左侧英文目标，再点右侧对应中文释义，即提交答案发起攻击：答对消灭目标，答错己方 −15 HP。')+
+      li('发射 launch','先点英文或先点中文都可以：先点的那一项亮金框，再点另一侧对应项即提交答案、发起攻击。答对绿光爆裂 + 战功飘字 + 连击横幅，答错红闪震动并 −15 HP。')+
       li('火箭 rocket','点击 HUD 上的技能格查看英雄技能。技能按连击自动结算（战功 / 护盾 / 回血 / 时间扭转），<b>不改命中、失误、准确率、用时、排名与解锁</b>。')+
       li('任务 mission','对局中点「📋 任务」查看本轮单词任务与消灭进度（查看不暂停计时，请尽快返回）。')+
       li('移动','切换对局状态：全屏对战 / 退出全屏、返回大厅、再战一局、切换关卡等界面切换。')+
@@ -2239,6 +2479,7 @@ function vocabAction(el){
   else if(a==="pkRefresh"){pkRoomPoll().then(()=>render())}
   else if(a==="pkReady"){const me=pk.players[pk.mySlot]||{};pkSetReady(!me.ready)}
   else if(a==="pkAcct"){pkAcctModal(parseInt(el.dataset.i,10))}
+  else if(a==="pkAcctPull"){toast('正在从云端拉取名单…');pkPullRoster(true).then(n=>{render();toast(n?'已从云端补充 '+n+' 个账号':'名单没有变化（或云端不可用）')})}
   else if(a==="pkStartNow"){pkTryStartRound()}
   else if(a==="pkLeave"){pkLeaveRoom()}
   else if(a==="pkKick"){pkKickPlayer(parseInt(el.dataset.i,10))}
@@ -2340,8 +2581,8 @@ window.vocabAction=vocabAction;
 window._vdbg={VK_COMMS:VK_COMMS,openRulesModal:openRulesModal,openMissionModal:openMissionModal,openRocketModal:openRocketModal,vkRequestHint:vkRequestHint,VERKEYS:VERKEYS,vocab:vocab,vEnd:vEnd,vStart:vStart,vNow:vNow,pkClockOff:()=>pkClockOff,pkClockN:()=>pkClockN,
   pkNetBegin:pkNetBegin,pkWaitTick:pkWaitTick,pkTryStartRound:pkTryStartRound,pkSetReady:pkSetReady,pkReadyPoll:pkReadyPoll,pkLeaveRoom:pkLeaveRoom,pkIsStarter:pkIsStarter,
   pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkRoomPatchAll:pkRoomPatchAll,pkSyncPlayers:pkSyncPlayers,
-  pkBindAcct:pkBindAcct,pkAcctModal:pkAcctModal,pkAcctList:pkAcctList,vocabOfSid:vocabOfSid,addPointsToSid:addPointsToSid,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,unitKeys:()=>Object.keys(VD()),last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,
-  HEROES:HEROES,HERO_CLASSES:HERO_CLASSES,HERO_PRICE:HERO_PRICE,HERO_RANKS:HERO_RANKS,HERO_GATE:HERO_GATE,heroAcct:heroAcct,heroAcctFor:heroAcctFor,heroBuy:heroBuy,heroGiftPick:heroGiftPick,heroSettle:heroSettle,heroRank:heroRank,heroAvgAcc:heroAvgAcc,heroFreeIds:heroFreeIds,heroShopIds:heroShopIds,heroProfOK:heroProfOK,heroProfOf:heroProfOf,heroMedalSum:heroMedalSum,heroExchangeMedal:heroExchangeMedal,heroClassClaim:heroClassClaim,heroUnlockHidden:heroUnlockHidden,openHeroModal:openHeroModal,openHeroShop:openHeroShop,openHeroGift:openHeroGift,HERO_SKILL:HERO_SKILL,HERO_SKILL_CAP:HERO_SKILL_CAP,HERO_ULT_MAX:HERO_ULT_MAX,ULT_TIME_MS:ULT_TIME_MS,HERO_ULT_MIN_RARITY:HERO_ULT_MIN_RARITY,heroUltTimeWarp:heroUltTimeWarp,pkApplyTimeWarp:pkApplyTimeWarp,heroSkillHit:heroSkillHit,heroSkillShield:heroSkillShield,heroSkillPayout:heroSkillPayout,heroSkillSlot:heroSkillSlot,heroSkillOwned:heroSkillOwned,vToast:vToast,speakEn:speakEn,vSpeechState:()=>({queued:vSpeechQueued,owner:vSpeechOwner.slot}),setVsList:a=>{vsList=a},vsList:()=>vsList,vNextWave:vNextWave,words:(k)=>{const u=VD()[k||vUnit];return u?u.words:[]},holidayNow:holidayNow,hdAcct:hdAcct,hdDone:hdDone,hdClaim:hdClaim,hdBuy:hdBuy,hdTrackCheck:hdTrackCheck,hdTrackRow:hdTrackRow,hdAccPct:hdAccPct,hdCur:hdCur,vHolidayCardHTML:vHolidayCardHTML,openHoliday:openHoliday,HOLIDAY_TASKS:HOLIDAY_TASKS,HOLIDAY_SHOP:HOLIDAY_SHOP,HOLIDAY_CFG:HOLIDAY_CFG,vHudHTML:vHudHTML,vPickCn:vPickCn,vPickOpt:vPickOpt,freshBattle:freshBattle,vEnd:vEnd,vStart:vStart,vPaint:vPaint,setVsObj:o=>{vs=o},getVs:()=>vs,vHeroBarHTML:vHeroBarHTML,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,SOLO_TIME_MS:SOLO_TIME_MS,SOLO_ACC:SOLO_ACC,SOLO_WORDS:SOLO_WORDS,SOLO_PASS_NEED:SOLO_PASS_NEED,soloPassOf:soloPassOf,soloSetPass:soloSetPass,soloBestOf:soloBestOf,setUnit:u=>{vUnit=u},getUnit:()=>vUnit,vkeys:()=>VERKEYS().slice(),vver:()=>vVer,unlocked:k=>vUnlocked(k),bestAccOf:k=>vUnitAcc(vocab(),k),vLastGet:()=>vLast,pkLimit:pkLimit,vsLimit:vsLimit,soloClaimedToday:soloClaimedToday,soloMarkToday:soloMarkToday,soloFinish:soloFinish,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio};
+  pkBindAcct:pkBindAcct,pkAcctModal:pkAcctModal,pkAcctList:pkAcctList,pkPullRoster:pkPullRoster,acctNameOf:acctNameOf,vocabOfSid:vocabOfSid,addPointsToSid:addPointsToSid,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,unitKeys:()=>Object.keys(VD()),last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,
+  HEROES:HEROES,HERO_CLASSES:HERO_CLASSES,HERO_PRICE:HERO_PRICE,HERO_RANKS:HERO_RANKS,HERO_GATE:HERO_GATE,heroAcct:heroAcct,heroAcctFor:heroAcctFor,heroBuy:heroBuy,heroGiftPick:heroGiftPick,heroSettle:heroSettle,heroRank:heroRank,heroAvgAcc:heroAvgAcc,heroFreeIds:heroFreeIds,heroShopIds:heroShopIds,heroProfOK:heroProfOK,heroProfOf:heroProfOf,heroMedalSum:heroMedalSum,heroExchangeMedal:heroExchangeMedal,heroClassClaim:heroClassClaim,heroUnlockHidden:heroUnlockHidden,openHeroModal:openHeroModal,openHeroShop:openHeroShop,openHeroGift:openHeroGift,HERO_SKILL:HERO_SKILL,HERO_SKILL_CAP:HERO_SKILL_CAP,HERO_ULT_MAX:HERO_ULT_MAX,ULT_TIME_MS:ULT_TIME_MS,HERO_ULT_MIN_RARITY:HERO_ULT_MIN_RARITY,heroUltTimeWarp:heroUltTimeWarp,pkApplyTimeWarp:pkApplyTimeWarp,heroSkillHit:heroSkillHit,heroSkillShield:heroSkillShield,heroSkillPayout:heroSkillPayout,heroSkillSlot:heroSkillSlot,heroSkillOwned:heroSkillOwned,vToast:vToast,speakEn:speakEn,vSpeechState:()=>({queued:vSpeechQueued,owner:vSpeechOwner.slot}),setVsList:a=>{vsList=a},vsList:()=>vsList,vNextWave:vNextWave,words:(k)=>{const u=VD()[k||vUnit];return u?u.words:[]},holidayNow:holidayNow,hdAcct:hdAcct,hdDone:hdDone,hdClaim:hdClaim,hdBuy:hdBuy,hdTrackCheck:hdTrackCheck,hdTrackRow:hdTrackRow,hdAccPct:hdAccPct,hdCur:hdCur,vHolidayCardHTML:vHolidayCardHTML,openHoliday:openHoliday,HOLIDAY_TASKS:HOLIDAY_TASKS,HOLIDAY_SHOP:HOLIDAY_SHOP,HOLIDAY_CFG:HOLIDAY_CFG,vHudHTML:vHudHTML,vPickCn:vPickCn,vPickEn:vPickEn,vJudge:vJudge,vPickOpt:vPickOpt,vFxLayer:vFxLayer,vFxBig:vFxBig,vFxHit:vFxHit,vSfx:vSfx,freshBattle:freshBattle,vEnd:vEnd,vStart:vStart,vPaint:vPaint,setVsObj:o=>{vs=o},getVs:()=>vs,vHeroBarHTML:vHeroBarHTML,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,SOLO_TIME_MS:SOLO_TIME_MS,SOLO_ACC:SOLO_ACC,SOLO_WORDS:SOLO_WORDS,SOLO_PASS_NEED:SOLO_PASS_NEED,soloPassOf:soloPassOf,soloSetPass:soloSetPass,soloBestOf:soloBestOf,setUnit:u=>{vUnit=u},getUnit:()=>vUnit,vkeys:()=>VERKEYS().slice(),vver:()=>vVer,unlocked:k=>vUnlocked(k),bestAccOf:k=>vUnitAcc(vocab(),k),vLastGet:()=>vLast,pkLimit:pkLimit,vsLimit:vsLimit,soloClaimedToday:soloClaimedToday,soloMarkToday:soloMarkToday,soloFinish:soloFinish,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio};
 if(!state.vocab)save();
 if(activeTab==="vocab")render();
 })();
