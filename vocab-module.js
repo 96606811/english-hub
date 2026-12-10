@@ -57,6 +57,55 @@ document.head.insertAdjacentHTML("beforeend",`<style id="vocabStyle">
 .vops .hero-card{animation:heroCardIn .42s cubic-bezier(.2,.8,.3,1) backwards;animation-delay:calc(var(--i,0)*32ms)}
 .vops .hero-card:hover .art{filter:saturate(1.12) brightness(1.07)}
 .vops .hero-card.on .art{animation:heroBreath 3.4s ease-in-out infinite}
+/* 英雄解锁体系（2026-12-10） */
+.vops .v-herobar .hb-row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:12px;color:#dfe8ff}
+.vops .v-herobar .hb-row b{color:#ffd76a;font-size:14px}
+.vops .hb-rank{border:1px solid rgba(240,198,116,.45);background:rgba(240,198,116,.12);color:#fff5cf;border-radius:20px;padding:3px 10px;font-weight:800}
+.vops .hb-free{color:#9fb3d9}
+.vops .hero-card.lk .art{filter:grayscale(.55) brightness(.78)}
+.vops .hero-card .hc-cls{position:absolute;left:5px;top:5px;font-size:12px;background:rgba(4,8,18,.62);border-radius:6px;padding:1px 4px}
+.vops .hero-card .hc-lock{position:absolute;right:5px;bottom:5px;font-size:12px}
+.vops .hero-card .hc-free{position:absolute;right:4px;top:4px;font-size:10px;font-weight:800;color:#0b1220;background:linear-gradient(135deg,#ffd76a,#ffb02e);border-radius:6px;padding:1px 4px}
+.vops .hero-card .hc-price{font-size:10px;color:#9fb3d9;text-align:center;padding:0 2px 6px;line-height:1.3}
+.vops .hero-card.lk .hc-price{color:#ffb0a5}
+.hc-top{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.hc-big{width:86px;height:86px;border-radius:12px;background-size:cover;background-position:center;flex:0 0 auto;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.hc-rar{color:#ffd76a;font-size:16px;letter-spacing:2px}
+.hc-skills{margin:8px 0 6px;display:grid;gap:5px}
+.hc-skill{font-size:12px;color:#dfe8ff;border-left:3px solid rgba(240,198,116,.5);padding-left:8px}
+.hc-skill b{color:#ffd76a;margin-right:6px;font-size:11px}
+.hc-skills p{margin:6px 0 0;font-size:12px;color:#9fb3d9;line-height:1.5}
+.hg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.hg-pick{background:#111a30;border:1px solid rgba(240,198,116,.3);border-radius:10px;padding:6px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;color:#fff}
+.hg-pick span{width:56px;height:56px;border-radius:10px;background-size:cover;background-position:center}
+.hg-pick b{font-size:12px}.hg-pick small{font-size:10px;color:#9fb3d9}
+.hs-list{display:grid;gap:8px;margin-top:10px}
+.hs-card{display:flex;align-items:center;gap:10px;border:1px solid rgba(240,198,116,.25);border-radius:10px;padding:6px 8px;background:rgba(255,255,255,.03)}
+.hs-card.own{border-color:rgba(141,255,154,.45)}
+.hs-art{width:46px;height:46px;border-radius:8px;background-size:cover;background-position:center;flex:0 0 auto}
+.hs-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.hs-info b{font-size:13px;color:#fff5cf}.hs-info small{font-size:10px;color:#9fb3d9}
+.hs-btns{display:flex;gap:5px;flex:0 0 auto}
+.hs-btns .vo-btn{padding:4px 8px;font-size:11px}
+.hs-extra{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+/* 英雄弹窗暗色容器（复用 .sheet 结构，覆盖为峡谷配色） */
+.hs-sheet{background:linear-gradient(180deg,#16223c,#0a1020);color:#f3e9d2;border:1px solid rgba(240,198,116,.3)}
+.hs-sheet .sheet-head{background:linear-gradient(180deg,#1d2a4a,#16223c);border-bottom:1px solid rgba(240,198,116,.28);border-radius:18px 18px 0 0}
+.hs-sheet .sheet-head h3{color:#fff5cf;font-weight:900;letter-spacing:1px}
+.hs-sheet .hint{color:#a8bce0}
+.hs-sheet .btn.ghost{background:rgba(255,255,255,.07);color:#f0d9a8;border:1px solid rgba(240,198,116,.32)}
+.hs-sheet .btn.primary{background:linear-gradient(135deg,#f0c674,#c9971f);color:#231a05;font-weight:900}
+.hs-sheet .btn[disabled]{opacity:.42;cursor:not-allowed}
+.hs-sheet .vo-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid #f0c674;background:linear-gradient(180deg,#f7d98a,#d3a531);color:#231a05;font-weight:800;font-family:inherit;letter-spacing:1px;border-radius:8px;cursor:pointer;transition:.15s;padding:6px 10px;font-size:12px}
+.hs-sheet .vo-btn.ghost{background:rgba(255,255,255,.06);color:#f0c674}
+.hs-sheet .vo-btn.ghost:hover{background:rgba(240,198,116,.16)}
+.hs-sheet .vo-btn[disabled]{opacity:.38;cursor:not-allowed}
+.hs-sheet .hs-btns .vo-btn{padding:4px 8px;font-size:11px}
+.hs-sheet .hs-card{background:linear-gradient(180deg,rgba(36,52,86,.72),rgba(18,27,46,.72))}
+.hs-sheet .hs-info small{color:#a8bce0}
+.hs-sheet .hg-pick{background:linear-gradient(180deg,#20304f,#131d33);color:#fff5cf}
+.hs-sheet .hg-pick:hover{border-color:rgba(240,198,116,.75);transform:translateY(-2px)}
+
 @keyframes heroCardIn{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes heroBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.055)}}
 @keyframes hfloat{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-8px) rotate(4deg)}}
@@ -282,6 +331,35 @@ const HERO_SPRITE='assets/hero-icons.webp',HERO_COLS=12,HERO_ROWS=12;
 /* 官方头像雪碧图：12×12 网格（143 位英雄）。用百分比定位，任意方形尺寸都能精准取到对应头像。 */
 function heroBg(h){const i=Math.max(0,h.icon|0),x=(i%HERO_COLS)/(HERO_COLS-1)*100,y=Math.floor(i/HERO_COLS)/(HERO_ROWS-1)*100;return 'background-image:url('+HERO_SPRITE+'),'+h.bg+';background-size:'+(HERO_COLS*100)+'% '+(HERO_ROWS*100)+'%,cover;background-position:'+x.toFixed(2)+'% '+y.toFixed(2)+'%,center;background-repeat:no-repeat'}
 const HEROES=HERO_NAMES.map((name,i)=>{const t=HERO_THEMES[i%HERO_THEMES.length];return {id:"h"+String(i+1).padStart(3,"0"),name,title:HERO_TITLES[i]||"王者荣耀",emoji:t.emoji,bg:t.bg,skill:"王者归来",stars:3+(i%3),fx:t.fx,icon:i}});
+/* ===== 英雄解锁体系元数据（手册第 13 章，2026-12-10） ===== */
+const HERO_CLASSES={
+  burst:{n:'词汇突袭型',i:'⚡',short:'词',task:'单词识记 / 词义匹配',passive:'词感敏锐',s1:'目标锁定',s2:'记忆回溯',ult:'词汇风暴',desc:'词义匹配小幅加分；提示词义方向；已学词汇命中率提高；连续命中后整组词汇高额战功'},
+  blade:{n:'利刃拼写型',i:'🗡️',short:'拼',task:'拼写 / 单词书写',passive:'指尖节奏',s1:'字母斩',s2:'错刃回退',ult:'完美拼刃',desc:'拼写正确累积连击；强化正确字母；获得一次拼写容错；整词无错触发额外奖励'},
+  order:{n:'秩序法师型',i:'🔮',short:'法',task:'语法 / 词性 / 规则判断',passive:'规则感知',s1:'法则标记',s2:'秩序护盾',ult:'语法审判',desc:'语法题判断更稳；标记语法关键点；抵抗干扰项失误；连续判对后压制对手'},
+  build:{n:'构筑师型',i:'🧱',short:'句',task:'句式重组 / 句子构建',passive:'结构直觉',s1:'框架固定',s2:'构件调整',ult:'完整篇章',desc:'更易找到句子框架；先锁定主干；调整错放语块；还原句式后给团队增益'},
+  patch:{n:'战场修补型',i:'🩹',short:'完',task:'完形填空',passive:'上下文嗅觉',s1:'补位',s2:'缝合',ult:'满血复原',desc:'缺口判断更准；快速锁定缺失成分；降低相邻空干扰；全对后半场增益'},
+  scout:{n:'洞察侦察型',i:'👁️',short:'读',task:'阅读理解',passive:'线索直觉',s1:'视野展开',s2:'识破伪装',ult:'真相锁定',desc:'更易定位文本信息；高亮关键信息；降低干扰项迷惑；找到主旨后全局加成'},
+  ear:{n:'听觉猎手型',i:'🎧',short:'听',task:'听力 / 辨音',passive:'声波捕捉',s1:'声纹追踪',s2:'杂音过滤',ult:'原声命中',desc:'对关键词更敏感；捕捉重复信息；抵抗环境干扰；抓住关键句后爆发'},
+  writer:{n:'铸文者型',i:'✍️',short:'写',task:'写作 / 表达升级',passive:'语料储备',s1:'文句淬炼',s2:'表达修补',ult:'华章时刻',desc:'更易调用高级表达；优化当前表达；修正明显问题；高质量段落高分'},
+  command:{n:'全能统帅型',i:'👑',short:'统',task:'综合 PK / 班级对战',passive:'统帅气场',s1:'号令',s2:'战场调度',ult:'决战号令',desc:'全队小幅增益；指定队友加成；调整队伍节奏；全队短时强化'}
+};
+const HERO_FIX={
+  '刀锋宝贝':{r:3,c:'blade'},'皮皮':{r:3,c:'burst'},'安奈特':{r:3,c:'order'},'卡芬妮':{r:3,c:'patch'},
+  '绯泪':{r:4,c:'burst'},'索文':{r:4,c:'build'},'弗洛伦':{r:4,c:'ear'},'王维':{r:4,c:'scout'},
+  '星葵':{r:5,c:'scout'},'莉莉安':{r:5,c:'order'},'洛里昂':{r:5,c:'writer'},'卢雅那':{r:5,c:'command'}
+};
+const HERO_LIMITED=['武则天','嬴政'];
+const HERO_HIDDEN='元流之子(刺客)';
+const HERO_CLASS_KEYS=Object.keys(HERO_CLASSES);
+const HERO_PRICE={3:{coin:300,star:10},4:{coin:800,star:25},5:{coin:1500,star:40}};
+const HERO_GATE={3:'青铜',4:'黄金',5:'钻石'};
+HEROES.forEach((h,i)=>{
+  const f=HERO_FIX[h.name];
+  h.rarity=f?f.r:(i%10<6?3:(i%10<9?4:5));
+  h.limited=HERO_LIMITED.indexOf(h.name)>=0;
+  h.cls=f?f.c:HERO_CLASS_KEYS[i%9];
+  h.stars=h.rarity;
+});
 const HERO_PAGE_SIZE=12;
 let heroPage=0;
 const heroPages=()=>Math.ceil(HEROES.length/HERO_PAGE_SIZE);
@@ -692,13 +770,19 @@ function viewVocab(){
 }
 function vTitleHTML(){return '<div class="vo-title">⚔ 王者荣耀 · 词汇峡谷<small>HONOR OF KINGS · VOCAB ARENA</small></div>'}
 function vLobbyHTML(){
-  const v=vocab(),total=VERKEYS().length,c=vCleared(),r=vRankOf(vMeritAll());
+  /* 新手礼包：首次进入自动弹出；若关闭过则自动补发默认 ★★★，避免无英雄可玩 */
+  const _ha=heroAcct();
+  if(!_ha.gift.picked){
+    if(window.__heroGiftAsked)heroGiftPick('h001');
+    else{window.__heroGiftAsked=1;setTimeout(()=>{try{openHeroGift()}catch(e){}},350)}
+  }
+  const v=vocab(),total=VERKEYS().length,c=vCleared(),r=heroRank().n;
   const medalSum=Object.values(v.medals).reduce((a,b)=>a+b,0);
   let h=vTitleHTML();
   h+='<div class="v-vers">';Object.keys(VSETS).forEach(k=>{h+='<button class="vo-btn '+(k===vVer?"on":"ghost")+'" data-vact="ver" data-v="'+k+'">'+VSETS[k].i+' '+VSETS[k].n+'</button>'});h+='</div>';
   h+='<div class="vo-panel"><div class="v-profile"><div class="v-insignia">'+(c>=total?"👑":"★")+'</div>'+
-    '<div style="flex:1;min-width:150px"><div class="v-rankname">'+r+'</div><div class="v-meta">'+VSETS[vVer].i+' '+VSETS[vVer].n+' · 已通关 <b style="color:#8dff9a">'+c+'/'+total+'</b> · 勋章 '+medalSum+' 枚</div>'+
-    '<div class="v-prog"><i style="width:'+Math.round(c/total*100)+'%"></i></div></div><div class="v-merit"><b>'+vMeritAll()+'</b><small>战功</small></div></div>';
+    '<div style="flex:1;min-width:150px"><div class="v-rankname">'+r+' 段位</div><div class="v-meta">'+VSETS[vVer].i+' '+VSETS[vVer].n+' · 已通关 <b style="color:#8dff9a">'+c+'/'+total+'</b> · 平均准确率 <b style="color:#8dff9a">'+heroAvgAcc()+'%</b> · 勋章 '+medalSum+' 枚</div>'+
+    '<div class="v-prog"><i style="width:'+Math.round(c/total*100)+'%"></i></div></div><div class="v-merit"><b>'+vMeritAll()+'</b><small>荣誉</small></div></div>';
   const ms=[];["S","A","B","C"].forEach(k=>{if(v.medals[k])ms.push(VMEDAL[k].i+" "+VMEDAL[k].n+" ×"+v.medals[k])});
   if(ms.length)h+='<div class="v-medals">'+ms.map(x=>"<span>"+x+"</span>").join("")+'</div>';
   const mk=Object.entries(v.mistakes).sort((a,b)=>b[1]-a[1]).slice(0,8);
@@ -716,16 +800,31 @@ function vLobbyHTML(){
     '<button class="vo-btn ghost" data-vact="pkJoin">加入房间</button><button class="vo-btn ghost" data-vact="pkCreate">创建房间</button>'+
     (pk&&pk.room?'<span class="vo-badge g">已连接 '+pk.room+'</span>':'')+'</div>';
   h+='</div>';
+  /* 英雄状态条：段位 / 战功 / 星章 / 限免 / 商店 */
+  h+=vHeroBarHTML();
   /* 英雄选择 */
   const need=pkNeed();
   h+='<div class="vo-panel"><div class="vo-sub">▸ 选择英雄 · '+(m==='local'?'为 '+cnt+' 位召唤师各选 1 位不同英雄，同屏同时开战':'本设备选择 1 位英雄，其余玩家在各自设备选择')+'</div>';
   h+='<div class="v-heroes">';
   if(heroPage>=heroPages())heroPage=heroPages()-1;
   const pageHeroes=HEROES.slice(heroPage*HERO_PAGE_SIZE,(heroPage+1)*HERO_PAGE_SIZE);
+  const freeIds=heroFreeIds(),acctNow=heroAcct();
   pageHeroes.forEach((hero,hi)=>{
     const picked=(pk&&pk.heroes||[]).indexOf(hero.id);
     const dis=picked>=0;
-    h+='<div class="hero-card '+(dis?"on":"")+'" data-vact="hero" data-h="'+hero.id+'" style="--i:'+hi+'"><div class="art" style="'+heroBg(hero)+'"><span class="stars">'+'★'.repeat(hero.stars)+'</span>'+(dis?'<span class="pick">'+(m==='net'?'你的英雄':'玩家'+(picked+1))+'</span>':'')+'</div><div class="nm">'+hero.name+'</div><div class="ti">'+hero.title+'</div></div>';
+    const own=!!acctNow.owned[hero.id],free=freeIds.indexOf(hero.id)>=0
+    const ticket=(acctNow.tickets&&acctNow.tickets[hero.id])||0
+    const av=own||free||ticket>0
+    const price=(HERO_PRICE[hero.rarity]||{}).coin
+    let tag=''
+    if(free)tag+='<span class="hc-free">限免</span>'
+    else if(ticket>0&&!own)tag+='<span class="hc-free">体验</span>'
+    if(dis)tag+='<span class="pick">'+(m==='net'?'你的英雄':'玩家'+(picked+1))+'</span>'
+    h+='<div class="hero-card '+(dis?'on':'')+(av?'':' lk')+'" data-vact="hero" data-h="'+hero.id+'" style="--i:'+hi+'">'+
+      '<div class="art" style="'+heroBg(hero)+'"><span class="stars">'+'★'.repeat(hero.rarity)+'</span>'+tag+
+      '<span class="hc-cls">'+HERO_CLASSES[hero.cls].short+'</span>'+(av?'':'<span class="hc-lock">锁</span>')+'</div>'+
+      '<div class="nm">'+hero.name+'</div><div class="ti">'+hero.title+'</div>'+
+      '<div class="hc-price">'+(av?(own?'已拥有':'临时 · 限免'):(HERO_PRICE[hero.rarity]?('战功 '+price+' · 星章 '+HERO_PRICE[hero.rarity].star):'限定'))+'</div></div>';
   });
   h+='</div><div class="v-hero-pager"><button class="vo-btn ghost" data-vact="heroPage" data-p="0" '+(heroPage===0?'disabled':'')+'>⏮ 首页</button><button class="vo-btn ghost" data-vact="heroPage" data-p="'+(heroPage-1)+'" '+(heroPage===0?'disabled':'')+'>← 上一页</button><span class="v-pageinfo">第 '+(heroPage+1)+' / '+heroPages()+' 页 · 共 '+HEROES.length+' 位英雄</span><button class="vo-btn ghost" data-vact="heroPage" data-p="'+(heroPage+1)+'" '+(heroPage>=heroPages()-1?'disabled':'')+'>下一页 →</button><button class="vo-btn ghost" data-vact="heroPage" data-p="'+(heroPages()-1)+'" '+(heroPage>=heroPages()-1?'disabled':'')+'>末页 ⏭</button></div>';
   h+='<div class="v-slots">';
@@ -951,6 +1050,7 @@ function vInterimHTML(){
   return h+'</div>';
 }
 function vResultHTML(){
+  heroGiftStep('result');
   const r=pkRanking(),me=pk.mode==='net'?pk.players[pk.mySlot||0]:pk.players[0];
   let h=vTitleHTML()+'<div class="vo-panel"><div class="vo-sub">▸ 最终战绩 · '+((r.src||[]).length===2?'两人 PK：更快者达标即解锁并 +10，双方 4 分钟内达标则都解锁加分':(pk.mode==='net'?'多设备：达标即解锁（≥80% 且 5 分钟内完成）':'本机前两名解锁（各自账号）'))+'</div>';
   /* 获胜英雄登场：显示英雄名称、技能名与各自的标志性光环动画 */
@@ -1167,8 +1267,10 @@ function pkFinalize(){
     }
     const rows=r.src.map((p,i)=>{
       const unlock=sc.unlockOf(p);
-      return {sid:p.sid,name:p.name,hero:p.hero,acc:p.acc,timeMs:p.timeMs,reward:sc.rewardOf(p),unlock:unlock,rank:r.qualified.findIndex(q=>q.sid===p.sid)+1};
+      const ok=!!(p&&!p.left&&p.syncOk!==false&&typeof p.acc==='number'&&p.acc>=80&&p.win!==false&&!p.timeout);
+      return {sid:p.sid,name:p.name,hero:p.hero,acc:p.acc,timeMs:p.timeMs,reward:sc.rewardOf(p),unlock:unlock,ok:ok,rank:r.qualified.findIndex(q=>q.sid===p.sid)+1};
     });
+    heroSettle(rows);
     vLast={ranking:r,iWin:myUnlock,reward:pkReward,rows:rows,allFast:sc.allFast,duo:sc.duo};
   }else{
     /* 本机同屏：一人一账号。两人 PK 只有更快者解锁并加分（双方 4 分钟内达标则两人都解锁加分）；
@@ -1186,8 +1288,10 @@ function pkFinalize(){
         }
         if(rw)addPointsToSid(p.sid,rw,'词汇PK'+(idx===0?(sc.duo?'胜者':'冠军'):idx===1?'亚军':(sc.allFast?'全员极速达标':'达标'))+'奖励');
       }
-      return {sid:p.sid,name:p.name,hero:p.hero,acc:p.acc,timeMs:p.timeMs,reward:rw,unlock:unlock,rank:idx>=0?idx+1:0};
+      const ok=!!(p&&!p.left&&p.syncOk!==false&&typeof p.acc==='number'&&p.acc>=80&&p.win!==false&&!p.timeout);
+      return {sid:p.sid,name:p.name,hero:p.hero,acc:p.acc,timeMs:p.timeMs,reward:rw,unlock:unlock,ok:ok,rank:idx>=0?idx+1:0};
     });
+    heroSettle(rows);
     const mySid=state.identity&&state.identity.sid;
     const myRow=rows.filter(x=>x.sid&&x.sid===mySid)[0]||null;
     const iWin=!!(myRow&&myRow.unlock);
@@ -1216,6 +1320,281 @@ function vToggleFullscreen(){
 }
 document.addEventListener('fullscreenchange',()=>{if(activeTab==='vocab'){render();if(isLocalSim()&&vPhase==='play'&&!document.fullscreenElement){document.body.classList.add('v-focusmode');render();showPkStartFlash();toast('已保持全屏作战；如确需退出，请点击「退出全屏（需确认）」')}else if(vPhase==='play'&&document.fullscreenElement)showPkStartFlash()}});
 
+/* ---------- 英雄解锁体系（手册第 13 章，2026-12-10 落地） ----------
+   货币：战功（coin，英雄解锁专用）、星章（stars，首次通关获得）；旧「勋章战功」merit 改称「荣誉」。
+   段位：只由「通关数 + 平均准确率」决定。永久解锁写入 heroAcct.owned；限免/体验卡为临时使用权。 */
+const HERO_RANKS=[
+  {k:'bronze',n:'青铜',min:0,acc:0},
+  {k:'silver',n:'白银',min:4,acc:75},
+  {k:'gold',n:'黄金',min:10,acc:78},
+  {k:'platinum',n:'铂金',min:18,acc:80},
+  {k:'diamond',n:'钻石',min:26,acc:82},
+  {k:'king',n:'王者',min:35,acc:85}
+];
+function heroRankIdx(r){return HERO_RANKS.findIndex(x=>x.k===((r&&r.k)||r))}
+function heroRankIdxByLabel(n){const i=HERO_RANKS.findIndex(x=>x.n===n);return i<0?0:i}
+function heroWeekKey(){const d=new Date(),one=new Date(d.getFullYear(),0,1);const day=Math.floor((d-one)/864e5)+1;return d.getFullYear()+'-W'+Math.ceil((day+one.getDay())/7)}
+function heroHash(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h>>>0}
+function heroRand(seed){let x=seed||1;return function(){x=(Math.imul(x,1103515245)+12345)>>>0;return x/4294967296}}
+function heroRotate(arr,n,seed){const a=arr.slice(),rnd=heroRand(heroHash(seed));for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a.slice(0,Math.min(n,a.length))}
+function heroAcctBlank(){return {coin:0,stars:0,owned:{},stats:{},starGot:{},gift:{picked:false,first:false,steps:{}},log:[],tickets:{},elite:false,claim:'',lastStreakBonus:0}}
+function heroFill(a){
+  const b=heroAcctBlank();
+  Object.keys(b).forEach(k=>{if(a[k]===undefined)a[k]=b[k]});
+  if(!a.gift||typeof a.gift!=='object')a.gift={picked:false,first:false,steps:{}};
+  if(!a.gift.steps||typeof a.gift.steps!=='object')a.gift.steps={};
+  return a;
+}
+function heroAcct(){if(!state.heroAcct)state.heroAcct=heroAcctBlank();return heroFill(state.heroAcct)}
+function heroAcctFor(sid){
+  if(!sid)return null;
+  if(state.identity&&state.identity.sid===sid)return heroAcct();
+  const r=state.roster&&state.roster[sid];if(!r)return null;
+  if(!r.heroAcct)r.heroAcct=heroAcctBlank();
+  return heroFill(r.heroAcct);
+}
+function heroOwnedFor(sid,h){const a=heroAcctFor(sid);return !!(a&&h&&a.owned[h.id])}
+function heroCoinTo(sid,n,why){
+  const a=heroAcctFor(sid);if(!a||!n)return 0;
+  a.coin+=n;
+  a.log.push({t:Date.now(),n:n,w:why});if(a.log.length>240)a.log=a.log.slice(-240);
+  return a.coin;
+}
+function heroStarTo(sid,n,why){
+  const a=heroAcctFor(sid);if(!a||!n)return 0;
+  a.stars+=n;
+  a.log.push({t:Date.now(),n:n,w:why,s:1});if(a.log.length>240)a.log=a.log.slice(-240);
+  return a.stars;
+}
+function heroFreeIds(){const pool=HEROES.filter(h=>!h.limited&&h.rarity<5).map(h=>h.id);return heroRotate(pool,3,'free|'+heroWeekKey())}
+function heroShopIds(){
+  const five=HEROES.filter(h=>!h.limited&&h.rarity===5).map(h=>h.id);
+  const r5=heroRotate(five,1,'shop5|'+heroWeekKey());
+  const rest=HEROES.filter(h=>!h.limited&&r5.indexOf(h.id)<0).map(h=>h.id);
+  return r5.concat(heroRotate(rest,5,'shop|'+heroWeekKey()));
+}
+function heroAvgAcc(){const v=vocab();let s=0,n=0;VERKEYS().forEach(k=>{const a=vUnitAcc(v,k);if(a){s+=a;n++}});return n?Math.round(s/n):0}
+function heroRank(){const c=vCleared(),a=heroAvgAcc();let r=HERO_RANKS[0];HERO_RANKS.forEach(x=>{if(c>=x.min&&a>=x.acc)r=x});return r}
+function heroRankOK(label){return heroRankIdx(heroRank())>=heroRankIdxByLabel(label)}
+function heroProfOf(sid,hid){const a=heroAcctFor(sid),st=a&&a.stats&&a.stats[hid];return {g:(st&&st.g)||0,best:(st&&st.best)||0}}
+function heroProfOK(sid,hid){const p=heroProfOf(sid,hid);return p.g>=3&&p.best>=80}
+function heroCanPick(sid,h){const a=heroAcctFor(sid);if(!a||!h)return false;if(a.owned[h.id])return true;if(heroFreeIds().indexOf(h.id)>=0)return true;return ((a.tickets&&a.tickets[h.id])||0)>0}
+function heroMedalSum(){const v=vocab();return ['S','A','B','C'].reduce((n,k)=>n+(v.medals[k]||0),0)}
+function heroClassAvg(){
+  const sid=state.identity&&state.identity.sid;
+  const cid=(sid&&typeof classOf==='function')?classOf(sid):'';
+  const r=state.roster||{};let s=0,n=0;
+  Object.keys(r).forEach(k=>{
+    if(cid&&typeof classOf==='function'&&classOf(k)!==cid)return;
+    const vv=r[k]&&r[k].vocab;if(!vv)return;
+    const bk=vv[vVer]||vv.basic;if(!bk)return;
+    let ss=0,nn=0;VERKEYS().forEach(u=>{const a=vUnitAcc(bk,u);if(a){ss+=a;nn++}});
+    if(nn){s+=Math.round(ss/nn);n++}
+  });
+  return n?Math.round(s/n):0;
+}
+
+/* ---- 购买 / 兑换 / 领取 ---- */
+function heroBuy(hid,cur){
+  const h=heroOf(hid),a=heroAcct(),p=HERO_PRICE[h.rarity];
+  if(!p){toast('限定英雄不出售，请等主题活动');return false}
+  if(a.owned[hid]){toast('已拥有该英雄');return false}
+  if(!heroRankOK(HERO_GATE[h.rarity])){toast('段位不足：需「'+HERO_GATE[h.rarity]+'」段位');return false}
+  if(cur==='star'){
+    if(a.stars<p.star){toast('星章不足（需 '+p.star+' 枚）');return false}
+    a.stars-=p.star;
+  }else{
+    if(a.coin<p.coin){toast('战功不足（需 '+p.coin+'）');return false}
+    a.coin-=p.coin;
+  }
+  a.owned[hid]=1;
+  a.log.push({t:Date.now(),n:-(cur==='star'?p.star:p.coin),w:'解锁 '+h.name+'（'+(cur==='star'?'星章':'战功')+'）',buy:hid,cur:cur});
+  save();toast('🎉 已永久解锁 '+h.name);return true;
+}
+function heroExchangeMedal(){
+  const v=vocab(),a=heroAcct();
+  if(heroMedalSum()<5){toast('勋章不足 5 枚（当前 '+heroMedalSum()+' 枚）');return}
+  const pool=HEROES.filter(h=>!h.limited&&h.rarity===5&&!a.owned[h.id]);
+  if(!pool.length){toast('★★★★★ 英雄已全部拥有');return}
+  let left=5;['C','B','A','S'].forEach(k=>{while(left>0&&(v.medals[k]||0)>0){v.medals[k]--;left--}});
+  const hid=pool[Math.floor(Math.random()*pool.length)].id;
+  a.owned[hid]=1;a.log.push({t:Date.now(),n:0,w:'5 枚勋章兑换 '+heroOf(hid).name});
+  save();toast('🎖 已兑换 '+heroOf(hid).name);
+}
+function heroUnlockHidden(){
+  const a=heroAcct(),h=HEROES.find(x=>x.name===HERO_HIDDEN);
+  if(!h){toast('隐藏英雄未配置');return}
+  if(a.owned[h.id]){toast('隐藏英雄已解锁');return}
+  if(heroMedalSum()<35){toast('需集齐 35 枚勋章（当前 '+heroMedalSum()+' 枚）');return}
+  a.owned[h.id]=1;a.elite=true;a.log.push({t:Date.now(),n:0,w:'35 枚勋章解锁隐藏英雄 '+h.name});
+  save();toast('👑 隐藏英雄 '+h.name+' 已解锁');
+}
+function heroClassClaim(){
+  const a=heroAcct(),key=heroWeekKey();
+  if(a.claim===key){toast('本周已领取过班级奖励');return}
+  const avg=heroClassAvg();
+  if(avg<85){toast('全班平均准确率 '+avg+'%，需 ≥85%');return}
+  const pool=HEROES.filter(h=>!h.limited&&h.rarity===4&&!a.owned[h.id]);
+  if(!pool.length){toast('★★★★ 英雄已全部拥有');return}
+  const hid=pool[0].id;a.owned[hid]=1;a.claim=key;
+  a.log.push({t:Date.now(),n:0,w:'班级均分 '+avg+'% 领取 '+heroOf(hid).name});
+  save();toast('🏅 班级达标，已领取 '+heroOf(hid).name);
+}
+
+/* ---- 新手礼包 / 首局 / 新手 3 步 ---- */
+function heroGiftPick(hid){
+  const a=heroAcct();if(a.gift.picked)return;
+  const h=heroOf(hid);
+  a.gift.picked=true;a.owned[hid]=1;
+  const pool=HEROES.filter(x=>!x.limited&&x.rarity===3&&!a.owned[x.id]&&x.id!==hid).map(x=>x.id);
+  heroRotate(pool,2,'gift|'+((state.identity&&state.identity.sid)||'')).forEach(id=>{a.owned[id]=1});
+  a.log.push({t:Date.now(),n:0,w:'新手礼包：'+h.name+' + 2 位随机 ★★★'});
+  save();toast('🎁 新手礼包已发放：'+h.name+' + 2 位随机 ★★★');
+}
+function heroGiftStep(k){
+  const a=heroAcct();if(!a.gift.picked||a.gift.steps[k])return;
+  a.gift.steps[k]=1;
+  if(a.gift.steps.pick&&a.gift.steps.play&&a.gift.steps.result&&!a.gift.bonus){
+    a.gift.bonus=1;a.coin+=200;a.log.push({t:Date.now(),n:200,w:'新手 3 步奖励'});
+    save();toast('🌟 完成新手 3 步：+200 战功');
+  }else save();
+}
+function heroGiftFirstBattle(sid){
+  const a=heroAcctFor(sid);if(!a||a.gift.first)return;
+  a.gift.first=true;
+  const pool=HEROES.filter(h=>!h.limited&&h.rarity===3&&!a.owned[h.id]);
+  if(pool.length){
+    const h=pool[Math.floor(Math.random()*pool.length)];
+    a.owned[h.id]=1;a.log.push({t:Date.now(),n:0,w:'首局对战奖励 '+h.name});
+    if(a===heroAcct())toast('🎁 首局对战奖励：'+h.name);
+  }
+}
+
+/* ---- 结算：熟练度 / 战功 / 星章 / 班级排名 ---- */
+function heroSettle(rows){
+  if(!rows||!rows.length)return;
+  const okRows=rows.filter(r=>r&&r.sid&&r.ok);
+  okRows.forEach(r=>{
+    const a=heroAcctFor(r.sid);if(!a)return;
+    const h=heroOf(r.hero);
+    if(h){
+      if(!a.stats[h.id])a.stats[h.id]={g:0,best:0};
+      a.stats[h.id].g++;
+      if((r.acc||0)>a.stats[h.id].best)a.stats[h.id].best=r.acc||0;
+    }
+    if(!h||!a.owned[h.id]){
+      /* 限免 / 体验卡：不计战功与解锁进度；体验卡消耗 1 次 */
+      if(h&&a.tickets&&a.tickets[h.id]>0)a.tickets[h.id]--;
+      return;
+    }
+    heroCoinTo(r.sid,10,'单局结算达标');
+    if(r.unlock){
+      const key=vVer+'|'+vUnit;
+      if(!a.starGot[key]){a.starGot[key]=1;heroStarTo(r.sid,1,'首次通关 '+vUnit)}
+    }
+  });
+  /* 班级单局排名前三：同班至少 2 人达标才计入，避免单人刷分 */
+  const groups={};
+  okRows.forEach(r=>{const cid=(typeof classOf==='function')?classOf(r.sid):'';(groups[cid||'—']=groups[cid||'—']||[]).push(r)});
+  Object.keys(groups).forEach(cid=>{
+    const g=groups[cid];if(g.length<2)return;
+    g.sort((x,y)=>((y.acc||0)-(x.acc||0))||((x.timeMs||0)-(y.timeMs||0)));
+    g.slice(0,3).forEach((r,i)=>{if(!heroOwnedFor(r.sid,heroOf(r.hero)))return;heroCoinTo(r.sid,[20,15,10][i],'班级单局第'+(i+1)+'名')});
+  });
+  heroGiftFirstBattle(state.identity&&state.identity.sid);
+  heroGiftStep('play');
+}
+
+/* ---- 界面：英雄状态条 / 英雄详情 / 商店 / 新手礼包 ---- */
+function vHeroBarHTML(){
+  const a=heroAcct(),rk=heroRank();
+  const free=heroFreeIds().map(id=>heroOf(id).name).join(' / ');
+  return '<div class="vo-panel v-herobar"><div class="hb-row">'+
+    '<span class="hb-rank">段位 · '+rk.n+'</span>'+
+    '<span>战功 <b>'+a.coin+'</b></span>'+
+    '<span>星章 <b>'+a.stars+'</b></span>'+
+    '<span>勋章 <b>'+heroMedalSum()+'</b></span>'+
+    '<span class="hb-free">本周限免：'+free+'</span>'+
+    '<button class="vo-btn ghost" data-vact="heroShop">🛒 战功商店 / 轮换</button>'+
+    (a.gift.picked?'':'<button class="vo-btn" data-vact="heroGift">🎁 新手礼包</button>')+
+    '</div><div class="v-hint" style="margin-top:6px">段位只由「通关数 + 平均准确率」决定（当前通关 <b>'+vCleared()+'</b> 关 · 平均 <b>'+heroAvgAcc()+'%</b>）；★★★ 青铜可解锁、★★★★ 黄金、★★★★★ 钻石。限免 / 体验卡不计战功与解锁进度。</div></div>';
+}
+function openHeroGift(){
+  const m=document.getElementById('modal');if(!m)return;
+  const opts=['刀锋宝贝','皮皮','安奈特'].map(n=>HEROES.find(x=>x.name===n)).filter(Boolean);
+  m.innerHTML='<div class="sheet hs-sheet"><div class="sheet-head"><h3>新手礼包 · 自选 1 位 ★★★</h3></div><div class="sheet-body">'+
+    '<div class="hint">首次登录赠送 3 位 ★★★：自选 1 位 + 系统随机 2 位；完成首局对战再送 1 位，完成新手 3 步（选英雄、打完一关、查看战绩）额外送 200 战功。</div>'+
+    '<div class="hg-grid">'+opts.map(h=>'<button class="hg-pick" data-gift="'+h.id+'"><span style="'+heroBg(h)+'"></span><b>'+h.name+'</b><small>'+HERO_CLASSES[h.cls].n+'</small></button>').join('')+'</div>'+
+    '<button class="btn ghost" id="hgLater" style="width:100%;margin-top:12px">稍后再说</button></div></div>';
+  m.classList.remove('hidden');
+  m.querySelectorAll('[data-gift]').forEach(b=>b.onclick=()=>{heroGiftPick(b.dataset.gift);closeModal();render()});
+  const lt=document.getElementById('hgLater');if(lt)lt.onclick=()=>closeModal();
+}
+function openHeroModal(hid){
+  const h=heroOf(hid),c=HERO_CLASSES[h.cls],a=heroAcct(),own=!!a.owned[hid],p=HERO_PRICE[h.rarity];
+  const m=document.getElementById('modal');if(!m)return;
+  const prof=a.stats[hid]||{g:0,best:0};
+  let acts='';
+  if(own){
+    acts='<div class="hint">✅ 已拥有 · 熟练度 '+prof.g+' 局 · 最佳 '+(prof.best||0)+'%'+(heroProfOK(state.identity&&state.identity.sid,hid)?' · 可进排位 / 房间对战':' · 排位 / 房间需 ≥3 局且 ≥80%')+'</div>';
+  }else if(h.limited){
+    acts='<div class="hint">限定英雄：不出售、不参与轮换，只能通过主题活动代币、隐藏成就、节日与月考获得。</div>';
+  }else{
+    const gate=HERO_GATE[h.rarity],ok=heroRankOK(gate);
+    acts='<div class="hint">解锁价：<b>'+p.coin+' 战功</b> 或 <b>'+p.star+' 星章</b> · 段位要求：'+gate+(ok?'（已满足）':'（未满足）')+' · 当前战功 '+a.coin+' / 星章 '+a.stars+'</div>'+
+      '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" data-hero-buy="coin" style="flex:1"'+(ok?'':' disabled')+'>战功购买</button><button class="btn ghost" data-hero-buy="star" style="flex:1"'+(ok?'':' disabled')+'>星章兑换</button></div>';
+  }
+  const skills=own?('<div class="hc-skills">'+[['被动',c.passive],['一技能',c.s1],['二技能',c.s2],['大招',c.ult]].map(x=>'<div class="hc-skill"><b>'+x[0]+'</b>'+x[1]+'</div>').join('')+'<p>'+c.desc+'</p></div>')
+    :'<div class="hint">未解锁只展示立绘与简介，购买后可查看技能文案。</div>';
+  m.innerHTML='<div class="sheet hs-sheet"><div class="sheet-head"><h3>'+h.name+'</h3></div><div class="sheet-body">'+
+    '<div class="hc-top"><div class="hc-big" style="'+heroBg(h)+'"></div><div><div class="hc-rar">'+'★'.repeat(h.rarity)+'</div>'+
+    '<div class="hint">'+c.i+' '+c.n+' · '+c.task+'</div><div class="hint">'+h.title+(h.limited?' · 限定':' · 战功商店')+'</div>'+
+    '<div class="hint">熟练度 '+prof.g+' 局 · 最佳 '+(prof.best||0)+'%</div></div></div>'+
+    skills+acts+'<button class="btn ghost" id="heroClose" style="width:100%;margin-top:12px">关闭</button></div></div>';
+  m.classList.remove('hidden');
+  m.querySelectorAll('[data-hero-buy]').forEach(b=>{b.onclick=()=>{if(heroBuy(hid,b.dataset.heroBuy)){closeModal();render()}}});
+  const cl=document.getElementById('heroClose');if(cl)cl.onclick=()=>closeModal();
+}
+function openHeroShop(){
+  const a=heroAcct(),shop=heroShopIds(),rk=heroRank();
+  const item=id=>{
+    const h=heroOf(id),p=HERO_PRICE[h.rarity],own=!!a.owned[id],gate=HERO_GATE[h.rarity],ok=heroRankIdx(rk)>=heroRankIdxByLabel(gate);
+    return '<div class="hs-card'+(own?' own':'')+'"><span class="hs-art" style="'+heroBg(h)+'"></span>'+
+      '<div class="hs-info"><b>'+h.name+'</b><small>'+'★'.repeat(h.rarity)+' · '+HERO_CLASSES[h.cls].n+'</small>'+
+      '<small>'+(own?'已拥有':(ok?('战功 '+p.coin+' · 星章 '+p.star):('需'+gate+'段位')))+'</small></div>'+
+      (own?'':'<div class="hs-btns"><button class="vo-btn ghost" data-buy="coin" data-h="'+id+'"'+(ok?'':' disabled')+'>战功</button><button class="vo-btn ghost" data-buy="star" data-h="'+id+'"'+(ok?'':' disabled')+'>星章</button></div>')+
+      '</div>';
+  };
+  const m=document.getElementById('modal');if(!m)return;
+  m.innerHTML='<div class="sheet hs-sheet"><div class="sheet-head"><h3>🛒 英雄商店 · '+heroWeekKey()+'</h3></div><div class="sheet-body">'+
+    '<div class="hint">每周一刷新 6 位可兑换英雄（至少 1 位 ★★★★★），轮换池与战功商店独立，当月不重复上架；未兑换即等下轮，不补发。本周限免：'+heroFreeIds().map(id=>heroOf(id).name).join('、')+'。</div>'+
+    '<div class="hs-list">'+shop.map(item).join('')+'</div>'+
+    '<div class="hs-extra"><button class="vo-btn ghost" data-vact2="medal">🎖 5 枚勋章换 ★★★★★</button>'+
+    '<button class="vo-btn ghost" data-vact2="hidden">👑 35 枚勋章解锁隐藏英雄</button>'+
+    '<button class="vo-btn ghost" data-vact2="class">🏅 班级均分 ≥85% 领 ★★★★</button></div>'+
+    '<button class="vo-btn ghost" id="hsClose" style="width:100%;margin-top:10px">关闭</button></div></div>';
+  m.classList.remove('hidden');
+  m.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{if(heroBuy(b.dataset.h,b.dataset.buy)){closeModal();render()}});
+  m.querySelectorAll('[data-vact2]').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.vact2;
+    if(k==='medal')heroExchangeMedal();else if(k==='hidden')heroUnlockHidden();else heroClassClaim();
+    closeModal();render();
+  });
+  const cl=document.getElementById('hsClose');if(cl)cl.onclick=()=>closeModal();
+}
+
+/* ---- 打卡联动：+5 战功、连续 7 天 +50、25% 概率体验卡 ---- */
+window.__heroCheckinHook=function(){
+  const a=heroAcct();
+  heroCoinTo(state.identity&&state.identity.sid,5,'每日打卡');
+  const st=state.streak||0;
+  if(st>=7&&st%7===0&&a.lastStreakBonus!==st){a.lastStreakBonus=st;heroCoinTo(state.identity&&state.identity.sid,50,'连续打卡 '+st+' 天')}
+  if(Math.random()<0.25){
+    const pool=HEROES.filter(h=>!h.limited&&!a.owned[h.id]);
+    if(pool.length){const h=pool[Math.floor(Math.random()*pool.length)];a.tickets[h.id]=(a.tickets[h.id]||0)+1;a.log.push({t:Date.now(),n:0,w:'签到体验卡 '+h.name});toast('🎫 获得 1 局体验卡：'+h.name)}
+  }
+};
+
 /* ---------- 动作分发 ---------- */
 function vocabAction(el){
   const a=el.dataset.vact;
@@ -1226,12 +1605,20 @@ function vocabAction(el){
   if(a==="ver"){if(el.dataset.v!==vVer){vVer=el.dataset.v;vPhase="lobby";vBeep(600,.05);render();window.scrollTo(0,0)}}
   else if(a==="pkMode"){const md=el.dataset.m;if(!pk||pk.mode!==md){const cap=md==='net'?8:3;pkNew(md,Math.max(2,Math.min(cap,(pk&&pk.count)||3)));if(md==='net'&&!state.identity){toast('请先在数据页填写姓名和学号');openIdentityModal&&openIdentityModal()}}render()}
   else if(a==="pkCount"){const max=pk&&pk.mode==='net'?8:3,c=Math.max(2,Math.min(max,parseInt(el.dataset.c,10)||3));if(pk){if(pk.room){toast('房间人数已锁定，请先撤离房间再修改');return}pk.count=c;pk.heroes=pk.heroes.slice(0,c);pk.players=[];pk.accounts=(pk.accounts||[]).slice(0,c);if(pk.mySlot>=c)pk.mySlot=0}render()}
+  else if(a==="heroShop"){openHeroShop()}
+  else if(a==="heroGift"){openHeroGift()}
   else if(a==="heroPage"){
     const p=parseInt(el.dataset.p,10);heroPage=Math.max(0,Math.min(heroPages()-1,Number.isFinite(p)?p:0));render();return;
   }
   else if(a==="hero"){
     if(!pk)pkNew('local',3);
     const hid=el.dataset.h,idx=pk.heroes.indexOf(hid),need=pkNeed();
+    const hh=heroOf(hid),ac=heroAcct(),own=!!ac.owned[hid],free=heroFreeIds().indexOf(hid)>=0,tk=((ac.tickets||{})[hid]||0)>0;
+    if(!own&&!free&&!tk){openHeroModal(hid);return}
+    if(pk.mode==='net'){
+      if(!own){toast('限免 / 体验卡仅在练习、本机对战可用');openHeroModal(hid);return}
+      if(!heroProfOK(state.identity&&state.identity.sid,hid)){toast('该英雄熟练度不足：需完成 3 局且最佳准确率 ≥80%');return}
+    }
     if(pk.mode==='net'){
       /* 房间模式：每台设备只选 1 位英雄，重复点击取消 */
       if(idx>=0){pk.heroes=[];pk.roomData&&pk.roomData.players&&(pk.roomData.players[pk.mySlot].hero=null)}
@@ -1244,6 +1631,7 @@ function vocabAction(el){
         pk.heroes.push(hid);pk.players=[];vBeep(660,.05);
       }
     }
+    if(idx<0&&pk.heroes.indexOf(hid)>=0)heroGiftStep('pick');
     render();
   }
   else if(a==="pkCreate"){
@@ -1354,7 +1742,7 @@ window._vdbg={VERKEYS:VERKEYS,vocab:vocab,vEnd:vEnd,vStart:vStart,vNow:vNow,pkCl
   pkNetBegin:pkNetBegin,pkWaitTick:pkWaitTick,pkTryStartRound:pkTryStartRound,pkSetReady:pkSetReady,pkReadyPoll:pkReadyPoll,pkLeaveRoom:pkLeaveRoom,pkIsStarter:pkIsStarter,
   pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkRoomPatchAll:pkRoomPatchAll,pkSyncPlayers:pkSyncPlayers,
   pkBindAcct:pkBindAcct,pkAcctModal:pkAcctModal,pkAcctList:pkAcctList,vocabOfSid:vocabOfSid,addPointsToSid:addPointsToSid,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,
-  HEROES:HEROES,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio};
+  HEROES:HEROES,HERO_CLASSES:HERO_CLASSES,HERO_PRICE:HERO_PRICE,HERO_RANKS:HERO_RANKS,HERO_GATE:HERO_GATE,heroAcct:heroAcct,heroAcctFor:heroAcctFor,heroBuy:heroBuy,heroGiftPick:heroGiftPick,heroSettle:heroSettle,heroRank:heroRank,heroAvgAcc:heroAvgAcc,heroFreeIds:heroFreeIds,heroShopIds:heroShopIds,heroProfOK:heroProfOK,heroProfOf:heroProfOf,heroMedalSum:heroMedalSum,heroExchangeMedal:heroExchangeMedal,heroClassClaim:heroClassClaim,heroUnlockHidden:heroUnlockHidden,openHeroModal:openHeroModal,openHeroShop:openHeroShop,openHeroGift:openHeroGift,vHeroBarHTML:vHeroBarHTML,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio};
 if(!state.vocab)save();
 if(activeTab==="vocab")render();
 })();
