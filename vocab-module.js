@@ -627,6 +627,17 @@ function vAwardTo(sid,acc,timeMs,total){
   return true;
 }
 function vUnlocked(k){if(window.__teacherAuth==="1")return true;const keys=VERKEYS(),i=keys.indexOf(k);if(i<=0)return true;return vUnitAcc(vocab(),keys[i-1])>=80}
+/* 已解锁的连续关数（第一关无条件计入）：多设备房间按各自账号判断有权限打哪一关 */
+function vUnitIdx(k){return VERKEYS().indexOf(k)}
+function vUnlockCount(){
+  const keys=VERKEYS();let n=0;
+  for(let i=0;i<keys.length;i++){
+    if(i===0){n++;continue}
+    if(vUnitAcc(vocab(),keys[i-1])>=80)n++;else break;
+  }
+  return Math.max(1,n);
+}
+function vUnlockedStrict(k){const i=vUnitIdx(k);return i>=0&&i<vUnlockCount()}
 function vSectorOfIndex(n){let acc=0;for(const k of VERKEYS()){const L=VD()[k].words.length;if(n<=acc+L)return k;acc+=L}return VERKEYS()[VERKEYS().length-1]}
 function recordMiss(word){const v=vocab();v.miss++;if(word)v.mistakes[word]=(v.mistakes[word]||0)+1}
 function recordHit(){vocab().hit++}
@@ -641,7 +652,7 @@ function pkNeed(){return (pk&&pk.mode==='net')?1:(pk?pk.count:3)}
 /* 把房间里的玩家快照同步到本机会话 */
 function pkSyncPlayers(){
   if(!pk.roomData||!pk.roomData.players)return;
-  pk.players=pk.roomData.players.map(p=>({hero:p.hero,sid:p.sid,name:p.name,acc:(typeof p.acc==='number'?p.acc:null),timeMs:p.timeMs||0,hit:p.hit||0,miss:p.miss||0,done:p.done||0,total:p.total||0,win:!!p.win,timeout:!!p.timeout,seed:p.seed||'',combo:p.combo||0,ready:!!p.ready,left:!!p.left,started:!!p.started,syncOk:(typeof p.syncOk==='boolean'?p.syncOk:null),syncSkew:p.syncSkew||0}));
+  pk.players=pk.roomData.players.map(p=>({hero:p.hero,sid:p.sid,name:p.name,acc:(typeof p.acc==='number'?p.acc:null),timeMs:p.timeMs||0,hit:p.hit||0,miss:p.miss||0,done:p.done||0,total:p.total||0,win:!!p.win,timeout:!!p.timeout,seed:p.seed||'',combo:p.combo||0,ready:!!p.ready,left:!!p.left,started:!!p.started,syncOk:(typeof p.syncOk==='boolean'?p.syncOk:null),syncSkew:p.syncSkew||0,ucl:(typeof p.ucl==='number'?p.ucl:null)}));
 }
 const pkRoomPrefix='pkroom_';
 const pkRoomSid=code=>pkRoomPrefix+String(code||'').toUpperCase();
@@ -678,13 +689,15 @@ async function pkRoomJoin(code){
   if(mine>=0){
     pk.count=cap;pk.room=code;pk.roomData=room;pk.mySlot=mine;
     if(room.players[mine].hero)pk.heroes=[room.players[mine].hero];
+    if(room.unit&&VD()[room.unit])vUnit=room.unit;
     pkSyncPlayers();return;
   }
   if(room.startAt)throw new Error('本局已同步开赛，请等下一局');
   if(room.players.filter(p=>!p.left).length>=cap)throw new Error('房间已满（'+cap+' 人）');
-  room.players.push({slot:room.players.length,sid:state.identity.sid,name:state.identity.name,hero:pk.heroes[0],acc:null,ready:false,left:false,started:false,syncOk:null,syncSkew:0});
+  room.players.push({slot:room.players.length,sid:state.identity.sid,name:state.identity.name,hero:pk.heroes[0],acc:null,ready:false,left:false,started:false,syncOk:null,syncSkew:0,ucl:vUnlockCount()});
   await pkRoomReq('PATCH',code,{data:row.data,updated_at:new Date().toISOString()});
   pk.count=cap;pk.room=code;pk.roomData=room;pk.mySlot=room.players.length-1;
+  if(room.unit&&VD()[room.unit])vUnit=room.unit;
   pkSyncPlayers();
 }
 async function pkRoomSubmit(){
@@ -805,6 +818,8 @@ async function pkRoomPatchMe(patch){
   const room=row.data.pk,me=room.players[pk.mySlot];
   if(!me)return null;
   Object.assign(me,patch||{});
+  /* 每次上报都带上本账号已解锁到第几关：房间内所有设备都能看到彼此权限 */
+  me.ucl=vUnlockCount();
   await pkRoomReq('PATCH',pk.room,{data:row.data,updated_at:new Date().toISOString()});
   pk.roomData=room;pkSyncPlayers();return room;
 }
@@ -818,6 +833,10 @@ async function pkRoomPatchAll(fn){
 async function pkSetReady(v){
   if(!pk||pk.mode!=='net'||!pk.room)return;
   if(pk.roomData&&pk.roomData.startAt){toast('已进入统一倒计时，本局不能再更改准备状态');return}
+  if(v&&!vUnlockedStrict(vUnit)){
+    toast('你还没解锁「'+(VD()[vUnit]?VD()[vUnit].en:vUnit)+'」：每人只打自己已解锁的关卡（第一关永远开放）');
+    return;
+  }
   pkStopWait();pkDropCountdown();
   try{await pkRoomPatchMe({ready:!!v})}catch(e){toast('准备状态同步失败：'+e.message);return}
   if(vPhase==='ready')render();
@@ -831,6 +850,12 @@ async function pkTryStartRound(){
   if(live.length<2)return;
   if(!live.every(p=>!!p.ready))return;
   if(!pkIsStarter())return;
+  const _need=vUnitIdx(vUnit)+1;
+  const _lack=live.filter(p=>typeof p.ucl==='number'&&p.ucl<_need);
+  if(_lack.length){
+    toast('还有 '+_lack.length+' 位玩家没解锁本关（'+_lack.map(p=>p.name||'玩家').join('、')+'），请换到大家都已解锁的关卡');
+    return;
+  }
   const startAt=vNow()+PK_SYNC_LEAD;
   try{
     await pkRoomPatchAll(room=>{
@@ -876,9 +901,11 @@ function pkReadyPoll(){
     if(!pk||pk.mode!=='net'||!pk.room||vPhase!=='ready'){pkStopPoll();return}
     try{
       const row=await pkRoomReq('GET',pk.room);if(!row)return;
-      const sig=r=>r?(String(r.startAt||0)+'#'+(r.players||[]).map(p=>[p.ready?1:0,p.left?1:0,p.acc===null||p.acc===undefined?'-':p.acc].join('')).join('|')):'';
+      const sig=r=>r?(String(r.startAt||0)+'#'+(r.unit||'')+'#'+(r.players||[]).map(p=>[p.ready?1:0,p.left?1:0,p.acc===null||p.acc===undefined?'-':p.acc].join('')).join('|')):'';
       const before=sig(pk.roomData);
       pk.roomData=row.data.pk;pkSyncPlayers();
+      const _ru=pk.roomData&&pk.roomData.unit;
+      if(_ru&&VD()[_ru]&&_ru!==vUnit)vUnit=_ru;
       if(sig(pk.roomData)!==before){if(vPhase==='ready')render();pkWaitTick()}
       if(vPhase==='ready'&&!pk.roomData.startAt)pkTryStartRound();
     }catch(e){}
@@ -943,7 +970,7 @@ function vLobbyHTML(){
     '<button class="vo-btn '+(m==='net'?"on":"ghost")+'" data-vact="pkMode" data-m="net">🌐 多设备房间 PK</button>'+
     '<button class="vo-btn '+(m==='solo'?"on":"ghost")+'" data-vact="pkMode" data-m="solo">⚡ 单人挑战</button>'+
     (countOpts.length?'<label style="margin-left:8px">人数</label>'+countOpts.map(c=>'<button class="vo-btn '+(cnt===c?"on":"ghost")+'" data-vact="pkCount" data-c="'+c+'">'+c+' 人</button>').join(''):'')+'</div>'+
-    (m==='net'?'<div class="v-hint" style="margin-top:6px">🌐 每台设备选 1 位英雄；房主创建房间时锁定人数（2–8 人），其他设备凭 4 位房间号加入，人数跟随房主。</div>':'')+
+    (m==='net'?'<div class="v-hint" style="margin-top:6px">🌐 每台设备选 1 位英雄；房主创建房间时锁定人数（2–8 人），其他设备凭 4 位房间号加入，人数跟随房主。<b style="color:#ff9a8a">每人只打自己已解锁的关卡（第一关永远开放）</b>，房间关卡需全员都解锁才能开赛，解锁与积分各记各自账号。</div>':'')+
     (m==='solo'?'<div class="v-hint" style="margin-top:6px">⚡ <b>单人挑战</b>：一个人也能开打。每局随机抽 <b>70</b> 词，限时 <b style="color:#ff9a8a">3 分钟</b>、准确率 <b style="color:#ff9a8a">≥95%</b> 才算达标；同一关卡<b>累计 2 个达标短局</b>才<b>解锁下一关 + 10 积分</b>，并计入英雄战功（首通 +1 星章）。同一关卡每天只计一次积分，避免反复刷分。</div>':'');
   if(m==='net')h+='<div class="v-opts-bar" style="margin-top:8px"><label>房间号</label><input id="pkCodeIn" class="v-code" maxlength="4" placeholder="4位代号">'+
     '<button class="vo-btn ghost" data-vact="pkJoin">加入房间</button><button class="vo-btn ghost" data-vact="pkCreate">创建房间</button>'+
@@ -1003,7 +1030,8 @@ function vLobbyHTML(){
 }
 function vSelectHTML(){
   const v=vocab(),total=VERKEYS().length,c=vCleared();
-  let h=vTitleHTML()+'<div class="vo-panel"><div class="vo-sub">▸ 选择作战关卡 · '+(pk&&pk.mode==='net'?'与房间相同关卡':'顺序解锁')+'</div>';
+  let h=vTitleHTML()+'<div class="vo-panel"><div class="vo-sub">▸ 选择作战关卡 · '+(pk&&pk.mode==='net'?'房间关卡 · 只能选自己已解锁的':'顺序解锁 · 只开放自己已解锁的')+'</div>';
+  h+='<div class="v-hint" style="margin-bottom:8px">🔒 每人只开放自己已解锁的关卡：<b>第一关永远开放</b>，其余关卡要上一关准确率 ≥80%；多设备房间需<b>全员都解锁本关</b>才能开赛，解锁与积分各记各自账号。</div>';
   h+='<div class="v-jump" style="display:flex;gap:8px;margin-bottom:10px"><input class="v-input" id="vJump" type="number" min="1" placeholder="输入序号快速定位" style="flex:1"><button class="vo-btn ghost" data-vact="jump">定位</button></div>';
   h+='<div class="v-grid">';
   Object.keys(VD()).forEach(k=>{
@@ -1148,23 +1176,31 @@ function vReadyHTML(){
     const ps=(pk.roomData&&pk.roomData.players)||pk.players||[];
     const live=ps.filter(p=>!p.left),readyN=live.filter(p=>p.ready).length;
     const me=ps[pk.mySlot]||{},sa=pk.roomData&&pk.roomData.startAt;
+    const needU=vUnitIdx(vUnit)+1,myLock=!vUnlockedStrict(vUnit);
+    const ucls=live.map(p=>typeof p.ucl==='number'?p.ucl:999);
+    const safeU=Math.min.apply(null,ucls.concat([needU]));
     let h=vTitleHTML()+'<div class="vo-panel"><div class="vk-comm">🔊 '+VK_COMMS.incoming+'</div><div class="vo-sub">▸ 同步准备室 · 房间 '+esc(pk.room||'')+' · 关卡 '+esc(vUnit?VD()[vUnit].en:'')+'</div>';
     h+='<div class="v-sync-tip">⏱ <b>同时计时</b>：'+(sa?'统一开赛时刻已确定，倒计时结束<strong>同一秒开打</strong>':'已准备 '+readyN+' / '+live.length+' 人，<strong>全员准备后统一倒计时 6 秒开赛</strong>')+'。没有同时开赛的设备本局<span style="color:#ff9a8a">无效，不加积分、不解锁</span>。</div>';
     h+='<div class="v-sync-list">';
     live.forEach((p,i)=>{
       const hero=p.hero?heroOf(p.hero):null,idx=ps.indexOf(p);
+      const ul=(typeof p.ucl==='number')?p.ucl:null,lock=(ul!==null&&ul<needU);
       h+='<div class="v-sync-row"><span class="av" style="'+(hero?heroBg(hero):'background:#25324d')+'"></span>'+
         '<div style="flex:1;min-width:0"><b>'+esc(p.name||('玩家'+(i+1)))+(idx===0?' <small style="color:#f0c674">房主</small>':'')+'</b>'+
-        '<small>'+(hero?hero.name:'未选英雄')+(typeof p.syncSkew==='number'&&p.syncSkew?' · 上局开赛偏差 '+(p.syncSkew/1000).toFixed(1)+'s':'')+'</small></div>'+
-        '<span class="vo-badge '+(p.ready?'g':'r')+'">'+(p.ready?'已准备':'未准备')+'</span>'+
+        '<small>'+(hero?hero.name:'未选英雄')+(ul!==null?(' · 解锁前 '+ul+' 关'):'')+(lock?' · <span style="color:#ff9a8a">未解锁本关</span>':'')+(typeof p.syncSkew==='number'&&p.syncSkew?' · 上局开赛偏差 '+(p.syncSkew/1000).toFixed(1)+'s':'')+'</small></div>'+
+        (lock?'<span class="vo-badge r">未解锁</span>':('<span class="vo-badge '+(p.ready?'g':'r')+'">'+(p.ready?'已准备':'未准备')+'</span>'))+
         (pkIsStarter()&&idx!==(pk.mySlot||0)?'<button class="vo-btn ghost v-kick" data-vact="pkKick" data-i="'+idx+'">移出</button>':'')+'</div>';
     });
     h+='</div>';
     h+='<div class="v-opts-bar" style="justify-content:center;margin-top:12px">'+
-      '<button class="vo-btn '+(me.ready?'ghost':'')+'" data-vact="pkReady">'+(me.ready?'✅ 已准备（点此取消）':'⚔ 我准备好了')+'</button>'+
+      '<button class="vo-btn '+(me.ready?'ghost':'')+(myLock?' lk':'')+'" data-vact="pkReady">'+(myLock?'🔒 你未解锁本关（点此看原因）':(me.ready?'✅ 已准备（点此取消）':'⚔ 我准备好了'))+'</button>'+
       (pkIsStarter()&&live.length>=2&&live.every(p=>p.ready)?'<button class="vo-btn ghost" data-vact="pkStartNow">🚀 立即统一开赛</button>':'')+
       '<button class="vo-btn ghost" data-vact="pkLeave">🚪 退出房间</button></div>';
-    h+='<div class="v-hint" style="text-align:center;margin-top:8px">'+(live.length<2?'至少需要 2 台设备才能开赛，把房间号发给同学加入。':'全员准备后自动倒计时开赛；中途加入或掉线的设备按「未同时开赛」处理，本局无效。')+'</div></div>';
+    h+='<div class="v-hint" style="text-align:center;margin-top:8px">'+(myLock
+      ? '<b style="color:#ff9a8a">你只解锁到第 '+(needU-1)+' 关</b>：每人只打自己已解锁的关卡（第一关永远开放），请让房主换到大家都解锁的关卡，或先按自己的进度打通前面关卡。'
+      : (safeU<needU
+        ? '<b style="color:#ff9a8a">有玩家没解锁本关，无法开赛</b>：全员最高可打到第 '+Math.max(1,safeU)+' 关，请房主换关（每人只打自己已解锁的关卡）。'
+        : (live.length<2?'至少需要 2 台设备才能开赛，把房间号发给同学加入。':'全员准备后自动倒计时开赛；中途加入或掉线的设备按「未同时开赛」处理，本局无效。')))+'</div></div>';
     return h;
   }
   if(!pkRosterAt&&!pkRosterBusy)setTimeout(()=>{pkPullRoster().then(n=>{if(n&&vPhase==='ready'){render();toast('已从云端补充 '+n+' 个账号')}})},60);
@@ -2430,7 +2466,24 @@ function vocabAction(el){
     vs=vsList[i];
   }
   if(a==="ver"){if(el.dataset.v!==vVer){vVer=el.dataset.v;vPhase="lobby";vBeep(600,.05);render();window.scrollTo(0,0)}}
-  else if(a==="pkMode"){const md=el.dataset.m;if(!pk||pk.mode!==md){const cap=md==='net'?8:(md==='solo'?1:3);pkNew(md,md==='solo'?1:Math.max(2,Math.min(cap,(pk&&pk.count)||3)));if((md==='net'||md==='solo')&&!state.identity){toast('请先在数据页填写姓名和学号');openIdentityModal&&openIdentityModal()}}render()}
+  else if(a==="pkMode"){
+    const md=el.dataset.m||'local';
+    const cap=md==='net'?8:(md==='solo'?1:3);
+    const id=state.identity||{},sidOK=!!(id.sid&&/^2[12]\d{2}$/.test(String(id.sid)));
+    /* 单人挑战 / 多设备房间都要有学生账号，否则进度与积分无处记录 */
+    if((md==='net'||md==='solo')&&!sidOK){
+      toast('先登录学生身份（姓名 + 21/22 开头的学号）才能开'+(md==='solo'?'单人挑战':'多设备房间'));
+      if(typeof openIdentityModal==='function')openIdentityModal();
+      else toast('请到「数据」页填写姓名和学号');
+      return;
+    }
+    if(!pk||pk.mode!==md)pkNew(md,md==='solo'?1:Math.max(2,Math.min(cap,(pk&&pk.count)||3)));
+    /* 从准备室 / 对局 / 结算页切模式时先回大厅，避免“点了没反应” */
+    if(vPhase==='play'||vPhase==='ready'||vPhase==='interim'||vPhase==='result')vPhase='lobby';
+    try{render()}catch(e){toast('界面刷新失败：'+(e&&e.message||e));console.error(e)}
+    window.scrollTo(0,0);
+    toast(md==='solo'?'已进入「单人挑战」：先选 1 位英雄，再点「选择关卡」':(md==='net'?'已进入「多设备房间 PK」':'已进入「本机同时 PK」'));
+  }
   else if(a==="pkCount"){const max=pk&&pk.mode==='net'?8:3,c=Math.max(2,Math.min(max,parseInt(el.dataset.c,10)||3));if(pk){if(pk.room){toast('房间人数已锁定，请先撤离房间再修改');return}pk.count=c;pk.heroes=pk.heroes.slice(0,c);pk.players=[];pk.accounts=(pk.accounts||[]).slice(0,c);if(pk.mySlot>=c)pk.mySlot=0}render()}
   else if(a==="heroShop"){openHeroShop()}
   else if(a==="heroGift"){openHeroGift()}
@@ -2507,7 +2560,12 @@ function vocabAction(el){
   }
   else if(a==="mode"){vMode=el.dataset.m;render()}
   else if(a==="startPK"){
-    if(!state.identity){toast('请先在「数据」页填写姓名和学号');openIdentityModal();return}
+    const _id=state.identity||{};
+    if(!(_id.sid&&/^2[12]\d{2}$/.test(String(_id.sid)))){
+      toast('请先登录学生身份：姓名 + 21/22 开头的四位数号 + 密码');
+      if(typeof openIdentityModal==='function')openIdentityModal();
+      return;
+    }
     if(!pk||pk.heroes.length<pkNeed()){toast('请先选择英雄');return}
     if(pk.mode==='net'&&!pk.room){toast('请先创建或加入房间');return}
     if(pk.mode==='solo'){
@@ -2582,7 +2640,7 @@ window._vdbg={VK_COMMS:VK_COMMS,openRulesModal:openRulesModal,openMissionModal:o
   pkNetBegin:pkNetBegin,pkWaitTick:pkWaitTick,pkTryStartRound:pkTryStartRound,pkSetReady:pkSetReady,pkReadyPoll:pkReadyPoll,pkLeaveRoom:pkLeaveRoom,pkIsStarter:pkIsStarter,
   pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkRoomPatchAll:pkRoomPatchAll,pkSyncPlayers:pkSyncPlayers,
   pkBindAcct:pkBindAcct,pkAcctModal:pkAcctModal,pkAcctList:pkAcctList,pkPullRoster:pkPullRoster,acctNameOf:acctNameOf,vocabOfSid:vocabOfSid,addPointsToSid:addPointsToSid,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,unitKeys:()=>Object.keys(VD()),last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,
-  HEROES:HEROES,HERO_CLASSES:HERO_CLASSES,HERO_PRICE:HERO_PRICE,HERO_RANKS:HERO_RANKS,HERO_GATE:HERO_GATE,heroAcct:heroAcct,heroAcctFor:heroAcctFor,heroBuy:heroBuy,heroGiftPick:heroGiftPick,heroSettle:heroSettle,heroRank:heroRank,heroAvgAcc:heroAvgAcc,heroFreeIds:heroFreeIds,heroShopIds:heroShopIds,heroProfOK:heroProfOK,heroProfOf:heroProfOf,heroMedalSum:heroMedalSum,heroExchangeMedal:heroExchangeMedal,heroClassClaim:heroClassClaim,heroUnlockHidden:heroUnlockHidden,openHeroModal:openHeroModal,openHeroShop:openHeroShop,openHeroGift:openHeroGift,HERO_SKILL:HERO_SKILL,HERO_SKILL_CAP:HERO_SKILL_CAP,HERO_ULT_MAX:HERO_ULT_MAX,ULT_TIME_MS:ULT_TIME_MS,HERO_ULT_MIN_RARITY:HERO_ULT_MIN_RARITY,heroUltTimeWarp:heroUltTimeWarp,pkApplyTimeWarp:pkApplyTimeWarp,heroSkillHit:heroSkillHit,heroSkillShield:heroSkillShield,heroSkillPayout:heroSkillPayout,heroSkillSlot:heroSkillSlot,heroSkillOwned:heroSkillOwned,vToast:vToast,speakEn:speakEn,vSpeechState:()=>({queued:vSpeechQueued,owner:vSpeechOwner.slot}),setVsList:a=>{vsList=a},vsList:()=>vsList,vNextWave:vNextWave,words:(k)=>{const u=VD()[k||vUnit];return u?u.words:[]},holidayNow:holidayNow,hdAcct:hdAcct,hdDone:hdDone,hdClaim:hdClaim,hdBuy:hdBuy,hdTrackCheck:hdTrackCheck,hdTrackRow:hdTrackRow,hdAccPct:hdAccPct,hdCur:hdCur,vHolidayCardHTML:vHolidayCardHTML,openHoliday:openHoliday,HOLIDAY_TASKS:HOLIDAY_TASKS,HOLIDAY_SHOP:HOLIDAY_SHOP,HOLIDAY_CFG:HOLIDAY_CFG,vHudHTML:vHudHTML,vPickCn:vPickCn,vPickEn:vPickEn,vJudge:vJudge,vPickOpt:vPickOpt,vFxLayer:vFxLayer,vFxBig:vFxBig,vFxHit:vFxHit,vSfx:vSfx,freshBattle:freshBattle,vEnd:vEnd,vStart:vStart,vPaint:vPaint,setVsObj:o=>{vs=o},getVs:()=>vs,vHeroBarHTML:vHeroBarHTML,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,SOLO_TIME_MS:SOLO_TIME_MS,SOLO_ACC:SOLO_ACC,SOLO_WORDS:SOLO_WORDS,SOLO_PASS_NEED:SOLO_PASS_NEED,soloPassOf:soloPassOf,soloSetPass:soloSetPass,soloBestOf:soloBestOf,setUnit:u=>{vUnit=u},getUnit:()=>vUnit,vkeys:()=>VERKEYS().slice(),vver:()=>vVer,unlocked:k=>vUnlocked(k),bestAccOf:k=>vUnitAcc(vocab(),k),vLastGet:()=>vLast,pkLimit:pkLimit,vsLimit:vsLimit,soloClaimedToday:soloClaimedToday,soloMarkToday:soloMarkToday,soloFinish:soloFinish,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio};
+  HEROES:HEROES,HERO_CLASSES:HERO_CLASSES,HERO_PRICE:HERO_PRICE,HERO_RANKS:HERO_RANKS,HERO_GATE:HERO_GATE,heroAcct:heroAcct,heroAcctFor:heroAcctFor,heroBuy:heroBuy,heroGiftPick:heroGiftPick,heroSettle:heroSettle,heroRank:heroRank,heroAvgAcc:heroAvgAcc,heroFreeIds:heroFreeIds,heroShopIds:heroShopIds,heroProfOK:heroProfOK,heroProfOf:heroProfOf,heroMedalSum:heroMedalSum,heroExchangeMedal:heroExchangeMedal,heroClassClaim:heroClassClaim,heroUnlockHidden:heroUnlockHidden,openHeroModal:openHeroModal,openHeroShop:openHeroShop,openHeroGift:openHeroGift,HERO_SKILL:HERO_SKILL,HERO_SKILL_CAP:HERO_SKILL_CAP,HERO_ULT_MAX:HERO_ULT_MAX,ULT_TIME_MS:ULT_TIME_MS,HERO_ULT_MIN_RARITY:HERO_ULT_MIN_RARITY,heroUltTimeWarp:heroUltTimeWarp,pkApplyTimeWarp:pkApplyTimeWarp,heroSkillHit:heroSkillHit,heroSkillShield:heroSkillShield,heroSkillPayout:heroSkillPayout,heroSkillSlot:heroSkillSlot,heroSkillOwned:heroSkillOwned,vToast:vToast,speakEn:speakEn,vSpeechState:()=>({queued:vSpeechQueued,owner:vSpeechOwner.slot}),setVsList:a=>{vsList=a},vsList:()=>vsList,vNextWave:vNextWave,words:(k)=>{const u=VD()[k||vUnit];return u?u.words:[]},holidayNow:holidayNow,hdAcct:hdAcct,hdDone:hdDone,hdClaim:hdClaim,hdBuy:hdBuy,hdTrackCheck:hdTrackCheck,hdTrackRow:hdTrackRow,hdAccPct:hdAccPct,hdCur:hdCur,vHolidayCardHTML:vHolidayCardHTML,openHoliday:openHoliday,HOLIDAY_TASKS:HOLIDAY_TASKS,HOLIDAY_SHOP:HOLIDAY_SHOP,HOLIDAY_CFG:HOLIDAY_CFG,vHudHTML:vHudHTML,vPickCn:vPickCn,vPickEn:vPickEn,vJudge:vJudge,vPickOpt:vPickOpt,vFxLayer:vFxLayer,vFxBig:vFxBig,vFxHit:vFxHit,vSfx:vSfx,freshBattle:freshBattle,vEnd:vEnd,vStart:vStart,vPaint:vPaint,setVsObj:o=>{vs=o},getVs:()=>vs,vHeroBarHTML:vHeroBarHTML,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,SOLO_TIME_MS:SOLO_TIME_MS,SOLO_ACC:SOLO_ACC,SOLO_WORDS:SOLO_WORDS,SOLO_PASS_NEED:SOLO_PASS_NEED,soloPassOf:soloPassOf,soloSetPass:soloSetPass,soloBestOf:soloBestOf,setUnit:u=>{vUnit=u},getUnit:()=>vUnit,vkeys:()=>VERKEYS().slice(),vver:()=>vVer,unlocked:k=>vUnlocked(k),unlockedStrict:k=>vUnlockedStrict(k),unlockCount:()=>vUnlockCount(),unitIdx:k=>vUnitIdx(k),bestAccOf:k=>vUnitAcc(vocab(),k),vLastGet:()=>vLast,pkLimit:pkLimit,vsLimit:vsLimit,soloClaimedToday:soloClaimedToday,soloMarkToday:soloMarkToday,soloFinish:soloFinish,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio};
 if(!state.vocab)save();
 if(activeTab==="vocab")render();
 })();
