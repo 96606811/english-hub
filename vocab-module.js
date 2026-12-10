@@ -1764,7 +1764,7 @@ window.__heroCheckinHook=function(){
 /* ---------- 寒暑假挑战（限时活动 · 2026-12-10 上线） ----------
  * 玩法：挑战期内累计打卡 / 首通关卡 / 答题量（均准≥85%）/ 关键对局，领活动代币，
  *       代币可兑换限定英雄、战功、星章。数据存 heroAcct.ev，随 heroAcct 一起进 DATA_FIELDS。
- * 口径：只在本期有效——换活动自动清零计数与代币；未兑换即结束，不补发。
+ * 口径：换期不清零——往期攒下的代币、任务进度与已领奖励全部保留，可跨期继续累积与兑换；以前的积分永不清零。
  * 边界：不改变 PK 计分与解锁判定，只做加法奖励；限免 / 体验卡对局照常计入答题与对局数。 */
 const HOLIDAY_CFG=[
   {k:'winter',n:'寒假挑战',i:'寒',from:[12,1],to:[2,28],tip:'期末冲刺 + 寒假长线：每天练一点，攒代币换限定英雄'},
@@ -1816,7 +1816,7 @@ function hdAcct(sid){
   const ev=a.ev;
   if(!ev.cnt||typeof ev.cnt!=='object')ev.cnt={check:0,clear:0,ans:0,hit:0,pk:0};
   if(!ev.got||typeof ev.got!=='object')ev.got={};
-  if(ev.k!==w.key){ev.k=w.key;ev.cnt={check:0,clear:0,ans:0,hit:0,pk:0};ev.got={};ev.token=0;ev.last=''}
+  if(ev.k!==w.key){ev.k=w.key}  /* 换期不清零：往期攒下的代币、任务进度与已领记录全部保留，可跨期继续累积与兑换 */
   return ev;
 }
 function hdCur(ev,t){
@@ -1920,7 +1920,7 @@ function openHoliday(){
       '<span class="hv-cost">'+it.cost+' 代币</span><button class="vo-btn ghost" data-hvbuy="'+it.k+'"'+(ok?'':' disabled')+'>兑换</button></div>';
   }).join('');
   m.innerHTML='<div class="sheet hs-sheet"><div class="sheet-head"><h3>'+w.cfg.i+' '+w.cfg.n+' · '+w.key+'</h3></div><div class="sheet-body">'+
-    '<div class="hint">挑战期 '+hdDate(w.s)+' — '+hdDate(w.e)+'（共 '+w.total+' 天'+(w.state==='active'?('，剩 '+w.left+' 天'):('，'+w.await+' 天后开始'))+'）。任务进度与代币只在本期有效，活动结束后未兑换的代币清零、不补发；限免 / 体验卡对局照常计入答题与对局数。</div>'+
+    '<div class="hint">挑战期 '+hdDate(w.s)+' — '+hdDate(w.e)+'（共 '+w.total+' 天'+(w.state==='active'?('，剩 '+w.left+' 天'):('，'+w.await+' 天后开始'))+'）。换期不清零：往期攒下的代币与任务进度全部保留，可跨期继续累积与兑换（以前的积分不会清零）；限免 / 体验卡对局照常计入答题与对局数。</div>'+
     '<div class="hv-sum"><span>活动代币 <b class="hv-tok">'+tok+'</b></span><span>已领任务 <b>'+gotN+'/'+HOLIDAY_TASKS.length+'</b></span><span>限定英雄 <b>'+limOwn+'/2</b></span>'+(ev?'':'<span>未登录：进度需登录学生账号后记录</span>')+'</div>'+
     '<div class="vo-sub" style="margin-top:12px">▸ 挑战任务</div>'+tasks+
     '<div class="vo-sub" style="margin-top:14px">▸ 代币兑换</div><div class="hv-shop">'+shop+'</div>'+
