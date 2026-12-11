@@ -2636,10 +2636,17 @@ async function importRosterFile(file,scope){
   const fallbackCid=(scope&&scope!=='all')?scope:'';
   const me=teacherName()||'教师';
   const res={ok:0,dup:0,skip:0,lines:[]};
+  const seenSid={};
   rows.forEach(function(cells){
     const p=parseRosterCells(cells);
     if(!p)return;
     const sid=p.sid,name=p.name;
+    /* 同一份表格里同一学号出现两次：只认第一条，后面的视为重复学号 */
+    if(seenSid[sid]&&seenSid[sid]!==name){
+      res.skip++;if(res.lines.length<10)res.lines.push(name+' '+sid+'：与「'+seenSid[sid]+'」学号重复，同一学号只能一人使用');
+      return;
+    }
+    seenSid[sid]=name;
     const cid=autoClassIdBySid(sid)||fallbackCid;
     if(!cid){res.skip++;if(res.lines.length<8)res.lines.push(name+' '+sid+'：学号无法识别');return}
     if(!adminAuthed&&teacherClassIds().indexOf(cid)<0){res.skip++;if(res.lines.length<8)res.lines.push(name+' '+sid+'：不在你授权的班级');return}
@@ -2691,7 +2698,7 @@ function openEnrollModal(cid){
     const lines=String($('#enrollText').value||'').split(/\r?\n/).map(function(x){return x.trim()}).filter(Boolean);
     if(!lines.length){toast('请先粘贴学生名单');return}
     const prefixOfClass=classKeyOfName(c.name);
-    let ok=0,skip=[];
+    let ok=0,skip=[];const seenSid={};
     lines.forEach(function(line){
       const parts=line.split(/[\s,，、\t]+/).filter(Boolean);
       const si=parts.findIndex(function(p){return validStudentSid(p)||/^2[12]\d{2,4}$/.test(p)});
@@ -2699,6 +2706,8 @@ function openEnrollModal(cid){
       const sid=normalizeSid(parts[si]),name=parts.filter(function(p,i){return i!==si}).join('')||sid;
       const pref=sidClassKey(sid);
       if(prefixOfClass&&pref!==prefixOfClass){skip.push(line+'（学号不属于本班）');return}
+      if(seenSid[sid]&&seenSid[sid]!==name){skip.push(line+'（与「'+seenSid[sid]+'」学号重复）');return}
+      seenSid[sid]=name;
       const pm=ORG.members[sid],ps=state.roster[sid];
       const used=!!(pm&&pm.name&&pm.name!==name&&ps&&((ps.totalEarned||0)>0||Object.keys(ps.daily||{}).length));
       if(used){skip.push(line+'（学号已属「'+pm.name+'」，同一学号只能一人使用）');return}
