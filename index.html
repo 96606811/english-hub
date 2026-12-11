@@ -692,8 +692,8 @@ const SUMMARY=[
 
 /* ======================= 状态管理 ======================= */
 const KEY='engHub_v1';
-const DATA_FIELDS=['points','totalEarned','totalSeconds','vocabSeconds','practiceSeconds','daily','badges','redeemed','streak','longestStreak','lastCheckDate','totalCheckins','totalCorrect','totalQuestions','practiceByType','readArticles','perfect','createdAt','vocab','practiceRewarded','heroAcct'];
-function defState(){return{points:0,totalEarned:0,totalSeconds:0,vocabSeconds:0,practiceSeconds:0,daily:{},badges:[],redeemed:[],streak:0,longestStreak:0,lastCheckDate:null,totalCheckins:0,totalCorrect:0,totalQuestions:0,practiceByType:{grammar:0,cloze:0,reading:0},readArticles:[],perfect:false,createdAt:new Date().toISOString(),identity:null,roster:{},practiceRewarded:{},heroAcct:null,teacherPin:'1234',vocab:{basic:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false},adv:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false}}}}
+const DATA_FIELDS=['points','totalEarned','totalSeconds','vocabSeconds','practiceSeconds','daily','badges','redeemed','streak','longestStreak','lastCheckDate','totalCheckins','totalCorrect','totalQuestions','practiceByType','readArticles','perfect','createdAt','vocab','practiceRewarded','heroAcct','org'];
+function defState(){return{points:0,totalEarned:0,totalSeconds:0,vocabSeconds:0,practiceSeconds:0,daily:{},badges:[],redeemed:[],streak:0,longestStreak:0,lastCheckDate:null,totalCheckins:0,totalCorrect:0,totalQuestions:0,practiceByType:{grammar:0,cloze:0,reading:0},readArticles:[],perfect:false,createdAt:new Date().toISOString(),identity:null,roster:{},practiceRewarded:{},heroAcct:null,org:{},teacherPin:'1234',vocab:{basic:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false},adv:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false}}}}
 function vocabAgg(sv){ // 词汇三版本聚合（基础/进阶/课本，兼容旧扁平结构）
   const b=(sv&&sv.basic)||sv||{},a=(sv&&sv.adv)||{},k=(sv&&sv.book)||{};
   const best=Object.assign({},b.best||{},a.best||{},k.best||{});
@@ -727,6 +727,10 @@ function cloudPush(){
   _cloudTimer=setTimeout(()=>{
     const snap={identity:state.identity,updated_at:new Date().toISOString()};
     DATA_FIELDS.forEach(k=>snap[k]=state[k]);
+    /* 学校 / 地区归属随学生数据一起上报：优先本机该生的 org，其次教师后台填的学校信息 */
+    const so=state.org||{},po=orgProfile();
+    snap.org=(so&&(so.school||so.county||so.city||so.province))?so:po;
+    if(!(snap.org.school||snap.org.county||snap.org.city||snap.org.province))delete snap.org;
     const payload={sid:sid,name:(state.identity.name||''),data:snap,updated_at:snap.updated_at};
     cloudState='syncing';
     fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?on_conflict=sid',{
@@ -800,6 +804,20 @@ async function cloudPull(){
     return n;
   }catch(e){cloudState='error';return -1}
 }
+/* 补齐某学生的云端学校 / 地区归属（学生换设备登录时用，避免覆盖教师同步的信息） */
+async function hydrateOrg(sid){
+  if(!cloudReady()||!sid)return false;
+  try{
+    const res=await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?sid=eq.'+encodeURIComponent(sid)+'&select=data',{headers:cloudHeaders()});
+    if(!res.ok)return false;
+    const row=(await res.json())[0],o=row&&row.data&&row.data.org;
+    if(!o||!(o.school||o.county||o.city||o.province))return false;
+    state.org=o;
+    if(state.roster[sid])state.roster[sid].org=o;
+    try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
+    return true;
+  }catch(e){return false}
+}
 let state=load();
 let activeTab='vocab';/* 默认进入词汇闯关 */
 /* 教师登录态持久化：本机记住，不写入 state（不随云端同步/清空数据清除） */
@@ -812,7 +830,7 @@ function saveTeacherAcct(phone){try{localStorage.setItem(TEACHER_ACCT_KEY,JSON.s
    配置保存在本机（与教师账号同一机制）：班级列表、教师账号与班级授权、学生分班表。
    学生学习数据仍以云端 students 表为准，班级是教师/管理员侧的归属标签。 */
 const ORG_KEY = 'engHub_org_v1';
-function defOrg(){return{classes:[],teachers:[],studentClass:{},members:{},admin:{acct:'admin',pin:'admin888'}}}
+function defOrg(){return{classes:[],teachers:[],studentClass:{},members:{},delKeys:[],profile:{province:'',city:'',county:'',school:''},admin:{acct:'admin',pin:'admin888'}}}
 function loadOrg(){
   try{
     const raw=JSON.parse(localStorage.getItem(ORG_KEY)||'null')||{},d=defOrg();
@@ -820,6 +838,8 @@ function loadOrg(){
     raw.teachers=Array.isArray(raw.teachers)?raw.teachers:d.teachers;
     raw.studentClass=(raw.studentClass&&typeof raw.studentClass==='object')?raw.studentClass:{};
     raw.members=(raw.members&&typeof raw.members==='object')?raw.members:{};
+    raw.delKeys=Array.isArray(raw.delKeys)?raw.delKeys:[];
+    raw.profile=(raw.profile&&typeof raw.profile==='object')?raw.profile:d.profile;
     raw.admin=(raw.admin&&raw.admin.acct)?raw.admin:d.admin;
     return raw;
   }catch(e){return defOrg()}
@@ -828,6 +848,13 @@ let ORG=loadOrg();
 function saveOrg(){try{localStorage.setItem(ORG_KEY,JSON.stringify(ORG))}catch(e){}}
 function newCid(){return 'c'+Date.now().toString(36)+Math.floor(Math.random()*900+100)}
 function classById(id){return (ORG.classes||[]).find(c=>c.id===id)||null}
+/* 已删除的班级键：防止「按学号自动建班」把刚删掉的班又建回来 */
+function classKeyDeleted(key){return !!key&&(ORG.delKeys||[]).indexOf(key)>=0}
+function markClassKeyDeleted(key){if(!key)return;ORG.delKeys=ORG.delKeys||[];if(ORG.delKeys.indexOf(key)<0)ORG.delKeys.push(key)}
+function reviveClassKey(key){if(!key)return;ORG.delKeys=(ORG.delKeys||[]).filter(function(k){return k!==key})}
+/* 学校与地区：区域积分榜按学生云端数据里的 org 字段汇总 */
+function orgProfile(){const p=ORG.profile||{};return{province:String(p.province||'').trim(),city:String(p.city||'').trim(),county:String(p.county||'').trim(),school:String(p.school||'').trim()}}
+function profileLine(){const p=orgProfile(),a=[p.school,p.county,p.city,p.province].filter(Boolean);return a.length?a.join(' · '):'未设置学校与地区'}
 function className(id){const c=classById(id);return c?c.name:''}
 /* 学生所属班级：优先本机分班表，其次学生端上报的班级；不认识的班级一律视为未分班（保证可见） */
 /* 学号规则：25 级 6 位（252101 = 25 + 原 2101）；旧 4 位 21xx / 22xx 自动升级为 25 前缀 */
@@ -852,7 +879,7 @@ function classKeyOfName(nm){
 }
 /* 按班级键找回班级；不存在则直接建好（21 开头→2521班、22 开头→2522班） */
 function ensureClassByKey(key){
-  if(!key)return '';
+  if(!key||classKeyDeleted(key))return '';
   const c=(ORG.classes||[]).find(x=>classKeyOfName(x.name)===key);
   if(c)return c.id;
   const nm=key+'班';
@@ -877,6 +904,7 @@ function classLabelOf(sid){return className(classOf(sid))||'未分班'}
 /* 确保「2521班 / 2522班」存在（缺则建，旧「二21班」自动改名），返回 {c21,c22} */
 function ensurePrefixClasses(){
   const mk=function(nm,key){
+    if(classKeyDeleted(key))return null;
     let c=(ORG.classes||[]).find(function(x){return classKeyOfName(x.name)===key});
     if(!c){c={id:newCid(),name:nm};ORG.classes.push(c)}
     else if(String(c.name)!==nm)c.name=nm;
@@ -886,7 +914,9 @@ function ensurePrefixClasses(){
 }
 /* 按学号重新筛选班级：2521xx→2521班，2522xx→2522班；清理学号不匹配却挂在这两个班的误分记录 */
 function rescreenSidClasses(){
-  const cc=ensurePrefixClasses(),map={'2521':cc.c21.id,'2522':cc.c22.id};
+  const cc=ensurePrefixClasses(),map={};
+  if(cc&&cc.c21)map['2521']=cc.c21.id;
+  if(cc&&cc.c22)map['2522']=cc.c22.id;
   let n21=0,n22=0,clean=0;
   Object.keys(state.roster||{}).forEach(function(sid){
     if(badKey(sid)||String(sid).indexOf('pkroom_')===0)return;
@@ -900,7 +930,7 @@ function rescreenSidClasses(){
   Object.keys(ORG.studentClass||{}).forEach(function(sid){
     if(sidClassKey(sid))return;
     const cid=ORG.studentClass[sid];
-    if(cid===cc.c21.id||cid===cc.c22.id){delete ORG.studentClass[sid];clean++}
+    if((cc.c21&&cid===cc.c21.id)||(cc.c22&&cid===cc.c22.id)){delete ORG.studentClass[sid];clean++}
   });
   saveOrg();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
   return {n21:n21,n22:n22,clean:clean};
@@ -1196,6 +1226,7 @@ function render(){
   $('#headerSub').textContent=activeTab==='teacher'?(adminAuthed?'🛡 管理员模式':('👩‍🏫 教师模式'+(teacherAuthed?(' · '+teacherName()):''))):(state.identity?('👤 '+state.identity.name):(staffAuthed()?'👩‍🏫 教师模式':'高考英语 · 每日进阶'));
   document.querySelectorAll('#tabbar button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
   const m=$('#main');
+  if(activeTab!=='vocab')document.body.classList.remove('v-simfit','v-netfit');
   if(activeTab==='course')m.innerHTML=viewCourse();
   else if(activeTab==='checkin')m.innerHTML=viewCheckin();
   else if(activeTab==='practice')m.innerHTML=viewPractice();
@@ -2043,6 +2074,8 @@ function studentLoginTry(name,sid,pin,classId,joinCode){
   if(pcid&&sidClassKey(sid))setStudentClass(sid,pcid);
   else if(classId&&classById(classId)&&!classOf(sid))setStudentClass(sid,classId);
   if(!r.studentPin){r.studentPin=STUDENT_INITIAL_PIN;save()}
+  /* 换设备首登：把云端已登记的学校 / 地区归属拉回来，避免下次上报把它清空 */
+  if(cloudReady()&&(!state.org||!(state.org.school||state.org.county||state.org.city||state.org.province)))setTimeout(function(){hydrateOrg(sid)},300);
   if(r.studentPin===STUDENT_INITIAL_PIN){toast('登录成功，请立即修改初始密码');setTimeout(()=>openStudentPinChange(),80)}
   else toast('学生登录成功'+(upgraded?('（旧学号已升级为 '+sid+'，请通知老师）'):''));
   return true;
@@ -2064,6 +2097,7 @@ function switchStudent(name,sid,classId){
   /* 学号 25 开头：登录 / 切换即按学号锁定班级，忽略登录页下拉与旧的手动分班记录 */
   const prefCls=autoClassIdBySid(sid),prefOk=prefCls&&!!sidClassKey(sid);
   state.identity={name:name,sid:sid,class:prefOk?prefCls:((classId&&classById(classId))?classId:(classOf(sid)||prevCls||''))};
+  if(!state.org||!(state.org.school||state.org.county||state.org.city||state.org.province))state.org=orgProfile();
   // 切换学生后，练习自动切到该学生的专属题（每人不同）
   const mine=assignArticles(sid,today());
   practiceState.articleId=mine.length?mine[0].id:null;
@@ -2142,6 +2176,187 @@ function classRankHTML(){
   h+='</div></div>';
   return h;
 }
+/* ===== 班级面板：点班级，直接看该班学生与积分 ===== */
+function classPanelList(cid){
+  return roleStudents().filter(function(o){return classOf(o.sid)===cid}).map(function(o){
+    return{sid:o.sid,name:(o.s.identity&&o.s.identity.name)||'未命名',s:o.s};
+  }).sort(function(a,b){return (b.s.points||0)-(a.s.points||0)});
+}
+function openClassPanel(cid){
+  if(!staffAuthed())return;
+  const c=classById(cid);if(!c)return;
+  const list=classPanelList(cid),ts=today();
+  const total=list.reduce(function(n,x){return n+(x.s.points||0)},0);
+  const avg=list.length?Math.round(total/list.length):0;
+  const q=list.reduce(function(n,x){return n+(x.s.totalQuestions||0)},0);
+  const cq=list.reduce(function(n,x){return n+(x.s.totalCorrect||0)},0);
+  const acc=q?Math.round(cq/q*100):0;
+  const hot=list.filter(function(x){return ((((x.s.daily||{})[ts]||{}).checked||[]).length)>0}).length;
+  const m=$('#modal');
+  let h='<div class="sheet"><div class="sheet-head"><h3>🏷 '+esc(c.name)+' · 学生与积分</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body" style="max-height:70vh;overflow:auto">';
+  h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><span class="badge">'+list.length+' 人</span><span class="badge g">总积分 '+total+'</span><span class="badge">人均 '+avg+'</span><span class="badge">练习正确率 '+acc+'%</span><span class="badge'+(hot?' g':'')+'">今日打卡 '+hot+' 人</span></div>';
+  if(!list.length){
+    h+='<div class="hint">该班暂无学生。学生用「姓名 + 学号 + 初始密码 985211」登录后会自动归入对应班级。</div>';
+  }else{
+    list.forEach(function(x,i){
+      const id=x.s.identity||{};
+      const pct=x.s.totalQuestions?Math.round((x.s.totalCorrect||0)/x.s.totalQuestions*100):0;
+      const days=Object.keys(x.s.daily||{}).filter(function(k){return ((x.s.daily[k]||{}).checked||[]).length}).length;
+      const done=((((x.s.daily||{})[ts]||{}).checked||[]).length)>0;
+      h+='<div class="org-row"><div style="width:26px;text-align:center;font-weight:700;color:var(--muted)">'+(i+1)+'</div><div style="flex:1;min-width:0"><b>'+esc(x.name)+'</b> <span class="muted" style="font-size:11px">'+esc(x.sid)+'</span><div class="hint" style="font-size:11px;margin-top:2px">练习 '+pct+'% · 打卡 '+days+' 天 · '+(done?'今日已打卡':'今日未打卡')+'</div></div><div style="display:flex;align-items:center;gap:8px"><b style="color:var(--primary)">'+(x.s.points||0)+'⭐</b><button class="btn ghost sm" data-cpstu="'+esc(x.sid)+'" style="padding:2px 8px">👁 查看</button></div></div>';
+    });
+  }
+  h+='<div class="row" style="gap:6px;margin-top:12px"><button class="btn primary sm" id="cpRank" style="flex:1">🏆 区域积分排名</button><button class="btn ghost sm" id="cpClose" style="flex:1">关闭</button></div>';
+  h+='</div></div>';
+  m.innerHTML=h;m.classList.remove('hidden');
+  $('#closeModal').onclick=closeModal;if($('#cpClose'))$('#cpClose').onclick=closeModal;
+  if($('#cpRank'))$('#cpRank').onclick=function(){openRankModal('school')};
+  Array.prototype.forEach.call(m.querySelectorAll('[data-cpstu]'),function(b){b.onclick=function(){openStudentDetail(b.dataset.cpstu)}});
+}
+
+/* ===== 区域积分榜：学校 / 县 / 市 / 省 / 全国 ===== */
+let _rankRows=null,_rankAt=0,_rankKind='stu';
+async function rankRowsLoad(force){
+  if(!force&&_rankRows&&(Date.now()-_rankAt)<45000)return _rankRows;
+  const map={},prof=orgProfile();
+  Object.keys(state.roster||{}).forEach(function(sid){
+    if(badKey(sid)||sid.indexOf('pkroom_')===0)return;
+    const s=state.roster[sid];if(!s||!s.identity)return;
+    const o=(s.org&&s.org.school)?s.org:prof;
+    map[sid]={sid:sid,name:s.identity.name||'未命名',points:+s.points||0,org:o,cls:classLabelOf(sid)};
+  });
+  if(cloudReady()){
+    try{
+      const res=await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?select=sid,name,data,updated_at',{headers:cloudHeaders()});
+      if(res.ok){
+        const arr=await res.json();
+        (arr||[]).forEach(function(r){
+          const sid=r.sid;if(!sid||badKey(sid)||String(sid).indexOf('pkroom_')===0)return;
+          const d=r.data||{},o=d.org||{};
+          const has=o&&(o.school||o.county||o.city||o.province);
+          const cid=(d.identity&&d.identity.class)||'';
+          map[sid]={sid:sid,name:r.name||(d.identity&&d.identity.name)||'未命名',points:+d.points||0,org:has?o:prof,cls:className(cid)||(map[sid]?map[sid].cls:'')};
+        });
+        cloudState='on';
+      }
+    }catch(e){cloudState='error'}
+  }
+  _rankRows=Object.keys(map).map(function(k){return map[k]});
+  _rankAt=Date.now();
+  return _rankRows;
+}
+function rankScopeList(rows,scope){
+  const p=orgProfile();
+  const same=function(a,b){return !!a&&String(a)===String(b)};
+  return rows.filter(function(r){
+    const o=r.org||{};
+    if(scope==='school')return p.school?(same(o.school,p.school)||!o.school):true;
+    if(scope==='county')return same(o.county,p.county);
+    if(scope==='city')return same(o.city,p.city);
+    if(scope==='province')return same(o.province,p.province);
+    return true;
+  });
+}
+function rankGroups(list){
+  const g={};
+  list.forEach(function(r){
+    const k=(r.org&&r.org.school)||'（未填写学校）';
+    if(!g[k])g[k]={school:k,n:0,pts:0};
+    g[k].n++;g[k].pts+=r.points||0;
+  });
+  return Object.keys(g).map(function(k){return g[k]}).sort(function(a,b){return b.pts-a.pts});
+}
+async function openRankModal(scope,kind){
+  scope=scope||'school';if(kind)_rankKind=kind;
+  const m=$('#modal');
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>🏆 积分排名</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint">正在读取云端积分，请稍候…</div></div></div>';
+  m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
+  let rows=[];
+  try{rows=await rankRowsLoad(true)}catch(e){rows=[]}
+  const p=orgProfile();
+  const labels={school:'学校',county:'县 / 区',city:'市',province:'省',nation:'全国'};
+  const names={school:p.school||'未填写学校',county:p.county||'未填写县/区',city:p.city||'未填写市',province:p.province||'未填写省',nation:'全国'};
+  const list=rankScopeList(rows,scope);
+  let body='';
+  body+='<div class="hint" style="margin-bottom:8px">范围：<b>'+esc(names[scope])+'</b> · 共 <b>'+list.length+'</b> 名学生'+(cloudReady()?'（云端实时）':'（本机数据）')+'</div>';
+  body+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">';
+  ['school','county','city','province','nation'].forEach(function(k){
+    body+='<button class="cls-chip'+((k===scope)?' on':'')+'" data-rankscope="'+k+'">'+labels[k]+'</button>';
+  });
+  body+='<span style="flex:1"></span><button class="cls-chip'+(_rankKind==='stu'?' on':'')+'" data-rankkind="stu">学生</button><button class="cls-chip'+(_rankKind==='school'?' on':'')+'" data-rankkind="school">学校</button></div>';
+  if(!list.length){
+    body+='<div class="hint">该范围内暂无积分数据。'+(scope!=='nation'&&!names[scope].replace('未填写','')?'请先在「🏫 学校与地区」里填写学校与地区。':'')+'</div>';
+  }else if(_rankKind==='school'){
+    const gs=rankGroups(list);
+    gs.forEach(function(g,i){
+      body+='<div class="org-row"><div style="width:26px;text-align:center;font-weight:700;color:var(--muted)">'+(i+1)+'</div><div style="flex:1;min-width:0"><b>'+esc(g.school)+'</b><div class="hint" style="font-size:11px;margin-top:2px">'+g.n+' 名学生 · 人均 '+Math.round(g.pts/g.n)+'</div></div><b style="color:var(--primary)">'+g.pts+'⭐</b></div>';
+    });
+  }else{
+    list.sort(function(a,b){return (b.points||0)-(a.points||0)});
+    const mine=state.identity&&state.identity.sid;
+    list.slice(0,30).forEach(function(r,i){
+      const me=r.sid===mine;
+      body+='<div class="org-row"'+(me?' style="background:var(--soft);border-radius:8px"':'')+'><div style="width:26px;text-align:center;font-weight:700;color:var(--muted)">'+(i+1)+'</div><div style="flex:1;min-width:0"><b>'+esc(r.name)+(me?'（我）':'')+'</b> <span class="muted" style="font-size:11px">'+esc(r.sid)+'</span><div class="hint" style="font-size:11px;margin-top:2px">'+esc(r.cls||'未分班')+(r.org&&r.org.school?(' · '+esc(r.org.school)):'')+'</div></div><b style="color:var(--primary)">'+(r.points||0)+'⭐</b></div>';
+    });
+    if(list.length>30)body+='<div class="hint" style="margin-top:6px">仅显示前 30 名（共 '+list.length+' 人）。</div>';
+    if(mine){
+      let idx=-1;list.forEach(function(r,i){if(r.sid===mine)idx=i});
+      if(idx>=0)body+='<div class="hint" style="margin-top:8px">我在该范围排名：<b>'+(idx+1)+' / '+list.length+'</b> · 积分 <b>'+(list[idx].points||0)+'</b></div>';
+    }
+  }
+  body+='<div class="hint" style="margin-top:10px;font-size:11px">排名按云端所有学生的当前积分统计；县 / 市 / 省 / 全国按各校在「🏫 学校与地区」填写的归属归组，其他学校未使用本平台时名单与本校相同。</div>';
+  body+='<div class="row" style="gap:6px;margin-top:10px"><button class="btn ghost sm" id="rankReload" style="flex:1">🔄 重新拉取</button><button class="btn ghost sm" id="rankClose" style="flex:1">关闭</button></div>';
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>🏆 积分排名</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body" style="max-height:72vh;overflow:auto">'+body+'</div></div>';
+  $('#closeModal').onclick=closeModal;$('#rankClose').onclick=closeModal;
+  $('#rankReload').onclick=function(){_rankRows=null;openRankModal(scope)};
+  Array.prototype.forEach.call(m.querySelectorAll('[data-rankscope]'),function(b){b.onclick=function(){openRankModal(b.dataset.rankscope)}});
+  Array.prototype.forEach.call(m.querySelectorAll('[data-rankkind]'),function(b){b.onclick=function(){openRankModal(scope,b.dataset.rankkind)}});
+}
+
+/* ===== 教师后台：学校与地区 ===== */
+function schoolProfileHTML(){
+  if(!staffAuthed())return '';
+  const p=orgProfile();
+  const inp=function(id,ph,v){
+    return '<input id="'+id+'" placeholder="'+ph+'" value="'+esc(v||'')+'" style="flex:1;min-width:118px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px">';
+  };
+  let h='<div class="card"><div class="section-title">🏫 学校与地区 <span class="tag">区域积分榜</span></div>';
+  h+='<div class="hint" style="margin-bottom:8px">填写本校归属后点「⬆️ 同步到云端」，每名学生的云端记录会带上学校 / 县 / 市 / 省，才能统计跨校、跨地区的积分排名。学生自己登录时也会自动沿用这些归属。</div>';
+  h+='<div class="row" style="gap:6px;flex-wrap:wrap">'+inp('pfProvince','省 / 自治区（如 湖南省）',p.province)+inp('pfCity','市（如 长沙市）',p.city)+inp('pfCounty','县 / 区（如 岳麓区）',p.county)+inp('pfSchool','学校（如 第一中学）',p.school)+'</div>';
+  h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn primary sm" id="pfSave">保存</button><button class="btn ghost sm" id="pfSync">⬆️ 同步到云端</button><button class="btn ghost sm" data-rank="school">🏫 学校</button><button class="btn ghost sm" data-rank="county">县/区</button><button class="btn ghost sm" data-rank="city">市</button><button class="btn ghost sm" data-rank="province">省</button><button class="btn ghost sm" data-rank="nation">全国</button></div>';
+  h+='<div class="hint" style="margin-top:8px;font-size:11px">当前：<b>'+esc(profileLine())+'</b> · 点右侧按钮直接查看对应范围的积分排名</div></div>';
+  return h;
+}
+function saveProfileFromDOM(){
+  const g=function(id){const el=$('#'+id);return el?el.value.trim():''};
+  ORG.profile={province:g('pfProvince'),city:g('pfCity'),county:g('pfCounty'),school:g('pfSchool')};
+  saveOrg();_rankRows=null;render();toast('已保存学校与地区：'+(profileLine()==='未设置学校与地区'?'（仍为空）':profileLine()));
+}
+async function syncSchoolCloud(){
+  if(!staffAuthed())return;
+  const p=orgProfile();
+  if(!p.school&&!p.county&&!p.city&&!p.province){toast('请先填写学校与地区');return}
+  if(!cloudReady()){toast('云端未配置，暂时只能统计本机数据');return}
+  const list=roleStudents().filter(function(o){return o.s&&o.s.identity}).map(function(o){return o.sid});
+  if(!list.length){toast('当前没有可同步的学生');return}
+  await cloudPull();
+  let ok=0,fail=0;
+  for(let i=0;i<list.length;i++){
+    const sid=list[i],s=state.roster[sid];if(!s)continue;
+    const ts=new Date().toISOString();
+    const snap=Object.assign({},s,{org:p,updated_at:ts});
+    try{
+      const res=await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?on_conflict=sid',{method:'POST',headers:cloudHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({sid:sid,name:(s.identity&&s.identity.name)||'',data:snap,updated_at:ts})});
+      if(res.ok)ok++;else fail++;
+    }catch(e){fail++}
+  }
+  list.forEach(function(sid){if(state.roster[sid])state.roster[sid].org=p});
+  if(state.identity)state.org=p;
+  try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
+  _rankRows=null;
+  toast('已同步 '+ok+' 名学生的学校信息'+(fail?('，失败 '+fail+' 名'):''));
+  render();
+}
 function rosterRows(){
   const all=visibleRoster();
   const nameCnt={};all.forEach(s=>{const n=(s.identity&&s.identity.name)||'';if(n)nameCnt[n]=(nameCnt[n]||0)+1});
@@ -2193,6 +2408,7 @@ function viewTeacher(){
   h+='<div class="card stat-card"><div class="stat-num">'+library().length+'</div><div class="stat-unit">资料库文章数</div></div>';
   h+='</div>';
   h+=classRankHTML();
+  h+=schoolProfileHTML();
   h+=weekSummaryHTML();
   h+='<div class="card"><div class="row" style="margin-bottom:10px"><div class="section-title" style="margin:0">📋 学生列表</div><div class="hint" style="font-size:11px;margin-top:2px">点任意学生行或「👁 查看」即可查看该生积分明细、词汇/练习/阅读进度与记录；行内 ✏️ 改学号 / 🗑 删除</div><div style="display:flex;gap:4px"><button class="sort-btn" data-sort="points">积分↓</button><button class="sort-btn" data-sort="correct">练习正确率↓</button><button class="sort-btn" data-sort="vocab">词汇正确率↓</button><button class="sort-btn" data-sort="checkin">打卡↓</button></div></div>';
   h+='<input id="teacherSearch" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13px;margin-bottom:10px" placeholder="🔍 搜索姓名 / 学号 / 班级" value="'+esc(teacherQuery)+'">';
@@ -2454,10 +2670,11 @@ function orgManageHTML(){
   h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0 6px"><input id="newClassName" placeholder="如 2521班" style="flex:1;min-width:130px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><button class="btn primary sm" id="addClassBtn">＋ 新建班级</button><button class="btn ghost sm" id="autoClassBtn">⚡ 建2521/2522班</button><button class="btn ghost sm" id="sid25Btn">🚀 学号升级为25前缀</button><button class="btn ghost sm" id="rescreenClassBtn">🔄 重新筛选班级</button></div>';
   h+='<div class="hint" style="margin-bottom:10px;font-size:11px">归班规则（强制）：学号 <b>2521</b> 开头一律归「2521班」，<b>2522</b> 开头归「2522班」，登录即生效，手动分班表与旧班级记录都不再覆盖。旧学号（2101 等）会自动升级为 252101；点「🚀 学号升级为25前缀」可一次性把本机与云端的旧学号全部改成新学号并保留历史数据。</div>';
   if(!ORG.classes.length)h+='<div class="hint" style="margin-bottom:8px">还没有班级。新建后可用「批量分班」按学号前缀一次性归班。</div>';
+  if((ORG.delKeys||[]).length)h+='<div class="hint" style="margin-bottom:8px;font-size:11px">已删除的班级键：<b>'+esc(ORG.delKeys.join('、'))+'</b>（需要恢复时，用同名班级「＋ 新建班级」即可，如 2521班）。</div>';
   ORG.classes.forEach(c=>{
     const n=base.filter(o=>classOf(o.sid)===c.id).length;
     const ts=(ORG.teachers||[]).filter(t=>classesForTeacher(t).indexOf(c.id)>=0).map(t=>t.name||t.phone).join('、');
-    h+='<div class="org-row"><div style="flex:1;min-width:0"><b>'+esc(c.name)+'</b><div class="hint" style="font-size:11px">'+n+' 人 · '+(ts?('教师：'+esc(ts)):'未分配教师')+'</div></div><button class="btn ghost sm" data-renclass="'+esc(c.id)+'">改名</button><button class="btn ghost sm" data-batchclass="'+esc(c.id)+'">批量分班</button><button class="btn ghost sm" data-delclass="'+esc(c.id)+'" style="color:var(--accent)">删除</button></div>';
+    h+='<div class="org-row"><div style="flex:1;min-width:0"><b>'+esc(c.name)+'</b><div class="hint" style="font-size:11px">'+n+' 人 · '+(ts?('教师：'+esc(ts)):'未分配教师')+'</div></div><button class="btn ghost sm" data-classview="'+esc(c.id)+'">👥 学生与积分</button><button class="btn ghost sm" data-renclass="'+esc(c.id)+'">改名</button><button class="btn ghost sm" data-batchclass="'+esc(c.id)+'">批量分班</button><button class="btn ghost sm" data-delclass="'+esc(c.id)+'" style="color:var(--accent)">删除</button></div>';
   });
   h+='<div class="section-title" style="font-size:13px;margin-top:12px">👩‍🏫 教师账号 <span class="tag">'+ORG.teachers.length+' 位</span></div>';
   h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0 10px"><input id="newTPhone" type="tel" inputmode="numeric" maxlength="11" placeholder="手机号" style="flex:1;min-width:110px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><input id="newTName" placeholder="姓名" style="flex:1;min-width:80px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><input id="newTPin" type="password" inputmode="numeric" maxlength="12" placeholder="初始密码" style="flex:1;min-width:90px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><button class="btn primary sm" id="addTeacherBtn">＋ 添加教师</button></div>';
@@ -2477,7 +2694,7 @@ function autoCreatePrefixClasses(){
   want.forEach(function(pair){
     const nm=pair[0],pre=pair[1];
     const has=(ORG.classes||[]).some(function(c){return classKeyOfName(c.name)===pre});
-    if(!has){ORG.classes.push({id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:nm});added.push(nm)}
+    if(!has){reviveClassKey(pre);ORG.classes.push({id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:nm});added.push(nm)}
   });
   const rs=rescreenSidClasses();render();
   toast((added.length?('已创建 '+added.join('、')+'；'):'2521班 / 2522班 已存在；')+'已按学号重新筛选：2521 开头 '+rs.n21+' 人、2522 开头 '+rs.n22+' 人已归班'+(rs.clean?('，清理误分 '+rs.clean+' 人'):''));
@@ -2499,7 +2716,7 @@ function openRenameClassModal(cid){
   m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
   $('#renClassSave').onclick=()=>{
     const v=$('#renClassName').value.trim();if(!v){toast('班级名称不能为空');return}
-    c.name=v;saveOrg();closeModal();render();toast('班级已改名');
+    reviveClassKey(classKeyOfName(v));c.name=v;saveOrg();closeModal();render();toast('班级已改名');
   };
 }
 function openTeacherPinReset(phone){
@@ -2975,13 +3192,20 @@ $('#main').addEventListener('click',e=>{
   const vact=e.target.closest('[data-vact]');
   if(vact){vocabAction(vact);return}
   const cf=e.target.closest('[data-classfilter]');
-  if(cf){classFilter=cf.dataset.classfilter;render();window.scrollTo(0,0);return}
+  if(cf){const fid=cf.dataset.classfilter;classFilter=fid;render();window.scrollTo(0,0);if(fid&&fid!=='all'&&fid!=='none'&&classById(fid))openClassPanel(fid);return}
+  const cv=e.target.closest('[data-classview]');
+  if(cv){openClassPanel(cv.dataset.classview);return}
+  if(e.target.id==='pfSave'){saveProfileFromDOM();return}
+  if(e.target.id==='pfSync'){syncSchoolCloud();return}
+  const rk=e.target.closest('[data-rank]');
+  if(rk){openRankModal(rk.dataset.rank);return}
   const tcl=e.target.closest('[data-tclass]');
   if(tcl){const pr=String(tcl.dataset.tclass).split('|'),t=(ORG.teachers||[]).find(x=>x.phone===pr[0]);if(t){if(!Array.isArray(t.classes))t.classes=[];const i=t.classes.indexOf(pr[1]);if(i>=0)t.classes.splice(i,1);else t.classes.push(pr[1]);saveOrg();render();}return}
   if(e.target.id==='addClassBtn'){
     if(!adminAuthed)return;
     const v=$('#newClassName').value.trim();if(!v){toast('请输入班级名称');return}
     if(ORG.classes.some(c=>c.name===v)){toast('该班级已存在');return}
+    reviveClassKey(classKeyOfName(v));
     ORG.classes.push({id:newCid(),name:v});saveOrg();render();toast('已新建班级：'+v);return;
   }
   const rc=e.target.closest('[data-renclass]');
@@ -2992,10 +3216,13 @@ $('#main').addEventListener('click',e=>{
     const c=classById(dc.dataset.delclass);if(!c)return;
     if(!confirm('确定删除班级「'+c.name+'」吗？该班学生会回到未分班，学习数据不受影响。'))return;
     ORG.classes=ORG.classes.filter(x=>x.id!==c.id);
+    markClassKeyDeleted(classKeyOfName(c.name));
     Object.keys(ORG.studentClass).forEach(sid=>{if(ORG.studentClass[sid]===c.id)delete ORG.studentClass[sid]});
+    Object.keys(ORG.members||{}).forEach(sid=>{const m=ORG.members[sid];if(m&&m.cid===c.id)m.cid=''});
     (ORG.teachers||[]).forEach(t=>{if(Array.isArray(t.classes))t.classes=t.classes.filter(x=>x!==c.id)});
     if(classFilter===c.id)classFilter='all';
-    saveOrg();syncRosterIdentityClass();render();toast('班级已删除');return;
+    saveOrg();syncRosterIdentityClass();render();
+    toast('已删除「'+c.name+'」：该班学生回到未分班，系统不会再自动建回这个班');return;
   }
   const bc=e.target.closest('[data-batchclass]');
   if(bc){openBatchClassModal(bc.dataset.batchclass);return}
@@ -3163,6 +3390,6 @@ render();
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261211j"></script>
+<script src="vocab-module.js?v=20261211l"></script>
 </body>
 </html>
