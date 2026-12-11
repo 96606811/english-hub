@@ -194,6 +194,18 @@ img,svg{-webkit-user-drag:none}
 .rk-n{font-size:26px;font-weight:800;color:var(--primary);line-height:1.15}
 .rk-l{font-size:12px;font-weight:700;margin-top:2px}
 .rk-s{font-size:11px;color:var(--muted)}
+.rk-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 6px}
+@media(max-width:420px){.rk-grid{grid-template-columns:repeat(2,1fr)}}
+.rk-box{background:var(--soft);border-radius:12px;padding:9px 7px;text-align:center;min-width:0;cursor:pointer;border:1px solid transparent;transition:.16s}
+.rk-box:hover{border-color:var(--primary)}
+.rk-box.hot{background:linear-gradient(135deg,#eef2ff,#e0e7ff);border-color:#c7d2fe}
+.rk-box .rk-n{font-size:22px}
+.rk-box .rk-s{font-size:10.5px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mr-bar{display:flex;gap:8px;align-items:center;background:var(--soft);border-radius:10px;padding:9px 10px;margin:6px 0}
+.mr-bar .mr-n{font-size:22px;font-weight:800;color:var(--primary);line-height:1}
+.mr-bar .mr-t{flex:1;min-width:0;font-size:12px}
+.rw-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.rw-chip{background:var(--soft);border-radius:999px;padding:3px 9px;font-size:11.5px;font-weight:600}
 .lp-brand{display:flex;align-items:center;gap:12px;margin-bottom:14px}
 .lp-logo{width:46px;height:46px;border-radius:13px;background:linear-gradient(135deg,#4f46e5,#6d63f3);color:#fff;font-size:24px;font-weight:800;display:flex;align-items:center;justify-content:center}
 .lp-title{font-size:20px;font-weight:800;color:#1f2937}
@@ -854,6 +866,14 @@ function markClassKeyDeleted(key){if(!key)return;ORG.delKeys=ORG.delKeys||[];if(
 function reviveClassKey(key){if(!key)return;ORG.delKeys=(ORG.delKeys||[]).filter(function(k){return k!==key})}
 /* 学校与地区：区域积分榜按学生云端数据里的 org 字段汇总 */
 function orgProfile(){const p=ORG.profile||{};return{province:String(p.province||'').trim(),city:String(p.city||'').trim(),county:String(p.county||'').trim(),school:String(p.school||'').trim()}}
+/* 当前使用者自己的学校 / 地区归属：学生端用自己云端带回来的 state.org，教师端用后台填写的 ORG.profile */
+function myOrg(){
+  const o=(state.org&&typeof state.org==='object')?state.org:{};
+  if(o.school||o.county||o.city||o.province){
+    return {province:String(o.province||'').trim(),city:String(o.city||'').trim(),county:String(o.county||'').trim(),school:String(o.school||'').trim()};
+  }
+  return orgProfile();
+}
 function profileLine(){const p=orgProfile(),a=[p.school,p.county,p.city,p.province].filter(Boolean);return a.length?a.join(' · '):'未设置学校与地区'}
 function className(id){const c=classById(id);return c?c.name:''}
 /* 学生所属班级：优先本机分班表，其次学生端上报的班级；不认识的班级一律视为未分班（保证可见） */
@@ -1321,6 +1341,7 @@ function render(){
   else if(activeTab==='teacher'){m.innerHTML=viewTeacher();if(staffAuthed()&&cloudReady()&&!window._autoPulled){window._autoPulled=true;cloudPull().then(n=>{if(n>=0)render()})}}
   else if(activeTab==='vocab')m.innerHTML=viewVocab();
   else m.innerHTML=viewPoints();
+  if(activeTab==='points'&&!staffAuthed()&&state.identity)setTimeout(function(){try{paintMyRankBoard()}catch(e){}},0);
 }
 
 function viewCourse(){
@@ -1745,9 +1766,119 @@ function rankSectionHTML(){
   }
   return h;
 }
+/* ===== 学生端：我在各范围的排名（班级 / 学校 / 县 / 市 / 省 / 全国） ===== */
+function myRankBoardHTML(){
+  if(!state.identity)return '<div class="card"><div class="section-title">🏆 我的排名</div><div class="hint">登录学生身份后，这里会显示你在<b>班级 / 学校 / 县区 / 市 / 省 / 全国</b>的名次、积分，以及和第一名的差距。</div></div>';
+  return '<div class="card" id="myRankCard"><div class="section-title">🏆 我的排名 <span class="tag">班级 · 学校 · 县 · 市 · 省 · 全国</span></div>'
+    +'<div id="myRankBody"><div class="hint">正在统计你在各范围的名次…</div></div>'
+    +'<div class="hint" style="font-size:11px;margin-top:6px">点任意格子可看该范围完整榜单（前 30 名 + 我在第几）。名次按云端所有学生的当前积分统计，云端未配置时用本机数据。</div></div>';
+}
+async function paintMyRankBoard(){
+  const sid=(state.identity&&state.identity.sid)||'';
+  if(!sid)return;
+  const box0=$('#myRankBody');if(!box0)return;
+  let rows=[];
+  try{rows=await rankRowsLoad(false)}catch(e){rows=[]}
+  if(cloudReady()&&!rows.some(function(r){return r.sid===sid})){
+    try{rows=await rankRowsLoad(true)}catch(e){}
+  }
+  const box=$('#myRankBody');if(!box)return;
+  const org=myOrg(),cid=classOf(sid)||'';
+  const order=[
+    ['class','班级',className(cid)||classLabelOf(sid)||'未分班'],
+    ['school','学校',org.school||'未填写学校'],
+    ['county','县/区',org.county||'未填写县/区'],
+    ['city','市',org.city||'未填写市'],
+    ['province','省',org.province||'未填写省'],
+    ['nation','全国','全国']
+  ];
+  const myPts=state.points||0;
+  let h='<div class="rk-grid">';
+  order.forEach(function(it){
+    const list=rankScopeList(rows,it[0],org,cid).sort(function(a,b){return (b.points||0)-(a.points||0)});
+    let idx=-1;list.forEach(function(r,i){if(r.sid===sid)idx=i});
+    const mine=idx>=0?list[idx]:null;
+    const pts=mine?(mine.points||0):myPts;
+    const top=list.length?(list[0].points||0):0;
+    const gap=mine&&idx>0?(top-pts):0;
+    h+='<div class="rk-box'+(it[0]==='class'?' hot':'')+'" data-myrankscope="'+it[0]+'">'
+      +'<div class="rk-n">'+(idx>=0?(idx+1):'—')+'</div>'
+      +'<div class="rk-l">'+it[1]+'</div>'
+      +'<div class="rk-s" title="'+esc(it[2])+'">'+esc(it[2])+'</div>'
+      +'<div class="rk-s">'+(list.length?('共 '+list.length+' 人 · '+pts+'⭐'+(gap>0?(' · 差 '+gap):'')):'暂无数据')+'</div></div>';
+  });
+  h+='</div>';
+  h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:2px">'
+    +'<button class="btn primary sm" id="myRankOpen" style="flex:1">🏆 查看完整榜单</button>'
+    +'<button class="btn ghost sm" id="myRankRefresh">🔄 刷新名次</button></div>';
+  const clsList=rankScopeList(rows,'class',org,cid);
+  if(clsList.length){
+    const sorted=clsList.slice().sort(function(a,b){return (b.points||0)-(a.points||0)});
+    let i2=-1;sorted.forEach(function(r,i){if(r.sid===sid)i2=i});
+    if(i2>=0&&sorted.length>1){
+      const up=sorted[i2-1],down=sorted[i2+1];
+      h+='<div class="mr-bar"><div class="mr-n">'+(i2+1)+'</div><div class="mr-t">班内第 <b>'+(i2+1)+'</b> / '+sorted.length+' 名'
+        +(up?(' · 距前一名 <b>'+(up.points-(sorted[i2].points||0))+'</b> 分（'+esc(up.name)+'）'):' · 已是班内第一 🎉')
+        +(down?('<br><span class="muted">领先后一名 '+(sorted[i2].points-(down.points||0))+' 分（'+esc(down.name)+'）</span>'):'')+'</div></div>';
+    }
+  }
+  box.innerHTML=h;
+  if($('#myRankOpen'))$('#myRankOpen').onclick=function(){openRankModal('class')};
+  if($('#myRankRefresh'))$('#myRankRefresh').onclick=function(){_rankRows=null;paintMyRankBoard()};
+  Array.prototype.forEach.call(box.querySelectorAll('[data-myrankscope]'),function(b){b.onclick=function(){openRankModal(b.dataset.myrankscope)}});
+}
+
+/* ===== 学生端：我的奖励与荣誉（勋章 / 兑换 / 英雄 / 战功 / 奖牌 / 积分构成） ===== */
+function myRewardHTML(){
+  if(!state.identity)return '';
+  const days=Object.keys(state.daily||{});
+  const checkDays=days.filter(function(k){return (((state.daily[k]||{}).checked||[]).length)>0}).length;
+  const badges=state.badges||[],red=state.redeemed||[];
+  const va=vocabAgg(state.vocab);
+  const mb=(state.vocab&&state.vocab.basic&&state.vocab.basic.medals)||{},ma=(state.vocab&&state.vocab.adv&&state.vocab.adv.medals)||{};
+  const medalN=function(m){return (m.S||0)+(m.A||0)+(m.B||0)+(m.C||0)};
+  const vd=(typeof window!=='undefined'&&window._vdbg)?window._vdbg:null;
+  let heroOwned=0,heroAll=0,coin=0,stars=0;
+  try{
+    if(vd&&vd.heroAcct){const a=vd.heroAcct();heroOwned=Object.keys(a.owned||{}).filter(function(k){return a.owned[k]}).length;coin=a.coin||0;stars=a.stars||0}
+    if(vd&&vd.HEROES)heroAll=vd.HEROES.length;
+  }catch(e){}
+  /* 积分构成（与教师端口径一致） */
+  const ck=days.reduce(function(n,k){return n+(((state.daily[k]||{}).checked||[]).length||0)*5},0)+days.filter(function(k){return (state.daily[k]||{}).bonus}).length*10;
+  const pr=Object.keys(state.practiceRewarded||{}).reduce(function(n,k){return n+(state.practiceRewarded[k]==='P'?15:10)},0);
+  const VP={S:15,A:10,B:8};
+  const vg=Object.keys(va.best||{}).reduce(function(n,k){return n+(VP[va.best[k]]||0)},0);
+  const bd=badges.reduce(function(n,id){const b=BADGES.filter(function(x){return x.id===id})[0];return n+(b?b.p:0)},0);
+  const rd=red.reduce(function(n,id){const r=REWARDS.filter(function(x){return x.id===id})[0];return n+(r?r.cost:0)},0);
+  let h='<div class="card"><div class="section-title">🎁 我的奖励与荣誉 <span class="tag">实时</span></div>';
+  h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">'
+    +'<span class="badge g">积分 '+myPtsFmt(state.points)+'⭐</span>'
+    +'<span class="badge">累计获得 '+myPtsFmt(state.totalEarned)+'</span>'
+    +'<span class="badge">勋章 '+badges.length+'/'+BADGES.length+'</span>'
+    +'<span class="badge">奖励 '+red.length+'/'+REWARDS.length+'</span>'
+    +'<span class="badge">打卡 '+checkDays+' 天</span>'
+    +'<span class="badge">连续 '+state.streak+' 天</span>'
+    +'</div>';
+  h+='<table class="sum-table"><tr><th>积分来源</th><th>获得</th></tr>'
+    +'<tr><td>📖 阅读打卡</td><td>+'+ck+'</td></tr>'
+    +'<tr><td>✍️ 练习通过 / 满分</td><td>+'+pr+'</td></tr>'
+    +'<tr><td>🎯 词汇通关（S+15 / A+10 / B+8）</td><td>+'+vg+'</td></tr>'
+    +'<tr><td>🏅 勋章</td><td>+'+bd+'</td></tr>'
+    +'<tr><td>🧾 兑换扣除</td><td style="color:var(--accent)">-'+(rd||0)+'</td></tr>'
+    +'<tr><td><b>当前可用</b></td><td><b>'+myPtsFmt(state.points)+'⭐</b></td></tr></table>';
+  h+='<div class="hint" style="font-size:11px;margin-top:6px">积分明细口径与教师端一致；词汇奖牌：基础 S/A/B/C '+medalN(mb)+' 枚 · 进阶 '+medalN(ma)+' 枚 · 战功 '+coin+' · 星章 '+stars+(heroAll?(' · 英雄 '+heroOwned+'/'+heroAll):'')+'</div>';
+  const gotBadges=badges.map(function(id){const b=BADGES.filter(function(x){return x.id===id})[0];return b?(b.ic+' '+b.n):''}).filter(Boolean);
+  const gotRewards=red.map(function(id){const r=REWARDS.filter(function(x){return x.id===id})[0];return r?(r.ic+' '+r.n):''}).filter(Boolean);
+  if(gotBadges.length)h+='<div style="font-size:12px;font-weight:700;margin-top:8px">🏅 已获勋章</div><div class="rw-chips">'+gotBadges.map(function(t){return '<span class="rw-chip">'+esc(t)+'</span>'}).join('')+'</div>';
+  if(gotRewards.length)h+='<div style="font-size:12px;font-weight:700;margin-top:8px">🎁 已兑换奖励</div><div class="rw-chips">'+gotRewards.map(function(t){return '<span class="rw-chip">'+esc(t)+'</span>'}).join('')+'</div>';
+  if(!gotBadges.length&&!gotRewards.length)h+='<div class="hint" style="margin-top:6px">还没有获得勋章或兑换奖励，完成打卡、练习和词汇闯关就能解锁。</div>';
+  h+='</div>';
+  return h;
+}
+function myPtsFmt(n){n=+n||0;return String(n)}
 function viewPoints(){
   let h='<div class="hero-points"><div style="font-size:13px;opacity:.9">我的积分</div><div class="n">'+state.points+'</div><div style="font-size:12px;opacity:.9">累计获得 '+state.totalEarned+' 积分</div></div>';
-  if(!staffAuthed())h+=rankSectionHTML();
+  if(!staffAuthed())h+=myRankBoardHTML()+myRewardHTML();
   if(staffAuthed()){
     h+=classBarHTML();
     h+=rankSectionHTML();
@@ -2302,14 +2433,24 @@ function openClassPanel(cid){
 
 /* ===== 区域积分榜：学校 / 县 / 市 / 省 / 全国 ===== */
 let _rankRows=null,_rankAt=0,_rankKind='stu';
+/* 班级归属随时可能被删班 / 建班 / 重新筛选改动：每次读取都用本机花名册校正一遍，避免 45 秒缓存里的旧班级 id 让班级榜为空 */
+function rankSyncLocal(){
+  if(!_rankRows)return _rankRows;
+  _rankRows.forEach(function(r){
+    if(!r||!state.roster||!state.roster[r.sid])return;
+    const c=classOf(r.sid)||'';
+    if(c&&c!==r.cid){r.cid=c;r.cls=classLabelOf(r.sid)||r.cls||''}
+  });
+  return _rankRows;
+}
 async function rankRowsLoad(force){
-  if(!force&&_rankRows&&(Date.now()-_rankAt)<45000)return _rankRows;
+  if(!force&&_rankRows&&(Date.now()-_rankAt)<45000)return rankSyncLocal();
   const map={},prof=orgProfile();
   Object.keys(state.roster||{}).forEach(function(sid){
     if(badKey(sid)||sid.indexOf('pkroom_')===0)return;
     const s=state.roster[sid];if(!s||!s.identity)return;
     const o=(s.org&&s.org.school)?s.org:prof;
-    map[sid]={sid:sid,name:s.identity.name||'未命名',points:+s.points||0,org:o,cls:classLabelOf(sid)};
+    map[sid]={sid:sid,name:s.identity.name||'未命名',points:+s.points||0,org:o,cls:classLabelOf(sid),cid:classOf(sid)||''};
   });
   if(cloudReady()){
     try{
@@ -2321,7 +2462,7 @@ async function rankRowsLoad(force){
           const d=r.data||{},o=d.org||{};
           const has=o&&(o.school||o.county||o.city||o.province);
           const cid=(d.identity&&d.identity.class)||'';
-          map[sid]={sid:sid,name:r.name||(d.identity&&d.identity.name)||'未命名',points:+d.points||0,org:has?o:prof,cls:className(cid)||(map[sid]?map[sid].cls:'')};
+          map[sid]={sid:sid,name:r.name||(d.identity&&d.identity.name)||'未命名',points:+d.points||0,org:has?o:prof,cls:className(cid)||(map[sid]?map[sid].cls:''),cid:cid||(map[sid]?map[sid].cid:'')};
         });
         cloudState='on';
       }
@@ -2329,13 +2470,15 @@ async function rankRowsLoad(force){
   }
   _rankRows=Object.keys(map).map(function(k){return map[k]});
   _rankAt=Date.now();
-  return _rankRows;
+  return rankSyncLocal();
 }
-function rankScopeList(rows,scope){
-  const p=orgProfile();
+function rankScopeList(rows,scope,org,cid){
+  const p=org||myOrg();
+  const myCid=cid||((state.identity&&classOf(state.identity.sid))||'');
   const same=function(a,b){return !!a&&String(a)===String(b)};
   return rows.filter(function(r){
     const o=r.org||{};
+    if(scope==='class')return !!myCid&&r.cid===myCid;
     if(scope==='school')return p.school?(same(o.school,p.school)||!o.school):true;
     if(scope==='county')return same(o.county,p.county);
     if(scope==='city')return same(o.city,p.city);
@@ -2359,19 +2502,28 @@ async function openRankModal(scope,kind){
   m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
   let rows=[];
   try{rows=await rankRowsLoad(true)}catch(e){rows=[]}
-  const p=orgProfile();
-  const labels={school:'学校',county:'县 / 区',city:'市',province:'省',nation:'全国'};
-  const names={school:p.school||'未填写学校',county:p.county||'未填写县/区',city:p.city||'未填写市',province:p.province||'未填写省',nation:'全国'};
-  const list=rankScopeList(rows,scope);
+  const p=myOrg();
+  /* 学生用自己所在班；教师用当前筛选的班（未筛选则取第一个可见班） */
+  const staffPick=function(){
+    if(!staffAuthed())return '';
+    if(classFilter&&classFilter!=='all'&&classFilter!=='none')return classFilter;
+    const mine=adminAuthed?ORG.classes:ORG.classes.filter(function(c){return teacherClassIds().indexOf(c.id)>=0});
+    return (mine[0]||{}).id||'';
+  };
+  const myCid=(state.identity&&classOf(state.identity.sid))||staffPick();
+  const clsName=myCid?(className(myCid)||classLabelOf((state.identity||{}).sid||'')||'我的班级'):'未分班';
+  const labels={class:'班级',school:'学校',county:'县 / 区',city:'市',province:'省',nation:'全国'};
+  const names={class:clsName,school:p.school||'未填写学校',county:p.county||'未填写县/区',city:p.city||'未填写市',province:p.province||'未填写省',nation:'全国'};
+  const list=rankScopeList(rows,scope,p,myCid);
   let body='';
   body+='<div class="hint" style="margin-bottom:8px">范围：<b>'+esc(names[scope])+'</b> · 共 <b>'+list.length+'</b> 名学生'+(cloudReady()?'（云端实时）':'（本机数据）')+'</div>';
   body+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">';
-  ['school','county','city','province','nation'].forEach(function(k){
+  ['class','school','county','city','province','nation'].forEach(function(k){
     body+='<button class="cls-chip'+((k===scope)?' on':'')+'" data-rankscope="'+k+'">'+labels[k]+'</button>';
   });
   body+='<span style="flex:1"></span><button class="cls-chip'+(_rankKind==='stu'?' on':'')+'" data-rankkind="stu">学生</button><button class="cls-chip'+(_rankKind==='school'?' on':'')+'" data-rankkind="school">学校</button></div>';
   if(!list.length){
-    body+='<div class="hint">该范围内暂无积分数据。'+(scope!=='nation'&&!names[scope].replace('未填写','')?'请先在「🏫 学校与地区」里填写学校与地区。':'')+'</div>';
+    body+='<div class="hint">该范围内暂无积分数据。'+(scope!=='nation'&&scope!=='class'&&!names[scope].replace('未填写','')?'请先在「🏫 学校与地区」里填写学校与地区。':(scope==='class'?'你还未分班，登录后按学号自动归班。':''))+'</div>';
   }else if(_rankKind==='school'){
     const gs=rankGroups(list);
     gs.forEach(function(g,i){
@@ -3505,6 +3657,6 @@ render();
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261211m"></script>
+<script src="vocab-module.js?v=20261211n"></script>
 </body>
 </html>
