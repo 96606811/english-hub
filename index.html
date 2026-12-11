@@ -1061,10 +1061,16 @@ function copyText(t){
   }catch(e){fb()}
 }
 function teacherLoginTry(phone,pin){
-  if(!/^\d{11}$/.test(phone)){toast('账号或密码不正确');return false}
-  const t=(ORG.teachers||[]).find(x=>x.phone===phone);
-  if(!t){toast('该教师账号尚未获得管理员授权：请向管理员索取「开通码」，点「用开通码激活」');return false}
-  if(String(t.pin||phone.slice(-6))!==String(pin)){toast('账号或密码不正确');return false}
+  if(!/^\d{11}$/.test(String(phone||''))){toast('请输入 11 位手机号');return false}
+  if(!/^\d{4,12}$/.test(String(pin||''))){toast('密码须为 4–12 位数字');return false}
+  let t=(ORG.teachers||[]).find(x=>x.phone===phone);
+  if(!t){
+    /* 简化加入：首次登录即自动开通，默认关联现有全部班级；管理员可随时调整授权 */
+    t={phone:phone,name:'教师'+phone.slice(-4),pin:String(pin),classes:(ORG.classes||[]).map(c=>c.id),at:Date.now()};
+    ORG.teachers.push(t);saveOrg();
+    toast('✅ 已直接加入教师身份，可管理 '+t.classes.length+' 个班（管理员可调整）');
+  }
+  if(String(t.pin||'')!==String(pin)){toast('账号或密码不正确');return false}
   if(!(t.classes||[]).length&&(ORG.classes||[]).length)toast('提示：你还没有被分配班级，请联系管理员勾选班级');
   saveTeacherAcct(phone);classFilter='all';
   return true;
@@ -1860,13 +1866,13 @@ function drawLoginPage(){
   /* ===== ① 学生 ===== */
   h+='<section class="lp-panel p-stu'+(curRole==='student'?' on':'')+'" data-panel="student">';
   h+='<div class="lp-ph" data-focus="lpName"><span class="lp-pi" draggable="false">👨‍🎓</span><div class="lp-pht"><div class="lp-pn">学生</div><div class="lp-pd">刷题 · 打卡 · 攒积分</div></div>'+(curRole==='student'?'<span class="lp-now">当前</span>':'')+'</div>';
-  h+='<div class="lp-form"><div class="hint" style="margin-bottom:10px">学生账号由<b>班级老师统一加入</b>：首次登录需填写老师发放的「班级加入码」，姓名须与名单一致；学号为 25 开头的六位数（如 252101），初始密码 985211，登录后须改为 4–12 位数字。</div>';
+  h+='<div class="lp-form"><div class="hint" style="margin-bottom:10px">学生可<b>直接加入</b>：姓名 + 学号 + 初始密码 <b>985211</b>，登录后按学号自动归班（21 开头→2521班、22 开头→2522班），之后须改为 4–12 位数字密码。同一学号只保留一个人。</div>';
   h+='<input id="lpName" placeholder="姓名（账号）" autocomplete="off"><input id="lpSid" placeholder="学号（如 252101）" inputmode="numeric" maxlength="6" autocomplete="off">';
   if(ORG.classes.length){
     h+='<select id="lpClass" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px;font-size:14px;margin-bottom:9px;background:#fff"><option value="">选择班级（可留空，由老师分配）</option>'+ORG.classes.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('')+'</select>';
   }
   h+='<input id="lpStuPin" type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off" placeholder="学生密码（4–12 位数字）">';
-  h+='<input id="lpJoin" autocomplete="off" maxlength="16" placeholder="班级加入码（首次加入必填，如 EH-AB12CD）" style="letter-spacing:1px">';
+  h+='<input id="lpJoin" autocomplete="off" maxlength="16" placeholder="班级加入码（可选，留空自动归班）" style="letter-spacing:1px">';
   h+='<button class="btn primary" id="lpStuGo">登录学生身份</button>';
   const ids=Object.keys(state.roster).filter(sid=>sid.indexOf('pkroom_')!==0&&state.roster[sid]&&state.roster[sid].identity);
   if(ids.length){
@@ -1881,9 +1887,9 @@ function drawLoginPage(){
   const t=currentTeacher(),cls=(t?classesForTeacher(t):[]).map(c=>className(c)).filter(Boolean);
   h+='<section class="lp-panel p-tea'+(curRole==='teacher'?' on':'')+'" data-panel="teacher">';
   h+='<div class="lp-ph" data-focus="lpPhone"><span class="lp-pi" draggable="false">👩‍🏫</span><div class="lp-pht"><div class="lp-pn">教师</div><div class="lp-pd">管理班级 · 查看学情</div></div>'+(curRole==='teacher'?'<span class="lp-now">当前</span>':'')+'</div>';
-  h+='<div class="lp-form"><div class="hint" style="margin-bottom:10px">教师账号须<b>管理员授权开通</b>，一位老师可管理多个班级。'+(t?('当前账号：'+esc(t.name||'教师')+' · 管理 '+cls.length+' 个班级'):'新教师请用管理员发放的「开通码」激活')+'</div>';
+  h+='<div class="lp-form"><div class="hint" style="margin-bottom:10px">教师可<b>直接加入</b>：手机号 + 密码（4–12 位数字），首次登录自动开通并关联现有班级，管理员可随时调整授权。'+(t?('当前账号：'+esc(t.name||'教师')+' · 管理 '+cls.length+' 个班级'):'')+'</div>';
   h+='<input id="lpPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="教师账号（手机号）" style="letter-spacing:2px"><input id="lpPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="密码" style="text-align:center;letter-spacing:3px"><button class="btn primary" id="lpTeaGo">登录教师身份</button>';
-  h+='<button class="btn ghost sm" id="lpTAct" style="width:100%;margin-top:8px">🆔 用开通码激活（新教师首次使用）</button>';
+  h+='<button class="btn ghost sm" id="lpTAct" style="width:100%;margin-top:8px">🆔 用开通码激活（跨设备同步授权班级，可选）</button>';
   if(cls.length)h+='<div class="hint" style="margin-top:8px">我的班级：'+esc(cls.join('、'))+'</div>';
   if(teacherAuthed)h+='<div class="hint" style="margin-top:8px">✅ 教师已登录（本机保持）</div><div class="row" style="gap:8px;margin-top:8px"><button class="btn ghost sm" id="lpTeaBack" style="flex:1">进入教师后台</button>'+(loginMode==='switch'?'<button class="btn ghost sm" id="lpTeaOut" style="flex:1">退出教师身份</button>':'')+'</div>';
   h+='</div></section>';
@@ -1905,7 +1911,7 @@ function drawLoginPage(){
     const sidEl=$('#lpSid'),joinEl=$('#lpJoin');
     if(!sidEl||!joinEl)return;
     const upd=function(){const sid=sidEl.value.trim(),r=state.roster[sid];
-      joinEl.placeholder=(r&&r.studentPin)?'本机已加入，加入码可留空':'班级加入码（首次加入必填，如 EH-AB12CD）';};
+      joinEl.placeholder=(r&&r.studentPin)?'本机已加入，加入码可留空':'班级加入码（可选，留空自动归班）';};
     sidEl.addEventListener('input',upd);upd();
   })();
   if($('#lpTAct'))$('#lpTAct').onclick=()=>openTeacherActivateModal();
@@ -2026,11 +2032,13 @@ function studentLoginTry(name,sid,pin,classId,joinCode){
   if(!/^\d{4,12}$/.test(String(pin||''))){toast('请输入 4–12 位数字密码');return false}
   let r=state.roster[sid];
   const hasAcct=!!(r&&r.studentPin);
-  /* 首次加入必须由班级老师发放加入码，学生不能自行注册 */
-  if(!hasAcct&&!joinCodeOk(sid,joinCode)){toast('首次加入需输入班级加入码（向班级老师索取，形如 EH-AB12CD）');return false}
+  /* 简化加入：首次登录不再需要班级加入码，按学号自动归班；名单里已有该学号时姓名须一致（同一学号合并为同一人） */
   if(!hasAcct){
     const mem=ORG.members&&ORG.members[sid];
-    if(mem&&mem.name&&String(mem.name)!==String(name)){toast('姓名与该班名单不一致，请联系班级老师核对');return false}
+    if(mem&&mem.name&&String(mem.name)!==String(name)){toast('该学号已登记为「'+mem.name+'」，请核对姓名或联系班级老师');return false}
+    const cid0=autoClassIdBySid(sid)||(classId&&classById(classId)?classId:'');
+    ORG.members[sid]=Object.assign({},ORG.members[sid]||{},{name:name,cid:cid0,at:Date.now(),by:'学生自助'});
+    saveOrg();
   }
   if(r&&r.studentPin){
     if(r.studentPin!==pin){toast('学号或密码不正确');return false}
@@ -2127,6 +2135,22 @@ function sortVal(s){
   if(teacherSort==='vocab'){const v=vocabAgg(s.vocab);return v.hit+v.miss?Math.round(v.hit/(v.hit+v.miss)*100):0}
   return s.points||0;
 }
+/* 本班积分榜：按当前范围（教师即授权班级）显示前 10 名 */
+function classRankHTML(){
+  const list=visibleRoster().filter(function(s){return s&&s.identity}).sort(function(a,b){return (b.points||0)-(a.points||0)});
+  if(!list.length)return '';
+  const scope=classFilter==='all'?'全部可见班级':(classFilter==='none'?'未分班':className(classFilter));
+  const top=list.slice(0,10);
+  let h='<div class="card"><div class="section-title">🏆 班级积分榜 <span class="tag">'+esc(scope)+' · 前 '+top.length+' 名</span></div>';
+  h+='<div class="hint" style="margin-bottom:8px">按学生当前积分排序（打卡、练习、词汇通关、勋章、兑换后余额）；点「👁 查看」可看该生全部明细。</div>';
+  h+='<div style="display:flex;flex-direction:column;gap:6px">';
+  top.forEach(function(s,i){
+    const id=s.identity||{},rk=(i+1)+'.';
+    h+='<div class="org-row"><div style="flex:1;min-width:0"><b>'+rk+' '+esc(id.name||'未命名')+'</b> <span class="muted" style="font-size:11px">'+esc(id.sid||'')+'</span> <span class="badge" style="font-size:10px">'+esc(classLabelOf(id.sid||''))+'</span></div><div style="display:flex;align-items:center;gap:8px"><span class="badge g">'+(s.points||0)+'⭐</span><button class="btn ghost sm" data-student="'+esc(id.sid||'')+'" style="padding:2px 8px">👁 查看</button></div></div>';
+  });
+  h+='</div></div>';
+  return h;
+}
 function rosterRows(){
   const all=visibleRoster();
   const nameCnt={};all.forEach(s=>{const n=(s.identity&&s.identity.name)||'';if(n)nameCnt[n]=(nameCnt[n]||0)+1});
@@ -2136,9 +2160,9 @@ function rosterRows(){
   if(!list.length)return '<div class="hint">当前范围内暂无学生。'+(classFilter==='all'?'学生完成打卡或练习后会自动出现在这里。':'可切换上方「班级栏」查看其它班级，或先「刷新云端」。')+'</div>';
   let h='',ts=today();
   list.forEach(s=>{
-    const id=s.identity||{},days=Object.keys(s.daily||{});
-    const cd=days.filter(k=>(s.daily[k].checked||[]).length>0).length;
-    const tc=((s.daily[ts]&&s.daily[ts].checked)||[]).length;
+    const id=s.identity||{},sday=(s.daily||{})[ts]||{},days=Object.keys(s.daily||{});
+    const cd=days.filter(k=>((s.daily[k]||{}).checked||[]).length>0).length;
+    const tc=((sday&&sday.checked)||[]).length;
     const acc=s.totalQuestions?Math.round(s.totalCorrect/s.totalQuestions*100):0;
     const mine=assignArticles(id.sid||'',ts),first=mine[0];
     const vb=vocabAgg(s.vocab),vTotal=vocabTotal();
@@ -2161,7 +2185,7 @@ function viewTeacher(){
   const vh=roster.reduce((n,s)=>n+(vocabAgg(s.vocab).hit||0),0),vm=roster.reduce((n,s)=>n+(vocabAgg(s.vocab).miss||0),0),vacc=(vh+vm)?Math.round(vh/(vh+vm)*100):0;
   const vmin=Math.round(roster.reduce((n,s)=>n+(s.vocabSeconds||0),0)/60),pmin=Math.round(roster.reduce((n,s)=>n+(s.practiceSeconds||0),0)/60),rmin=Math.max(0,mins-vmin-pmin);
   const scope=classFilter==='all'?'全部班级':(classFilter==='none'?'未分班':className(classFilter));
-  let h='<div class="card"><div class="row"><div class="section-title" style="margin:0">'+(adminAuthed?'🛡 管理员后台':'👩‍🏫 教师后台')+' <span class="tag">'+(adminAuthed?'全部班级':esc(teacherName()))+'</span></div><button class="btn ghost sm" id="teacherLogout">退出</button></div><div class="hint" style="margin-top:6px">当前范围：<b>'+esc(scope)+'</b> · '+roster.length+' 人'+(adminAuthed?' · 管理员可查看所有班级':' · 仅显示已授权班级与未分班学生')+'</div></div>';
+  let h='<div class="card"><div class="row"><div class="section-title" style="margin:0">'+(adminAuthed?'🛡 管理员后台':'👩‍🏫 教师后台')+' <span class="tag">'+(adminAuthed?'全部班级':esc(teacherName()))+'</span></div><button class="btn ghost sm" data-switch="1">🔄 切换身份</button><button class="btn ghost sm" id="teacherLogout">退出</button></div><div class="hint" style="margin-top:6px">当前范围：<b>'+esc(scope)+'</b> · '+roster.length+' 人'+(adminAuthed?' · 管理员可查看所有班级':' · 仅显示已授权班级与未分班学生')+'</div></div>';
   h+=classBarHTML();
   if(adminAuthed)h+=orgManageHTML();
   h+=enrollHTML();
@@ -2177,6 +2201,7 @@ function viewTeacher(){
   h+='<div class="card stat-card"><div class="stat-num">'+roster.filter(s=>s.badges&&s.badges.length).length+'</div><div class="stat-unit">已获勋章人数</div></div>';
   h+='<div class="card stat-card"><div class="stat-num">'+library().length+'</div><div class="stat-unit">资料库文章数</div></div>';
   h+='</div>';
+  h+=classRankHTML();
   h+=weekSummaryHTML();
   h+='<div class="card"><div class="row" style="margin-bottom:10px"><div class="section-title" style="margin:0">📋 学生列表</div><div class="hint" style="font-size:11px;margin-top:2px">点任意学生行或「👁 查看」即可查看该生积分明细、词汇/练习/阅读进度与记录；行内 ✏️ 改学号 / 🗑 删除</div><div style="display:flex;gap:4px"><button class="sort-btn" data-sort="points">积分↓</button><button class="sort-btn" data-sort="correct">练习正确率↓</button><button class="sort-btn" data-sort="vocab">词汇正确率↓</button><button class="sort-btn" data-sort="checkin">打卡↓</button></div></div>';
   h+='<input id="teacherSearch" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13px;margin-bottom:10px" placeholder="🔍 搜索姓名 / 学号 / 班级" value="'+esc(teacherQuery)+'">';
@@ -2193,14 +2218,162 @@ function enrollHTML(){
   const mems=ORG.members||{};
   let h='<div class="card"><div class="section-title">👥 学生加入 <span class="tag">老师统一加入 · 学生不能自注册</span></div>';
   h+='<div class="hint" style="margin-bottom:8px">学生账号由班级老师在这里统一加入：批量粘贴「学号 姓名」即可建号，学生首次登录时须填写该班「加入码」并用初始密码 <b>985211</b>；姓名与名单不一致会被拒绝。</div>';
+  h+='<div class="row" style="margin:0 0 8px;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn primary sm" data-import="all">📥 一键导入学生名单</button><span class="hint" style="font-size:11px">支持 Excel(.xlsx) / CSV / TXT，选文件后自动按学号分到 2521 / 2522 班，不用逐行粘贴</span></div>';
   mine.forEach(function(c){
     const code=classJoinCode(c.id);
     const list=Object.keys(mems).filter(function(sid){const m=mems[sid];return m&&(m.cid===c.id)});
     const names=list.slice(0,8).map(function(sid){return (mems[sid].name||sid)}).join('、');
-    h+='<div class="org-row"><div style="flex:1;min-width:0"><b>'+esc(c.name)+'</b><div class="hint" style="font-size:11px">加入码 <b style="letter-spacing:1px">'+esc(code)+'</b> · 已加入 <b>'+list.length+'</b> 人'+(names?(' · '+esc(names)+(list.length>8?'…':'')):'')+'</div></div><button class="btn ghost sm" data-copy="'+esc(code)+'">复制加入码</button><button class="btn ghost sm" data-enroll="'+esc(c.id)+'">批量加入</button></div>';
+    h+='<div class="org-row"><div style="flex:1;min-width:0"><b>'+esc(c.name)+'</b><div class="hint" style="font-size:11px">加入码 <b style="letter-spacing:1px">'+esc(code)+'</b> · 已加入 <b>'+list.length+'</b> 人'+(names?(' · '+esc(names)+(list.length>8?'…':'')):'')+'</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn ghost sm" data-copy="'+esc(code)+'">复制加入码</button><button class="btn ghost sm" data-import="'+esc(c.id)+'">📥 导入</button><button class="btn ghost sm" data-enroll="'+esc(c.id)+'">批量加入</button></div></div>';
   });
   h+='<div class="hint" style="margin-top:8px;font-size:11px">换设备时用管理员后台「导出配置 / 导入配置」同步名单；加入码固定不变，可直接发到班级群。</div></div>';
   return h;
+}
+/* ===== 一键导入学生名单（Excel / CSV / TXT） =====
+   解析文件 → 逐行找学号与姓名 → 按学号强制归班（21→2521、22→2522、25 级按前四位）→ 建号并预置初始密码 */
+function colIndexOf(letters){const L=String(letters||'').toUpperCase();let n=0;for(let i=0;i<L.length;i++)n=n*26+(L.charCodeAt(i)-64);return n-1}
+async function inflateRawBytes(data){
+  if(typeof DecompressionStream==='undefined')throw new Error('浏览器版本太低，请把 Excel 另存为 CSV 再导入');
+  const st=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(st).arrayBuffer());
+}
+/* 极简 zip 读取：只服务 xlsx（中央目录 + deflate-raw） */
+async function unzipOffice(buf){
+  const u8=new Uint8Array(buf),dv=new DataView(buf);
+  let eocd=-1;
+  for(let i=u8.length-22;i>=Math.max(0,u8.length-65558);i--){if(dv.getUint32(i,true)===0x06054b50){eocd=i;break}}
+  if(eocd<0)throw new Error('不是有效的 xlsx 文件');
+  const total=dv.getUint16(eocd+10,true),cdOff=dv.getUint32(eocd+16,true);
+  const out={},td=new TextDecoder('utf-8');
+  let p=cdOff;
+  for(let n=0;n<total;n++){
+    if(dv.getUint32(p,true)!==0x02014b50)break;
+    const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true);
+    const nameLen=dv.getUint16(p+28,true),extraLen=dv.getUint16(p+30,true),cmtLen=dv.getUint16(p+32,true);
+    const lho=dv.getUint32(p+42,true);
+    const name=td.decode(u8.subarray(p+46,p+46+nameLen));
+    const lnameLen=dv.getUint16(lho+26,true),lextraLen=dv.getUint16(lho+28,true);
+    const start=lho+30+lnameLen+lextraLen;
+    const raw=u8.subarray(start,start+csize);
+    out[name]=(method===0)?raw:await inflateRawBytes(raw);
+    p+=46+nameLen+extraLen+cmtLen;
+  }
+  return out;
+}
+async function parseXlsxRows(file){
+  const z=await unzipOffice(await file.arrayBuffer());
+  const shared=[],td=new TextDecoder('utf-8');
+  if(z['xl/sharedStrings.xml']){
+    const doc=new DOMParser().parseFromString(td.decode(z['xl/sharedStrings.xml']),'application/xml');
+    Array.from(doc.getElementsByTagName('si')).forEach(function(si){
+      shared.push(Array.from(si.getElementsByTagName('t')).map(function(t){return t.textContent}).join(''));
+    });
+  }
+  const key=Object.keys(z).filter(function(k){return /^xl\/worksheets\/sheet\d+\.xml$/.test(k)}).sort(function(a,b){return a.localeCompare(b,undefined,{numeric:true})})[0];
+  if(!key)throw new Error('xlsx 里没有工作表');
+  const doc=new DOMParser().parseFromString(td.decode(z[key]),'application/xml');
+  const rows=[];
+  Array.from(doc.getElementsByTagName('row')).forEach(function(row){
+    const cells=[];
+    Array.from(row.getElementsByTagName('c')).forEach(function(c){
+      const m=/^([A-Z]+)\d*$/.exec(String(c.getAttribute('r')||''));
+      const ci=m?colIndexOf(m[1]):cells.length;
+      const t=c.getAttribute('t');let v='';
+      if(t==='s'){const n=c.getElementsByTagName('v')[0];v=n?(shared[parseInt(n.textContent,10)]||''):''}
+      else if(t==='inlineStr'){v=Array.from(c.getElementsByTagName('t')).map(function(x){return x.textContent}).join('')}
+      else{const n=c.getElementsByTagName('v')[0];v=n?n.textContent:''}
+      cells[ci]=v;
+    });
+    rows.push(cells);
+  });
+  return rows;
+}
+async function readTextSmart(file){
+  const buf=await file.arrayBuffer();
+  let t=new TextDecoder('utf-8').decode(buf);
+  if(/\uFFFD/.test(t)){try{t=new TextDecoder('gbk').decode(buf)}catch(e){}}
+  return t;
+}
+function parseTextRows(text){
+  return String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/).map(function(line){
+    const hasSep=/[,;\t，、]/.test(line);
+    const parts=hasSep?line.split(/[,;\t，、]/):line.trim().split(/\s+/);
+    return parts.map(function(x){return x.replace(/^"|"$/g,'').trim()});
+  });
+}
+/* 一行 → {sid,name}；表头、空行、无关行返回 null */
+function parseRosterCells(cells){
+  const arr=(cells||[]).map(function(x){return String(x==null?'':x).trim()}).filter(Boolean);
+  if(!arr.length)return null;
+  let si=-1;
+  for(let i=0;i<arr.length;i++){if(validStudentSid(arr[i])||/^2[12]\d{2,4}$/.test(arr[i])){si=i;break}}
+  if(si<0)return null;
+  const sid=normalizeSid(arr[si]);
+  let name='';
+  for(let i=0;i<arr.length;i++){if(i===si)continue;if(/^\d+$/.test(arr[i]))continue;if(/^(序号|学号|姓名|班级|性别|备注)$/.test(arr[i]))continue;name=arr[i];break}
+  if(!name||name===sid)return null;
+  return {sid:sid,name:name};
+}
+async function readRosterFile(file){
+  const nm=String(file.name||'').toLowerCase();
+  if(/\.(xlsx|xlsm)$/.test(nm))return parseXlsxRows(file);
+  if(/\.(csv|txt|tsv)$/.test(nm))return parseTextRows(await readTextSmart(file));
+  throw new Error('请选择 Excel(.xlsx)、CSV 或 TXT 文件');
+}
+function importPickFile(scope){
+  if(!staffAuthed()){toast('请先登录教师或管理员身份');return}
+  let inp=document.getElementById('impRosterFile');
+  if(!inp){
+    inp=document.createElement('input');
+    inp.type='file';inp.id='impRosterFile';inp.accept='.xlsx,.xlsm,.csv,.txt,.tsv';
+    inp.style.cssText='position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';
+    document.body.appendChild(inp);
+  }
+  inp.value='';
+  inp.onchange=function(){
+    const f=inp.files&&inp.files[0];
+    if(!f)return;
+    toast('正在读取 '+f.name+' …');
+    importRosterFile(f,scope).catch(function(e){toast('导入失败：'+(e&&e.message||e))});
+  };
+  inp.click();
+}
+async function importRosterFile(file,scope){
+  if(!staffAuthed())return;
+  const rows=await readRosterFile(file);
+  if(!rows||!rows.length){toast('文件里没读到内容，请检查表格');return}
+  const fallbackCid=(scope&&scope!=='all')?scope:'';
+  const me=teacherName()||'教师';
+  const res={ok:0,dup:0,skip:0,lines:[]};
+  rows.forEach(function(cells){
+    const p=parseRosterCells(cells);
+    if(!p)return;
+    const sid=p.sid,name=p.name;
+    const cid=autoClassIdBySid(sid)||fallbackCid;
+    if(!cid){res.skip++;if(res.lines.length<8)res.lines.push(name+' '+sid+'：学号无法识别');return}
+    if(!adminAuthed&&teacherClassIds().indexOf(cid)<0){res.skip++;if(res.lines.length<8)res.lines.push(name+' '+sid+'：不在你授权的班级');return}
+    const existed=!!(ORG.members&&ORG.members[sid]);
+    ORG.members[sid]=Object.assign({},ORG.members[sid]||{},{name:name,cid:cid,at:Date.now(),by:me});
+    const r=state.roster[sid]||defState();
+    r.name=name;
+    r.identity=Object.assign({},r.identity||{},{name:name,sid:sid,class:cid});
+    if(!r.studentPin)r.studentPin=STUDENT_INITIAL_PIN;
+    state.roster[sid]=r;
+    ORG.studentClass[sid]=cid;
+    if(existed)res.dup++;else res.ok++;
+  });
+  saveOrg();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
+  render();
+  openImportResult(res);
+}
+function openImportResult(res){
+  const m=$('#modal');
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>📥 导入结果</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">'
+    +'<div style="font-size:15px;line-height:2">新增 <b style="color:#3ddc97">'+res.ok+'</b> 人 · 更新 <b>'+res.dup+'</b> 人 · 跳过 <b style="color:#ff8a8a">'+res.skip+'</b> 行</div>'
+    +(res.lines.length?('<div class="hint" style="margin-top:6px">跳过示例：<br>'+res.lines.map(function(x){return esc(x)}).join('<br>')+(res.skip>res.lines.length?'<br>…':'')+'</div>'):'')
+    +'<div class="hint" style="margin-top:10px">学生初始密码 <b>985211</b>；名单已按学号自动归班（21 开头→2521班、22 开头→2522班）。首次登录还要填所在班的「加入码」。</div>'
+    +'<button class="btn primary" id="impDone" style="width:100%;margin-top:12px;padding:12px">知道了</button></div></div>';
+  m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
+  $('#impDone').onclick=closeModal;
 }
 function openEnrollModal(cid){
   const c=classById(cid);if(!c||!staffAuthed())return;
@@ -2225,7 +2398,7 @@ function openEnrollModal(cid){
       const pref=sidClassKey(sid);
       if(prefixOfClass&&pref!==prefixOfClass){skip.push(line+'（学号不属于本班）');return}
       ORG.members[sid]=Object.assign({},ORG.members[sid]||{},{name:name,cid:cid,at:Date.now(),by:teacherName()});
-      const r=state.roster[sid]||{};
+      const r=state.roster[sid]||defState();
       r.name=name;
       r.identity=Object.assign({},r.identity||{},{name:name,sid:sid,class:cid});
       if(!r.studentPin)r.studentPin=STUDENT_INITIAL_PIN;
@@ -2882,6 +3055,10 @@ $('#main').addEventListener('click',e=>{
   if(cp){copyText(cp.dataset.copy);return}
   const tc=e.target.closest('[data-tcode]');
   if(tc){openTeacherCodeModal(tc.dataset.tcode);return}
+  const sw=e.target.closest('[data-switch]');
+  if(sw){showLoginPage('switch');return}
+  const im=e.target.closest('[data-import]');
+  if(im){importPickFile(im.dataset.import);return}
   const en=e.target.closest('[data-enroll]');
   if(en){openEnrollModal(en.dataset.enroll);return}
   const dm=e.target.closest('[data-delmember]');
@@ -2996,6 +3173,6 @@ render();
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261211h"></script>
+<script src="vocab-module.js?v=20261211j"></script>
 </body>
 </html>
