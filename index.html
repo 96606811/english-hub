@@ -884,7 +884,7 @@ function rescreenSidClasses(){
   return {n21:n21,n22:n22,clean:clean};
 }
 /* 旧学号一次性升级：本机改名 + 云端改写（删旧 sid 行、写新 sid 行），历史数据全部保留 */
-async function migrateSid25(){
+async function migrateSid25(doCloud){
   const pairs=[];
   Object.keys(state.roster||{}).forEach(function(old){
     if(badKey(old)||old.indexOf('pkroom_')===0)return;
@@ -903,7 +903,7 @@ async function migrateSid25(){
   if(pairs.length){
     saveOrg();
     try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
-    if(cloudReady()){
+    if(doCloud!==false&&cloudReady()){
       let n=0;
       for(const p of pairs){try{await cloudRenameSid(p[0],p[1],state.roster[p[1]]);n++}catch(e){}}
       if(n)cloudState='on';
@@ -2967,6 +2967,8 @@ window.addEventListener('beforeunload',save);
 
 /* 首页登录：未登录任何身份时先进入登录页选择身份 */
 if(!state.identity&&!staffAuthed())showLoginPage('auto');
+/* 旧学号（2101 等）静默升级为本机 25 前缀，云端迁移由管理员「🚀 学号升级为25前缀」触发 */
+setTimeout(function(){try{migrateSid25(false)}catch(e){}},600);
 render();
 </script>
 <script src="vocab-data.js"></script>
