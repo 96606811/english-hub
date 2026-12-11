@@ -832,18 +832,40 @@ function className(id){const c=classById(id);return c?c.name:''}
 /* 学生所属班级：优先本机分班表，其次学生端上报的班级；不认识的班级一律视为未分班（保证可见） */
 /* 学号规则：25 级 6 位（252101 = 25 + 原 2101）；旧 4 位 21xx / 22xx 自动升级为 25 前缀 */
 function normalizeSid(sid){const sd=String(sid||'').trim();if(/^2[12]\d{2}$/.test(sd))return '25'+sd;return sd}
-function validStudentSid(sid){return /^2[5-9]\d{4}$/.test(String(sid||''))}
-function sidClassKey(sid){const sd=normalizeSid(sid);return /^2[5-9]\d{4}$/.test(sd)?sd.slice(0,4):''}
-/* 班级名数字键：2521班→2521；旧「二21班」→2521（自动兼容） */
-function classKeyOfName(nm){const d=String(nm||'').replace(/[^0-9]/g,'');if(/^2[5-9]\d{2}$/.test(d))return d;if(/^2[12]$/.test(d))return '25'+d;return d}
+/* 合法学号：25 级六位（252101），或旧式 21 / 22 开头四位、六位（2101 / 210101） */
+function validStudentSid(sid){const sd=normalizeSid(String(sid||'').trim());return /^2[5-9]\d{4}$/.test(sd)||/^2[12]\d{4}$/.test(sd)}
+/* 学号→班级键：21 开头一律 2521，22 开头一律 2522；25 级按前四位 */
+function sidClassKey(sid){
+  const raw=String(sid||'').trim(),sd=normalizeSid(raw);
+  if(/^2[5-9]\d{4}$/.test(sd))return sd.slice(0,4);
+  if(/^21\d{2,4}$/.test(raw))return '2521';
+  if(/^22\d{2,4}$/.test(raw))return '2522';
+  return '';
+}
+/* 班级名数字键：2521班→2521；旧「二21班」→2521；旧「2121班」→2521（自动兼容） */
+function classKeyOfName(nm){
+  const d=String(nm||'').replace(/[^0-9]/g,'');
+  if(/^2[5-9]\d{2}$/.test(d))return d;
+  if(/^2[12]\d{2}$/.test(d))return '25'+d.slice(2);
+  if(/^2[12]$/.test(d))return '25'+d;
+  return d;
+}
+/* 按班级键找回班级；不存在则直接建好（21 开头→2521班、22 开头→2522班） */
+function ensureClassByKey(key){
+  if(!key)return '';
+  const c=(ORG.classes||[]).find(x=>classKeyOfName(x.name)===key);
+  if(c)return c.id;
+  const nm=key+'班';
+  const nc={id:newCid(),name:nm};ORG.classes.push(nc);saveOrg();
+  return nc.id;
+}
 function autoClassIdBySid(sid){
   const k=sidClassKey(sid);if(!k)return '';
-  const c=(ORG.classes||[]).find(x=>classKeyOfName(x.name)===k);
-  return c?c.id:'';
+  return ensureClassByKey(k);
 }
 function classOf(sid){
   const auto=autoClassIdBySid(sid);
-  /* 学号 25 开头：强制按学号归班（对应班存在时），手动分班表与旧上报班级都不再覆盖 */
+  /* 学号 21 开头→2521班、22 开头→2522班、25 级按前四位：强制归班，手动分班表与旧上报班级都不再覆盖 */
   if(auto)return auto;
   const m=ORG.studentClass&&ORG.studentClass[sid];
   if(m&&classById(m))return m;
@@ -2000,7 +2022,7 @@ const STUDENT_INITIAL_PIN='985211';
 function studentLoginTry(name,sid,pin,classId,joinCode){
   const rawSid=String(sid||'').trim();sid=normalizeSid(rawSid);
   const upgraded=rawSid!==sid;
-  if(!name||!validStudentSid(sid)){toast('请填写姓名，学号须为 25 开头的六位数（如 252101）');return false}
+  if(!name||!validStudentSid(sid)){toast('请填写姓名，学号须为 25 开头的六位数（如 252101，旧学号 2101 也可）');return false}
   if(!/^\d{4,12}$/.test(String(pin||''))){toast('请输入 4–12 位数字密码');return false}
   let r=state.roster[sid];
   const hasAcct=!!(r&&r.studentPin);
@@ -2035,7 +2057,7 @@ function openStudentPinChange(){
 }
 function switchStudent(name,sid,classId){
   sid=normalizeSid(sid);
-  if(!validStudentSid(sid)){toast('学号须为 25 开头的六位数（如 252101）');return false}
+  if(!validStudentSid(sid)){toast('学号须为 25 开头的六位数（如 252101，旧学号 2101 也可）');return false}
   syncRoster();
   const s=state.roster[sid],fresh=defState();
   DATA_FIELDS.forEach(k=>{state[k]=s&&s[k]!==undefined?JSON.parse(JSON.stringify(s[k])):fresh[k]});
@@ -2197,7 +2219,7 @@ function openEnrollModal(cid){
     let ok=0,skip=[];
     lines.forEach(function(line){
       const parts=line.split(/[\s,，、\t]+/).filter(Boolean);
-      const si=parts.findIndex(function(p){return validStudentSid(p)||/^2[12]\d{2}$/.test(p)});
+      const si=parts.findIndex(function(p){return validStudentSid(p)||/^2[12]\d{2,4}$/.test(p)});
       if(si<0){skip.push(line);return}
       const sid=normalizeSid(parts[si]),name=parts.filter(function(p,i){return i!==si}).join('')||sid;
       const pref=sidClassKey(sid);
@@ -2974,6 +2996,6 @@ render();
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261211g"></script>
+<script src="vocab-module.js?v=20261211h"></script>
 </body>
 </html>
