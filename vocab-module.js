@@ -423,6 +423,17 @@ body.v-simfit .vops>.vo-panel .vo-btn,body.v-netfit .vops>.vo-panel .vo-btn{min-
 body.v-simfit .vops .v-simplayer .v-opt{min-height:44px}
 body.v-simfit .vops .v-simplayer .v-tile{min-height:44px}
 body.v-simfit .vops .v-col,body.v-netfit .vops .v-col{max-height:none}
+/* 对局内二次确认条（2026-12-11）：全屏状态下浏览器 confirm 会强制退出全屏，且连点容易误确认，
+   统一改成页面内确认条，避免“点一下就整局退出”。 */
+.v-confirm-bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99999;width:min(520px,calc(100vw - 20px));box-sizing:border-box;
+  background:linear-gradient(180deg,rgba(26,38,66,.985),rgba(10,16,30,.985));border:1px solid rgba(255,138,122,.62);border-radius:12px;
+  box-shadow:0 16px 44px rgba(0,0,0,.66);padding:12px 14px;display:flex;flex-direction:column;gap:10px;animation:vcbIn .18s ease}
+@keyframes vcbIn{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
+.v-confirm-bar .vc-msg{font-size:12.5px;line-height:1.65;color:#ffe9c0;text-align:left}
+.v-confirm-bar .vc-btns{display:flex;gap:8px;justify-content:flex-end}
+.v-confirm-bar .vc-btns button{min-height:40px;min-width:88px;padding:9px 18px;border-radius:9px;font-weight:800;font-size:13px;font-family:inherit;cursor:pointer;border:1px solid #f0c674;background:linear-gradient(180deg,#f7d98a,#d3a531);color:#231a05;-webkit-tap-highlight-color:transparent}
+.v-confirm-bar .vc-btns button.ghost{background:rgba(255,255,255,.05);color:#f0c674;border-color:rgba(240,198,116,.5)}
+.v-confirm-bar .vc-btns button.danger{background:linear-gradient(180deg,#ff8a7a,#c0392b);color:#fff;border-color:#ff8a7a}
 @media(max-width:560px){
   body.v-simfit .vops>.vo-title,body.v-netfit .vops>.vo-title{display:none}
   body.v-netfit .vops>.vo-panel{margin-bottom:6px;padding:6px 8px}
@@ -659,6 +670,7 @@ const seedCode=()=>Math.random().toString(36).slice(2,6).toUpperCase();
 let vPhase="lobby"; // lobby|select|brief|ready|play|interim|result
 let vUnit=null,vMode="match",vJump="",vLast=null;
 let vs=null,vTimer=null,vsList=null; // vsList：本机同屏并发的每位玩家独立战场
+let vFullscreenByUser=false,vGuardOn=false; // 主动退全屏标记 / 浏览器返回守卫
 let pk=null; // PK 会话
 const isLocalSim=()=>!!(pk&&pk.mode==='local'&&vsList);
 let simRenderIndex=-1;
@@ -1395,7 +1407,7 @@ function vReadyHTML(){
 }
 function vPlayHTML(){
   if(isLocalSim()){
-    let h=vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div class="v-hint" style="flex:1;min-width:220px">📱 本机 <b style="color:#ffd76a">'+pk.count+' 人同屏同时 PK</b>：全员固定并排，点击各自分区作答；倒计时同步，全员完成后统一结算。</div><button class="vo-btn ghost" data-vact="mute" style="padding:6px 12px;font-size:12px">'+(pkMuted?'🔇 音效关':'🔊 音效开')+'</button><button class="vo-btn v-fullscreen-exit" data-vact="fullscreen" title="退出前会再次确认，防止误触" style="padding:8px 14px;font-size:13px;font-weight:700;border:2px solid #ffd76a;background:rgba(240,198,116,.16);color:#fff5cf;min-height:36px">⛶ '+(document.fullscreenElement||document.body.classList.contains('v-focusmode')?'退出全屏（需确认）':'全屏对战')+'</button><button class="vo-btn ghost" data-vact="abort" style="padding:6px 12px;font-size:12px">✕ 撤离</button></div><div class="v-simgrid" style="--sim-count:'+pk.count+'">';
+    let h=vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div class="v-hint" style="flex:1;min-width:220px">📱 本机 <b style="color:#ffd76a">'+(vsList?vsList.length:pk.count)+' 人同屏同时 PK</b>：全员固定并排，点击各自分区作答；倒计时同步，全员完成后统一结算。</div><button class="vo-btn ghost" data-vact="mute" style="padding:6px 12px;font-size:12px">'+(pkMuted?'🔇 音效关':'🔊 音效开')+'</button><button class="vo-btn v-fullscreen-exit" data-vact="fullscreen" title="退出全屏不会结束对局，随时可切回" style="padding:8px 14px;font-size:13px;font-weight:700;border:2px solid #ffd76a;background:rgba(240,198,116,.16);color:#fff5cf;min-height:36px">⛶ '+(document.fullscreenElement||document.body.classList.contains('v-focusmode')?'退出全屏':'全屏对战')+'</button><button class="vo-btn ghost" data-vact="abort" title="结束本局并回到大厅（会二次确认）" style="padding:6px 12px;font-size:12px">✕ 撤离</button></div><div class="v-simgrid" style="--sim-count:'+(vsList?vsList.length:pk.count)+'">';
     vsList.forEach((s,i)=>{h+=vSimPlayerHTML(i)});
     return h+'</div>';
   }
@@ -1569,6 +1581,7 @@ function vStart(){
   },500);
   render();window.scrollTo(0,0);
   if(pk.mode==='local')vEnterFullscreen(); // 2/3 人均强制全屏，浏览器拒绝时用铺满兼容模式
+  vGuardPush();                            // 防手机侧滑/返回键把对局直接退掉
   startPkBattleAudio();showPkStartFlash();
 }
 function vNextWave(){
@@ -1954,25 +1967,47 @@ function pkFinalize(){
     if(got.length)toast('🎖 '+got.map(x=>(x.name||'玩家')+' +'+x.reward).join('、')+' 已记入各自账号');
     vLast={ranking:r,iWin:iWin,reward:myRow?myRow.reward:0,rows:rows,canUnlock:sc.duo?rows.some(x=>x.unlock):canUnlock,allFast:sc.allFast,duo:sc.duo};
   }
-  save();vPhase='result';render();window.scrollTo(0,0);
+  save();vPhase='result';render();window.scrollTo(0,0);vGuardDrop();
 }
 function stopVTimer(){if(vTimer){clearInterval(vTimer);vTimer=null}}
 function vEnterFullscreen(){
+  vFullscreenByUser=false;
   try{
     const main=document.getElementById('main');
     if(document.fullscreenElement||document.body.classList.contains('v-focusmode'))return;
-    if(main&&main.requestFullscreen)main.requestFullscreen().catch(()=>{document.body.classList.add('v-focusmode');render();if(vPhase==='play')showPkStartFlash()});
-    else{document.body.classList.add('v-focusmode');render();if(vPhase==='play')showPkStartFlash()}
-  }catch(e){document.body.classList.add('v-focusmode');render();if(vPhase==='play')showPkStartFlash()}
+    if(main&&main.requestFullscreen)main.requestFullscreen().catch(()=>{document.body.classList.add('v-focusmode');vFitClasses()});
+    else{document.body.classList.add('v-focusmode');vFitClasses()}
+  }catch(e){document.body.classList.add('v-focusmode');vFitClasses()}
 }
 function vExitFullscreen(){
+  /* 主动退出全屏：只切类，不整页重绘——对局中重建 DOM 会让正在点的单词失效，看起来像“点了没反应” */
+  vFullscreenByUser=true;
   try{if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});}catch(e){}
-  document.body.classList.remove('v-focusmode');render();
+  document.body.classList.remove('v-focusmode');
+  vFitClasses();
+  if(vPhase!=='play')render();
 }
 function vToggleFullscreen(){
   if(document.fullscreenElement||document.body.classList.contains('v-focusmode'))vExitFullscreen();else vEnterFullscreen();
 }
-document.addEventListener('fullscreenchange',()=>{if(activeTab==='vocab'){render();if(isLocalSim()&&vPhase==='play'&&!document.fullscreenElement){document.body.classList.add('v-focusmode');render();showPkStartFlash();toast('已保持全屏作战；如确需退出，请点击「退出全屏（需确认）」')}else if(vPhase==='play'&&document.fullscreenElement)showPkStartFlash()}});
+/* 全屏变化：对局中掉全屏（ESC、系统手势、转屏、浏览器强制）只做“铺满兜底”，
+   绝不再闪「3-2-1 敌军还有 5 秒到达战场」——旧版正是在这里重放开赛倒计时，玩家以为对局重开/退出。 */
+document.addEventListener('fullscreenchange',()=>{
+  if(activeTab!=='vocab')return;
+  if(vPhase==='play'){
+    const fs=!!document.fullscreenElement;
+    if(!fs&&!vFullscreenByUser&&!document.body.classList.contains('v-focusmode')){
+      document.body.classList.add('v-focusmode');
+      vFitClasses();
+      toast('已切换为铺满模式，对局继续（结束对局请点「✕ 撤离」）');
+      return;
+    }
+    if(vFullscreenByUser)vFullscreenByUser=false;
+    vFitClasses();
+    return;
+  }
+  render();
+});
 
 /* ---------- 英雄解锁体系（手册第 13 章，2026-12-10 落地） ----------
    货币：战功（coin，英雄解锁专用）、星章（stars，首次通关获得）；旧「勋章战功」merit 改称「荣誉」。
@@ -2672,6 +2707,47 @@ function openHoliday(){
   const cl=document.getElementById('hvClose');if(cl)cl.onclick=()=>closeModal();
 }
 
+/* ---------- 对局内二次确认（替代 confirm，防止全屏被强制退出 / 连点误确认） ---------- */
+function vAskConfirm(msg,onYes,opt){
+  try{
+    const host=document.getElementById('main')||document.body;
+    let bar=document.getElementById('vConfirmBar');
+    if(bar)bar.remove();
+    bar=document.createElement('div');bar.id='vConfirmBar';bar.className='v-confirm-bar';
+    bar.innerHTML='<div class="vc-msg">'+msg+'</div><div class="vc-btns"><button type="button" class="ghost" data-vc="no">取消，继续对战</button><button type="button" class="danger" data-vc="yes">确认</button></div>';
+    host.appendChild(bar);
+    const done=ok=>{clearTimeout(bar._t);try{bar.remove()}catch(e){};if(ok)onYes()};
+    bar.querySelector('[data-vc="no"]').onclick=()=>done(false);
+    bar.querySelector('[data-vc="yes"]').onclick=()=>done(true);
+    bar._t=setTimeout(()=>{try{bar.remove()}catch(e){}},(opt&&opt.ms)||8000);
+    return true;
+  }catch(e){return false}
+}
+/* ---------- 浏览器返回守卫：对局中按手机侧滑/返回键不再直接离开页面 ---------- */
+function vGuardPush(){
+  try{
+    if(vGuardOn)return;
+    history.pushState({__vGuard:1},'');vGuardOn=true;
+  }catch(e){}
+}
+function vGuardDrop(){
+  if(!vGuardOn)return;
+  vGuardOn=false;
+  try{if(history.state&&history.state.__vGuard)history.back()}catch(e){}
+}
+window.addEventListener('popstate',()=>{
+  if(activeTab==='vocab'&&vPhase==='play'){
+    vGuardOn=false;vGuardPush();
+    toast('对局进行中：如确需结束，请点「✕ 撤离」并确认');
+    return;
+  }
+  vGuardOn=false;
+});
+/* 误刷新 / 关标签页前提醒一次（移动端支持有限，桌面端有效） */
+window.addEventListener('beforeunload',e=>{
+  if(activeTab==='vocab'&&vPhase==='play'){e.preventDefault();e.returnValue='对局进行中，离开会丢失本局进度';return e.returnValue}
+});
+
 /* ---------- 动作分发 ---------- */
 function vocabAction(el){
   if(el.classList&&el.classList.contains('skill')&&vPhase==='play'){openRocketModal();return}
@@ -2780,7 +2856,7 @@ function vocabAction(el){
     if(pk.mode==='net'&&!pk.room){toast('请先创建或加入房间');return}
     vPhase="select";render();window.scrollTo(0,0);
   }
-  else if(a==="backLobby"){stopPkBattleAudio();vExitFullscreen();vPhase="lobby";render();window.scrollTo(0,0)}
+  else if(a==="backLobby"){stopPkBattleAudio();vGuardDrop();vExitFullscreen();vPhase="lobby";render();window.scrollTo(0,0)}
   else if(a==="backSelect"){vPhase="select";render();window.scrollTo(0,0)}
   else if(a==="unit"){
     if(!vUnlocked(el.dataset.u)){toast("🔒 上一关准确率需 ≥80%（两人 PK 取更快者，三人及以上取前两名）才能解锁（手册 12.3）");vBeep(160,.15,"sawtooth",.05);return}
@@ -2835,8 +2911,19 @@ function vocabAction(el){
     }
     vStart();
   }
-  else if(a==="fullscreen"){if(isLocalSim()&&vPhase==='play'){if(confirm('确定退出全屏吗？\n\n退出后仍可继续答题，但屏幕空间会变小。取消或误触将保持全屏。'))vExitFullscreen();return}vToggleFullscreen()}
-  else if(a==="mute"){pkMuted=!pkMuted;if(pkMuted)stopPkBattleAudio();else if(vPhase==='play')startPkBattleAudio();render()}
+  else if(a==="fullscreen"){
+    const wasFs=!!(document.fullscreenElement||document.body.classList.contains('v-focusmode'));
+    vToggleFullscreen();
+    if(vPhase==='play')toast(wasFs?'已退出全屏，对局继续；如要结束本局请点「✕ 撤离」':'已进入全屏对战');
+    return;
+  }
+  else if(a==="mute"){
+    pkMuted=!pkMuted;if(pkMuted)stopPkBattleAudio();else if(vPhase==='play')startPkBattleAudio();
+    /* 对局中只改按钮文字，不整页重绘：重建 DOM 会打断正在点的单词 */
+    const mb=document.querySelectorAll('[data-vact="mute"]');
+    if(mb.length)mb.forEach(b=>{b.textContent=pkMuted?'🔇 音效关':'🔊 音效开'});
+    else render();
+  }
   else if(a==="nextPlayer"){pk.cur++;vPhase="ready";render();window.scrollTo(0,0)}
   else if(a==="showResult"){pkFinalize()}
   else if(a==="pkAgain"){
@@ -2854,7 +2941,13 @@ function vocabAction(el){
       pk.cur=0;vPhase="ready";render();window.scrollTo(0,0);
     }
   }
-  else if(a==="abort"){if(confirm("确定撤离本次对战？本局进度不计入奖励。")){stopVTimer();stopPkBattleAudio();pkStopInterim();pkStopPoll();pkStopWait();pkDropCountdown();vExitFullscreen();vPhase="lobby";render()}}
+  else if(a==="abort"){
+    const n=(isLocalSim()&&vsList)?vsList.length:((pk&&pk.count)||1);
+    const msg=isLocalSim()
+      ? ('确认撤离本次对战？<br><b style="color:#ff8a7a">本机 '+n+' 位玩家的本局进度都会作废</b>（不计入奖励、不解锁），回到大厅。')
+      : '确认撤离本次对战？本局进度不计入奖励。';
+    vAskConfirm(msg,()=>{stopVTimer();stopPkBattleAudio();pkStopInterim();pkStopPoll();pkStopWait();pkDropCountdown();vGuardDrop();vExitFullscreen();vPhase="lobby";render()});
+  }
   else if(a==="rev"){vSpeak(el.dataset.w,isLocalSim()?vsSlot(vs):-1)}
   else if(a==="jump"){
     const n=parseInt(($("#vJump")||{}).value,10);
