@@ -812,13 +812,14 @@ function saveTeacherAcct(phone){try{localStorage.setItem(TEACHER_ACCT_KEY,JSON.s
    配置保存在本机（与教师账号同一机制）：班级列表、教师账号与班级授权、学生分班表。
    学生学习数据仍以云端 students 表为准，班级是教师/管理员侧的归属标签。 */
 const ORG_KEY = 'engHub_org_v1';
-function defOrg(){return{classes:[],teachers:[],studentClass:{},admin:{acct:'admin',pin:'admin888'}}}
+function defOrg(){return{classes:[],teachers:[],studentClass:{},members:{},admin:{acct:'admin',pin:'admin888'}}}
 function loadOrg(){
   try{
     const raw=JSON.parse(localStorage.getItem(ORG_KEY)||'null')||{},d=defOrg();
     raw.classes=Array.isArray(raw.classes)?raw.classes:d.classes;
     raw.teachers=Array.isArray(raw.teachers)?raw.teachers:d.teachers;
     raw.studentClass=(raw.studentClass&&typeof raw.studentClass==='object')?raw.studentClass:{};
+    raw.members=(raw.members&&typeof raw.members==='object')?raw.members:{};
     raw.admin=(raw.admin&&raw.admin.acct)?raw.admin:d.admin;
     return raw;
   }catch(e){return defOrg()}
@@ -829,17 +830,21 @@ function newCid(){return 'c'+Date.now().toString(36)+Math.floor(Math.random()*90
 function classById(id){return (ORG.classes||[]).find(c=>c.id===id)||null}
 function className(id){const c=classById(id);return c?c.name:''}
 /* 学生所属班级：优先本机分班表，其次学生端上报的班级；不认识的班级一律视为未分班（保证可见） */
+/* 学号规则：25 级 6 位（252101 = 25 + 原 2101）；旧 4 位 21xx / 22xx 自动升级为 25 前缀 */
+function normalizeSid(sid){const sd=String(sid||'').trim();if(/^2[12]\d{2}$/.test(sd))return '25'+sd;return sd}
+function validStudentSid(sid){return /^2[5-9]\d{4}$/.test(String(sid||''))}
+function sidClassKey(sid){const sd=normalizeSid(sid);return /^2[5-9]\d{4}$/.test(sd)?sd.slice(0,4):''}
+/* 班级名数字键：2521班→2521；旧「二21班」→2521（自动兼容） */
+function classKeyOfName(nm){const d=String(nm||'').replace(/[^0-9]/g,'');if(/^2[5-9]\d{2}$/.test(d))return d;if(/^2[12]$/.test(d))return '25'+d;return d}
 function autoClassIdBySid(sid){
-  const sd=String(sid||'');const p=/^21/.test(sd)?'21':(/^22/.test(sd)?'22':'');
-  if(!p)return '';
-  const c=(ORG.classes||[]).find(x=>String(x.name||'').replace(/[^0-9]/g,'')===p);
+  const k=sidClassKey(sid);if(!k)return '';
+  const c=(ORG.classes||[]).find(x=>classKeyOfName(x.name)===k);
   return c?c.id:'';
 }
 function classOf(sid){
-  const sd=String(sid||''),pref=sd.slice(0,2);
   const auto=autoClassIdBySid(sid);
-  /* 学号 21 / 22 开头：强制按前缀归班（前缀班存在时），手动分班表与旧上报班级都不再覆盖 */
-  if(auto&&(pref==='21'||pref==='22'))return auto;
+  /* 学号 25 开头：强制按学号归班（对应班存在时），手动分班表与旧上报班级都不再覆盖 */
+  if(auto)return auto;
   const m=ORG.studentClass&&ORG.studentClass[sid];
   if(m&&classById(m))return m;
   if(auto)return auto;
@@ -847,31 +852,65 @@ function classOf(sid){
   return c&&classById(c)?c:'';
 }
 function classLabelOf(sid){return className(classOf(sid))||'未分班'}
-/* 确保「二21班 / 二22班」存在（缺则建），返回 {c21,c22} */
+/* 确保「2521班 / 2522班」存在（缺则建，旧「二21班」自动改名），返回 {c21,c22} */
 function ensurePrefixClasses(){
-  const mk=function(nm,pre){let c=(ORG.classes||[]).find(function(x){return String(x.name||'').replace(/[^0-9]/g,'')===pre});if(!c){c={id:newCid(),name:nm};ORG.classes.push(c)}return c};
-  return {c21:mk('二21班','21'),c22:mk('二22班','22')};
+  const mk=function(nm,key){
+    let c=(ORG.classes||[]).find(function(x){return classKeyOfName(x.name)===key});
+    if(!c){c={id:newCid(),name:nm};ORG.classes.push(c)}
+    else if(String(c.name)!==nm)c.name=nm;
+    return c;
+  };
+  return {c21:mk('2521班','2521'),c22:mk('2522班','2522')};
 }
-/* 按学号前缀重新筛选班级：21 开头→二21班，22 开头→二22班；清理学号不匹配却挂在 21/22 班的误分记录 */
+/* 按学号重新筛选班级：2521xx→2521班，2522xx→2522班；清理学号不匹配却挂在这两个班的误分记录 */
 function rescreenSidClasses(){
-  const cc=ensurePrefixClasses(),c21=cc.c21,c22=cc.c22;
+  const cc=ensurePrefixClasses(),map={'2521':cc.c21.id,'2522':cc.c22.id};
   let n21=0,n22=0,clean=0;
   Object.keys(state.roster||{}).forEach(function(sid){
     if(badKey(sid)||String(sid).indexOf('pkroom_')===0)return;
-    const sd=String(sid),pref=sd.slice(0,2),cid=pref==='21'?c21.id:(pref==='22'?c22.id:'');
+    const key=sidClassKey(sid),cid=key?map[key]:'';
     if(!cid)return;
     ORG.studentClass[sid]=cid;
     const r=state.roster[sid];if(r)r.identity=Object.assign({},r.identity||{},{sid:sid,class:cid});
-    if(pref==='21')n21++;else n22++;
+    if(key==='2521')n21++;else n22++;
   });
-  /* 清理：手动分班表里学号不是 21/22 开头、却被挂在 21/22 班的记录 */
+  /* 清理：手动分班表里学号不属于这两个班、却被挂进去的记录 */
   Object.keys(ORG.studentClass||{}).forEach(function(sid){
-    const pref=String(sid).slice(0,2);if(pref==='21'||pref==='22')return;
+    if(sidClassKey(sid))return;
     const cid=ORG.studentClass[sid];
-    if(cid===c21.id||cid===c22.id){delete ORG.studentClass[sid];clean++}
+    if(cid===cc.c21.id||cid===cc.c22.id){delete ORG.studentClass[sid];clean++}
   });
   saveOrg();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
   return {n21:n21,n22:n22,clean:clean};
+}
+/* 旧学号一次性升级：本机改名 + 云端改写（删旧 sid 行、写新 sid 行），历史数据全部保留 */
+async function migrateSid25(){
+  const pairs=[];
+  Object.keys(state.roster||{}).forEach(function(old){
+    if(badKey(old)||old.indexOf('pkroom_')===0)return;
+    const nw=normalizeSid(old);
+    if(nw===old||state.roster[nw])return;
+    pairs.push([old,nw]);
+  });
+  pairs.forEach(function(p){
+    const old=p[0],nw=p[1],snap=state.roster[old];
+    state.roster[nw]=snap;delete state.roster[old];
+    if(snap.identity)snap.identity.sid=nw;
+    if(ORG.studentClass[old]!==undefined){ORG.studentClass[nw]=ORG.studentClass[old];delete ORG.studentClass[old]}
+    if(ORG.members&&ORG.members[old]){ORG.members[nw]=ORG.members[old];delete ORG.members[old]}
+    if(state.identity&&state.identity.sid===old)state.identity.sid=nw;
+  });
+  if(pairs.length){
+    saveOrg();
+    try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
+    if(cloudReady()){
+      let n=0;
+      for(const p of pairs){try{await cloudRenameSid(p[0],p[1],state.roster[p[1]]);n++}catch(e){}}
+      if(n)cloudState='on';
+    }
+  }
+  rescreenSidClasses();
+  return pairs.length;
 }
 function setStudentClass(sid,cid){
   if(!sid)return false;
@@ -937,20 +976,74 @@ function classBarHTML(){
   h+='</div>';
   return h;
 }
+/* ============ 授权令牌：班级加入码 / 教师开通码（离线可校验，跨设备可用） ============
+   教师账号只能由管理员开设并发放「开通码」，老师在任何设备粘贴开通码即可激活；
+   学生不能自行注册，必须由班级老师发放「班级加入码」后首次加入。 */
+const EH_SALT='enghub-2026-auth';
+function ehSig(str){let h=2166136261;const t=String(str||'');for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36).toUpperCase().padStart(7,'0')}
+function classJoinKey(cid){const c=classById(cid);const num=String((c&&c.name)||'').replace(/[^0-9]/g,'');return num?('C'+num):('K'+String(cid||'').slice(-6))}
+function classJoinCode(cid){const k=classJoinKey(cid);return 'EH-'+ehSig(EH_SALT+'|join|'+k).slice(0,6)}
+function joinCodeOk(sid,code){
+  const key=sidClassKey(sid);
+  if(!key)return false;
+  const want=ehSig(EH_SALT+'|join|C'+key).slice(0,6);
+  const got=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!got)return false;
+  return got===want||got===('EH'+want);
+}
+function b64u(s){try{return btoa(unescape(encodeURIComponent(String(s)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}catch(e){return ''}}
+function unb64u(s){try{return decodeURIComponent(escape(atob(String(s||'').replace(/-/g,'+').replace(/_/g,'/'))))}catch(e){return ''}}
+function teacherCodeOf(t){
+  const o={v:1,p:String(t.phone||''),n:String(t.name||''),k:String(t.pin||''),c:(t.classes||[]).map(id=>className(id)).filter(Boolean)};
+  const b=b64u(JSON.stringify(o));
+  return 'EHT.'+b+'.'+ehSig(EH_SALT+'|t|'+b).slice(0,4);
+}
+function parseTeacherCode(code){
+  const m=String(code||'').trim().replace(/\s+/g,'').match(/^EHT\.([A-Za-z0-9_-]+)\.([A-Z0-9]{4})$/);
+  if(!m)return null;
+  if(ehSig(EH_SALT+'|t|'+m[1]).slice(0,4)!==m[2])return null;
+  let o=null;try{o=JSON.parse(unb64u(m[1]))}catch(e){return null}
+  if(!o||o.v!==1||!/^\d{11}$/.test(String(o.p||'')))return null;
+  return o;
+}
+/* 激活教师开通码：按班级名称匹配本机班级，缺失则新建，保证跨设备可用 */
+function activateTeacherCode(code){
+  const o=parseTeacherCode(code);
+  if(!o){toast('开通码无效或已损坏，请向管理员重新索取');return null}
+  const cids=[];
+  (o.c||[]).forEach(function(nm){
+    if(!nm)return;
+    let c=(ORG.classes||[]).find(function(x){return String(x.name)===String(nm)});
+    if(!c){c={id:newCid(),name:String(nm)};ORG.classes.push(c);}
+    cids.push(c.id);
+  });
+  let t=(ORG.teachers||[]).find(function(x){return x.phone===o.p});
+  if(!t){t={phone:o.p,name:o.n||'教师',pin:o.k||o.p.slice(-6),classes:cids};ORG.teachers.push(t);}
+  else{t.name=o.n||t.name;t.pin=o.k||t.pin;t.classes=cids;}
+  saveOrg();
+  return t;
+}
+function copyText(t){
+  const txt=String(t||'');
+  const fb=function(){
+    try{
+      const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.top='-1000px';ta.style.opacity='0';
+      document.body.appendChild(ta);ta.focus();ta.select();document.execCommand('copy');document.body.removeChild(ta);
+      toast('已复制：'+txt);
+    }catch(e){prompt('请手动复制以下内容：',txt)}
+  };
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(function(){toast('已复制：'+txt)},fb);
+    }else fb();
+  }catch(e){fb()}
+}
 function teacherLoginTry(phone,pin){
   if(!/^\d{11}$/.test(phone)){toast('账号或密码不正确');return false}
-  const reg=teacherAcctPhone();
-  let t=(ORG.teachers||[]).find(x=>x.phone===phone);
-  if(!t){
-    if((ORG.teachers||[]).length){toast('该教师账号未开通，请联系管理员');return false}
-    if(reg&&phone!==reg){toast('账号或密码不正确');return false}
-    if(pin!==phone.slice(-6)){toast('账号或密码不正确');return false}
-    t={phone:phone,name:'教师',pin:phone.slice(-6),classes:ORG.classes.map(c=>c.id)};
-    ORG.teachers.push(t);saveOrg();
-    toast('教师账号已创建，并已关联全部现有班级');
-  }else if(String(t.pin||phone.slice(-6))!==String(pin)){
-    toast('账号或密码不正确');return false;
-  }
+  const t=(ORG.teachers||[]).find(x=>x.phone===phone);
+  if(!t){toast('该教师账号尚未获得管理员授权：请向管理员索取「开通码」，点「用开通码激活」');return false}
+  if(String(t.pin||phone.slice(-6))!==String(pin)){toast('账号或密码不正确');return false}
+  if(!(t.classes||[]).length&&(ORG.classes||[]).length)toast('提示：你还没有被分配班级，请联系管理员勾选班级');
   saveTeacherAcct(phone);classFilter='all';
   return true;
 }
@@ -1497,7 +1590,7 @@ function rankSectionHTML(){
       cls.forEach(function(c,i){h+='<tr'+(classFilter===c.cid?' style="background:var(--soft)"':'')+'><td><b>'+(i+1)+'</b></td><td>'+esc(c.name)+'</td><td>'+c.n+'</td><td>'+c.sum+'⭐</td><td><b>'+c.avg+'</b></td></tr>'});
       h+='</table>';
     }else{
-      h+='<div class="hint">还没有分班数据：建好「二21班 / 二22班」后，学号 21 / 22 开头的学生自动归班，这里就会出现班级排名。</div>';
+      h+='<div class="hint">还没有分班数据：建好「2521班 / 2522班」后，学号 2521 / 2522 开头的学生自动归班，这里就会出现班级排名。</div>';
     }
     h+='</div>';
     h+='<div class="card"><div class="section-title">🥇 全校排名 <span class="tag">共 '+total+' 人 · 前 20</span></div>';
@@ -1745,12 +1838,14 @@ function drawLoginPage(){
   /* ===== ① 学生 ===== */
   h+='<section class="lp-panel p-stu'+(curRole==='student'?' on':'')+'" data-panel="student">';
   h+='<div class="lp-ph" data-focus="lpName"><span class="lp-pi" draggable="false">👨‍🎓</span><div class="lp-pht"><div class="lp-pn">学生</div><div class="lp-pd">刷题 · 打卡 · 攒积分</div></div>'+(curRole==='student'?'<span class="lp-now">当前</span>':'')+'</div>';
-  h+='<div class="lp-form"><div class="hint" style="margin-bottom:10px">姓名 + 学号登录，学号为 21 或 22 开头的四位数；初始密码 985211，首次登录须改为 4–12 位数字。</div>';
-  h+='<input id="lpName" placeholder="姓名（账号）" autocomplete="off"><input id="lpSid" placeholder="学号（如 2101）" inputmode="numeric" maxlength="4" autocomplete="off">';
+  h+='<div class="lp-form"><div class="hint" style="margin-bottom:10px">学生账号由<b>班级老师统一加入</b>：首次登录需填写老师发放的「班级加入码」，姓名须与名单一致；学号为 25 开头的六位数（如 252101），初始密码 985211，登录后须改为 4–12 位数字。</div>';
+  h+='<input id="lpName" placeholder="姓名（账号）" autocomplete="off"><input id="lpSid" placeholder="学号（如 252101）" inputmode="numeric" maxlength="6" autocomplete="off">';
   if(ORG.classes.length){
     h+='<select id="lpClass" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px;font-size:14px;margin-bottom:9px;background:#fff"><option value="">选择班级（可留空，由老师分配）</option>'+ORG.classes.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('')+'</select>';
   }
-  h+='<input id="lpStuPin" type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off" placeholder="学生密码（4–12 位数字）"><button class="btn primary" id="lpStuGo">登录学生身份</button>';
+  h+='<input id="lpStuPin" type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off" placeholder="学生密码（4–12 位数字）">';
+  h+='<input id="lpJoin" autocomplete="off" maxlength="16" placeholder="班级加入码（首次加入必填，如 EH-AB12CD）" style="letter-spacing:1px">';
+  h+='<button class="btn primary" id="lpStuGo">登录学生身份</button>';
   const ids=Object.keys(state.roster).filter(sid=>sid.indexOf('pkroom_')!==0&&state.roster[sid]&&state.roster[sid].identity);
   if(ids.length){
     h+='<div class="lp-quick"><div class="section-title" style="font-size:12px;margin-bottom:6px">本机已有学生（点击填入，仍需密码）</div>';
@@ -1764,8 +1859,9 @@ function drawLoginPage(){
   const t=currentTeacher(),cls=(t?classesForTeacher(t):[]).map(c=>className(c)).filter(Boolean);
   h+='<section class="lp-panel p-tea'+(curRole==='teacher'?' on':'')+'" data-panel="teacher">';
   h+='<div class="lp-ph" data-focus="lpPhone"><span class="lp-pi" draggable="false">👩‍🏫</span><div class="lp-pht"><div class="lp-pn">教师</div><div class="lp-pd">管理班级 · 查看学情</div></div>'+(curRole==='teacher'?'<span class="lp-now">当前</span>':'')+'</div>';
-  h+='<div class="lp-form"><div class="hint" style="margin-bottom:10px">教师账号 + 密码登录，一位老师可管理多个班级。'+(t?('当前账号：'+esc(t.name||'教师')+' · 管理 '+cls.length+' 个班级'):'账号由管理员开设')+'</div>';
-  h+='<input id="lpPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="教师账号" style="letter-spacing:2px"><input id="lpPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="密码" style="text-align:center;letter-spacing:3px"><button class="btn primary" id="lpTeaGo">登录教师身份</button>';
+  h+='<div class="lp-form"><div class="hint" style="margin-bottom:10px">教师账号须<b>管理员授权开通</b>，一位老师可管理多个班级。'+(t?('当前账号：'+esc(t.name||'教师')+' · 管理 '+cls.length+' 个班级'):'新教师请用管理员发放的「开通码」激活')+'</div>';
+  h+='<input id="lpPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="教师账号（手机号）" style="letter-spacing:2px"><input id="lpPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="密码" style="text-align:center;letter-spacing:3px"><button class="btn primary" id="lpTeaGo">登录教师身份</button>';
+  h+='<button class="btn ghost sm" id="lpTAct" style="width:100%;margin-top:8px">🆔 用开通码激活（新教师首次使用）</button>';
   if(cls.length)h+='<div class="hint" style="margin-top:8px">我的班级：'+esc(cls.join('、'))+'</div>';
   if(teacherAuthed)h+='<div class="hint" style="margin-top:8px">✅ 教师已登录（本机保持）</div><div class="row" style="gap:8px;margin-top:8px"><button class="btn ghost sm" id="lpTeaBack" style="flex:1">进入教师后台</button>'+(loginMode==='switch'?'<button class="btn ghost sm" id="lpTeaOut" style="flex:1">退出教师身份</button>':'')+'</div>';
   h+='</div></section>';
@@ -1782,7 +1878,15 @@ function drawLoginPage(){
   h+='<div class="lp-foot">三个身份互不影响，可分别登录；登录后可随时在右上角切换身份</div></div>';
   lp.innerHTML=h;
   lp.querySelectorAll('.lp-ph').forEach(ph=>ph.onclick=()=>{const id=ph.dataset.focus,el=id?$('#'+id):null;if(el)el.focus()});
-  if($('#lpStuGo'))$('#lpStuGo').onclick=()=>{const cl=$('#lpClass')?$('#lpClass').value:'';if(studentLoginTry($('#lpName').value.trim(),$('#lpSid').value.trim(),$('#lpStuPin').value.trim(),cl))hideLoginPage()};
+  if($('#lpStuGo'))$('#lpStuGo').onclick=()=>{const cl=$('#lpClass')?$('#lpClass').value:'';if(studentLoginTry($('#lpName').value.trim(),$('#lpSid').value.trim(),$('#lpStuPin').value.trim(),cl,$('#lpJoin')?$('#lpJoin').value.trim():''))hideLoginPage()};
+  (function(){
+    const sidEl=$('#lpSid'),joinEl=$('#lpJoin');
+    if(!sidEl||!joinEl)return;
+    const upd=function(){const sid=sidEl.value.trim(),r=state.roster[sid];
+      joinEl.placeholder=(r&&r.studentPin)?'本机已加入，加入码可留空':'班级加入码（首次加入必填，如 EH-AB12CD）';};
+    sidEl.addEventListener('input',upd);upd();
+  })();
+  if($('#lpTAct'))$('#lpTAct').onclick=()=>openTeacherActivateModal();
   if($('#lpStuPin'))$('#lpStuPin').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#lpStuGo').click()}};
   if($('#lpTeaGo'))$('#lpTeaGo').onclick=()=>{
     if(teacherLoginTry($('#lpPhone').value.trim(),$('#lpPin').value.trim())){
@@ -1842,8 +1946,10 @@ function openTeacherLoginModal(){
   }else{
     h+='<div class="hint" style="margin-bottom:10px">请输入教师账号和密码；验证后本机保持登录。</div>';
     h+='<div style="margin-bottom:10px"><input id="homePhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="教师账号" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px;letter-spacing:2px"></div>';
-    h+='<div style="margin-bottom:14px"><input id="homePinInput" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="密码" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px;text-align:center;letter-spacing:3px"></div>';
+    h+='<div style="margin-bottom:14px"><input id="homePinInput" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="密码" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px;text-align:center;letter-spacing:3px"></div>';
     h+='<button class="btn primary" id="homePinSubmit" style="width:100%;padding:13px">登录教师身份</button>';
+    h+='<button class="btn ghost" id="homeTAct" style="width:100%;padding:11px;margin-top:9px">🆔 用开通码激活（新教师首次使用）</button>';
+    h+='<div class="hint" style="margin-top:10px">教师账号只能由管理员开设；首次在本机使用请先粘贴开通码激活。</div>';
   }
   h+='</div></div>';
   m.innerHTML=h;m.classList.remove('hidden');
@@ -1852,6 +1958,8 @@ function openTeacherLoginModal(){
   if(go)go.onclick=()=>{closeModal();activeTab='teacher';render();window.scrollTo(0,0);toast('已进入教师后台')};
   const out=$('#homeTeacherOut');
   if(out)out.onclick=()=>{setTeacherAuth(false);setAdminAuth(false);closeModal();if(!state.identity)showLoginPage('auto');else{render();toast('已退出教师身份')}};
+  const act=$('#homeTAct');
+  if(act)act.onclick=()=>{closeModal();openTeacherActivateModal()};
   const submit=$('#homePinSubmit');
   if(submit){
     const tryLogin=()=>{
@@ -1871,27 +1979,37 @@ function openIdentityModal(){
   if(ORG.classes.length){
     cls='<div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">班级</div><select id="idClass" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px;background:#fff"><option value="">未分班（由老师分配）</option>'+ORG.classes.map(c=>'<option value="'+esc(c.id)+'"'+(classOf(id.sid)===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></div>';
   }
-  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>👤 学生身份认证</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:14px">学号须为 21 或 22 开头的四位数；初始密码为 985211，首次登录后须修改密码。</div><div style="margin-bottom:10px"><div class="hint" style="margin-bottom:5px">姓名</div><input id="idName" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入姓名" value="'+esc(id.name||'')+'"></div><div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学号</div><input id="idSid" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="如 2101" inputmode="numeric" maxlength="4" value="'+esc(id.sid||'')+'"></div>'+cls+'<div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学生密码</div><input id="idPin" type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="4–12 位数字密码"></div><button class="btn primary" id="saveIdentity" style="width:100%;padding:13px">验证并开始</button></div></div>';
+  const hasAcct=!!(state.roster[id.sid||'']&&state.roster[id.sid||''].studentPin);
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>👤 学生身份认证</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:14px">学生账号由班级老师统一加入。学号须为 25 开头的六位数（如 252101）；初始密码为 985211，首次登录后须修改密码。</div><div style="margin-bottom:10px"><div class="hint" style="margin-bottom:5px">姓名</div><input id="idName" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入姓名" value="'+esc(id.name||'')+'"></div><div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学号</div><input id="idSid" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="如 252101" inputmode="numeric" maxlength="6" value="'+esc(id.sid||'')+'"></div>'+cls+'<div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学生密码</div><input id="idPin" type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="4–12 位数字密码"></div>'+(hasAcct?'':'<div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">班级加入码（首次加入必填）</div><input id="idJoin" autocomplete="off" maxlength="16" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px;letter-spacing:1px" placeholder="如 EH-AB12CD"></div>')+'<button class="btn primary" id="saveIdentity" style="width:100%;padding:13px">验证并开始</button></div></div>';
   m.classList.remove('hidden');
   $('#closeModal').onclick=closeModal;
   $('#saveIdentity').onclick=()=>{
     const name=$('#idName').value.trim(),sid=$('#idSid').value.trim(),cl=$('#idClass')?$('#idClass').value:'';
-    if(studentLoginTry(name,sid,$('#idPin').value.trim(),cl))closeModal();
+    if(studentLoginTry(name,sid,$('#idPin').value.trim(),cl,$('#idJoin')?$('#idJoin').value.trim():''))closeModal();
   };
 }
-function validStudentSid(sid){return /^(?:21|22)\d{2}$/.test(String(sid||''))}
+/* 学号校验见上（25 级 6 位，validStudentSid） */
 function studentPasswordSet(sid){const s=state.roster[sid];return !!(s&&s.studentPin)}
 function setStudentPassword(sid,pin){
-  if(!validStudentSid(sid)){toast('学号须为 21 或 22 开头的四位数');return false}
+  if(!validStudentSid(normalizeSid(sid))){toast('学号须为 25 开头的六位数（如 252101）');return false}
   if(!/^\d{4,12}$/.test(String(pin||''))){toast('学生密码须为 4–12 位数字');return false}
   if(!state.roster[sid])return false;
   state.roster[sid].studentPin=String(pin);save();return true;
 }
 const STUDENT_INITIAL_PIN='985211';
-function studentLoginTry(name,sid,pin,classId){
-  if(!name||!validStudentSid(sid)){toast('请填写姓名，学号须为 21 或 22 开头的四位数');return false}
+function studentLoginTry(name,sid,pin,classId,joinCode){
+  const rawSid=String(sid||'').trim();sid=normalizeSid(rawSid);
+  const upgraded=rawSid!==sid;
+  if(!name||!validStudentSid(sid)){toast('请填写姓名，学号须为 25 开头的六位数（如 252101）');return false}
   if(!/^\d{4,12}$/.test(String(pin||''))){toast('请输入 4–12 位数字密码');return false}
   let r=state.roster[sid];
+  const hasAcct=!!(r&&r.studentPin);
+  /* 首次加入必须由班级老师发放加入码，学生不能自行注册 */
+  if(!hasAcct&&!joinCodeOk(sid,joinCode)){toast('首次加入需输入班级加入码（向班级老师索取，形如 EH-AB12CD）');return false}
+  if(!hasAcct){
+    const mem=ORG.members&&ORG.members[sid];
+    if(mem&&mem.name&&String(mem.name)!==String(name)){toast('姓名与该班名单不一致，请联系班级老师核对');return false}
+  }
   if(r&&r.studentPin){
     if(r.studentPin!==pin){toast('学号或密码不正确');return false}
     const nm=(r.identity&&r.identity.name)||r.name||name;
@@ -1901,11 +2019,11 @@ function studentLoginTry(name,sid,pin,classId){
   switchStudent(name,sid,classId);r=state.roster[sid];
   /* 学号 21 / 22 开头：登录就归入对应前缀班（写入手动表，导出与统计口径一致） */
   const pcid=autoClassIdBySid(sid);
-  if(pcid&&/^2[12]/.test(String(sid)))setStudentClass(sid,pcid);
+  if(pcid&&sidClassKey(sid))setStudentClass(sid,pcid);
   else if(classId&&classById(classId)&&!classOf(sid))setStudentClass(sid,classId);
   if(!r.studentPin){r.studentPin=STUDENT_INITIAL_PIN;save()}
   if(r.studentPin===STUDENT_INITIAL_PIN){toast('登录成功，请立即修改初始密码');setTimeout(()=>openStudentPinChange(),80)}
-  else toast('学生登录成功');
+  else toast('学生登录成功'+(upgraded?('（旧学号已升级为 '+sid+'，请通知老师）'):''));
   return true;
 }
 function openStudentPinChange(){
@@ -1916,13 +2034,14 @@ function openStudentPinChange(){
   $('#changeStuPinSave').onclick=()=>{const a=$('#changeStuPin').value.trim(),b=$('#changeStuPin2').value.trim();if(a!==b){toast('两次输入的密码不一致');return}if(a===STUDENT_INITIAL_PIN){toast('新密码不能与初始密码相同');return}if(setStudentPassword(sid,a)){closeModal();render();toast('学生密码已修改')}};
 }
 function switchStudent(name,sid,classId){
-  if(!validStudentSid(sid)){toast('学号须为 21 或 22 开头的四位数');return false}
+  sid=normalizeSid(sid);
+  if(!validStudentSid(sid)){toast('学号须为 25 开头的六位数（如 252101）');return false}
   syncRoster();
   const s=state.roster[sid],fresh=defState();
   DATA_FIELDS.forEach(k=>{state[k]=s&&s[k]!==undefined?JSON.parse(JSON.stringify(s[k])):fresh[k]});
   const prevCls=(s&&s.identity&&s.identity.class)||'';
-  /* 学号 21/22 开头：登录 / 切换即按前缀锁定班级，忽略登录页下拉与旧的手动分班记录 */
-  const prefCls=autoClassIdBySid(sid),prefOk=prefCls&&/^2[12]/.test(String(sid));
+  /* 学号 25 开头：登录 / 切换即按学号锁定班级，忽略登录页下拉与旧的手动分班记录 */
+  const prefCls=autoClassIdBySid(sid),prefOk=prefCls&&!!sidClassKey(sid);
   state.identity={name:name,sid:sid,class:prefOk?prefCls:((classId&&classById(classId))?classId:(classOf(sid)||prevCls||''))};
   // 切换学生后，练习自动切到该学生的专属题（每人不同）
   const mine=assignArticles(sid,today());
@@ -2023,6 +2142,7 @@ function viewTeacher(){
   let h='<div class="card"><div class="row"><div class="section-title" style="margin:0">'+(adminAuthed?'🛡 管理员后台':'👩‍🏫 教师后台')+' <span class="tag">'+(adminAuthed?'全部班级':esc(teacherName()))+'</span></div><button class="btn ghost sm" id="teacherLogout">退出</button></div><div class="hint" style="margin-top:6px">当前范围：<b>'+esc(scope)+'</b> · '+roster.length+' 人'+(adminAuthed?' · 管理员可查看所有班级':' · 仅显示已授权班级与未分班学生')+'</div></div>';
   h+=classBarHTML();
   if(adminAuthed)h+=orgManageHTML();
+  h+=enrollHTML();
   h+='<div class="grid2">';
   const totalMin=Math.round(roster.reduce((a,s)=>a+(s.totalSeconds||0),0)/60);
   h+='<div class="card stat-card"><div class="stat-num">'+roster.length+'</div><div class="stat-unit">学生总数 · 今日活跃 '+active+'</div></div>';
@@ -2040,8 +2160,103 @@ function viewTeacher(){
   h+='<input id="teacherSearch" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13px;margin-bottom:10px" placeholder="🔍 搜索姓名 / 学号 / 班级" value="'+esc(teacherQuery)+'">';
   h+='<div id="rosterTable">'+rosterRows()+'</div></div>';
   const cloudTip=cloudReady()?('☁️ 云端同步：'+(cloudState==='on'?'已连接':cloudState==='syncing'?'同步中…':cloudState==='error'?'连接失败':'待同步')+' · 学生做题后自动汇总，点「刷新云端」立即拉取'):('☁️ 云端未配置：当前仅本机数据，学生手机做题不会汇总到这里');
-  h+='<div class="card"><div class="section-title">📤 数据操作</div><div class="row" style="flex-wrap:wrap;gap:8px">'+'<button class="btn primary sm" id="cloudRefresh">🔄 刷新云端</button><button class="btn ghost sm" id="exportCSV">导出当前范围 CSV</button><button class="btn ghost sm" id="importBtn">导入学生报告</button>'+(adminAuthed?'':'<button class="btn ghost sm" id="changePin">修改教师手机号/密码</button>')+'</div><div class="hint" style="margin-top:10px">'+cloudTip+'</div></div>';
+  h+='<div class="card"><div class="section-title">📤 数据操作</div><div class="row" style="flex-wrap:wrap;gap:8px">'+'<button class="btn primary sm" id="cloudRefresh">🔄 刷新云端</button><button class="btn ghost sm" id="exportCSV">导出当前范围 CSV</button><button class="btn ghost sm" id="importBtn">导入学生报告</button>'+(adminAuthed?'':'<button class="btn ghost sm" id="changePin">🔑 修改我的密码</button>')+'</div><div class="hint" style="margin-top:10px">'+cloudTip+'</div></div>';
   return h;
+}
+/* ===== 学生加入（老师统一加入，学生不能自行注册） ===== */
+function enrollHTML(){
+  if(!staffAuthed())return '';
+  const mine=(adminAuthed?ORG.classes:(ORG.classes||[]).filter(c=>teacherClassIds().indexOf(c.id)>=0));
+  if(!mine.length)return '';
+  const mems=ORG.members||{};
+  let h='<div class="card"><div class="section-title">👥 学生加入 <span class="tag">老师统一加入 · 学生不能自注册</span></div>';
+  h+='<div class="hint" style="margin-bottom:8px">学生账号由班级老师在这里统一加入：批量粘贴「学号 姓名」即可建号，学生首次登录时须填写该班「加入码」并用初始密码 <b>985211</b>；姓名与名单不一致会被拒绝。</div>';
+  mine.forEach(function(c){
+    const code=classJoinCode(c.id);
+    const list=Object.keys(mems).filter(function(sid){const m=mems[sid];return m&&(m.cid===c.id)});
+    const names=list.slice(0,8).map(function(sid){return (mems[sid].name||sid)}).join('、');
+    h+='<div class="org-row"><div style="flex:1;min-width:0"><b>'+esc(c.name)+'</b><div class="hint" style="font-size:11px">加入码 <b style="letter-spacing:1px">'+esc(code)+'</b> · 已加入 <b>'+list.length+'</b> 人'+(names?(' · '+esc(names)+(list.length>8?'…':'')):'')+'</div></div><button class="btn ghost sm" data-copy="'+esc(code)+'">复制加入码</button><button class="btn ghost sm" data-enroll="'+esc(c.id)+'">批量加入</button></div>';
+  });
+  h+='<div class="hint" style="margin-top:8px;font-size:11px">换设备时用管理员后台「导出配置 / 导入配置」同步名单；加入码固定不变，可直接发到班级群。</div></div>';
+  return h;
+}
+function openEnrollModal(cid){
+  const c=classById(cid);if(!c||!staffAuthed())return;
+  if(!adminAuthed&&teacherClassIds().indexOf(cid)<0){toast('你没有被授权管理该班');return}
+  const m=$('#modal'),code=classJoinCode(cid);
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>👥 批量加入 · '+esc(c.name)+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">'
+    +'<div class="hint" style="margin-bottom:8px">每行一位学生，格式「学号 姓名」或「姓名 学号」，例如 <b>252101 张小明</b>（旧学号 2101 会自动补成 252101）。加入码：<b style="letter-spacing:1px">'+esc(code)+'</b>（学生首次登录时填写）。</div>'
+    +'<textarea id="enrollText" rows="9" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;font-size:14px;line-height:1.7" placeholder="252101 张小明&#10;252102 李小红&#10;252103 王小刚"></textarea>'
+    +'<div class="hint" id="enrollTip" style="margin-top:8px">学号须为 25 开头的六位数（旧四位数会自动补 25）；重复学号会自动覆盖姓名。</div>'
+    +'<button class="btn primary" id="enrollGo" style="width:100%;margin-top:10px;padding:12px">加入这些学生</button></div></div>';
+  m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
+  $('#enrollGo').onclick=function(){
+    const lines=String($('#enrollText').value||'').split(/\r?\n/).map(function(x){return x.trim()}).filter(Boolean);
+    if(!lines.length){toast('请先粘贴学生名单');return}
+    const prefixOfClass=classKeyOfName(c.name);
+    let ok=0,skip=[];
+    lines.forEach(function(line){
+      const parts=line.split(/[\s,，、\t]+/).filter(Boolean);
+      const si=parts.findIndex(function(p){return validStudentSid(p)||/^2[12]\d{2}$/.test(p)});
+      if(si<0){skip.push(line);return}
+      const sid=normalizeSid(parts[si]),name=parts.filter(function(p,i){return i!==si}).join('')||sid;
+      const pref=sidClassKey(sid);
+      if(prefixOfClass&&pref!==prefixOfClass){skip.push(line+'（学号不属于本班）');return}
+      ORG.members[sid]=Object.assign({},ORG.members[sid]||{},{name:name,cid:cid,at:Date.now(),by:teacherName()});
+      const r=state.roster[sid]||{};
+      r.name=name;
+      r.identity=Object.assign({},r.identity||{},{name:name,sid:sid,class:cid});
+      if(!r.studentPin)r.studentPin=STUDENT_INITIAL_PIN;
+      state.roster[sid]=r;
+      ORG.studentClass[sid]=cid;
+      ok++;
+    });
+    saveOrg();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
+    closeModal();render();
+    toast('已加入 '+ok+' 名学生'+(skip.length?('，跳过 '+skip.length+' 行（格式或学号不符）'):''));
+  };
+}
+/* ===== 管理员：教师开通码 ===== */
+function openTeacherCodeModal(phone){
+  if(!adminAuthed)return;
+  const t=(ORG.teachers||[]).find(function(x){return x.phone===phone});if(!t)return;
+  const code=teacherCodeOf(t),m=$('#modal');
+  const cls=(t.classes||[]).map(function(id){return className(id)}).filter(Boolean);
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>🔗 教师开通码</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">'
+    +'<div class="hint" style="margin-bottom:10px"><b>'+esc(t.name||'教师')+'</b> · '+esc(t.phone)+' · 授权班级：'+esc(cls.join('、')||'未分配')+'</div>'
+    +'<textarea id="tCodeBox" readonly rows="4" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;font-size:12px;line-height:1.6;word-break:break-all">'+esc(code)+'</textarea>'
+    +'<div class="hint" style="margin-top:8px">把这串开通码发给老师：老师在任意设备打开网站 → 教师面板「用开通码激活」粘贴 → 自动开通并使用开通码内的初始密码登录。</div>'
+    +'<div class="row" style="gap:8px;margin-top:12px"><button class="btn primary" id="tCodeCopy" style="flex:1">复制开通码</button><button class="btn ghost" id="tCodeNew" style="flex:1">重新生成</button></div></div></div>';
+  m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
+  $('#tCodeCopy').onclick=function(){copyText(code)};
+  $('#tCodeNew').onclick=function(){
+    t.pin=String(Math.floor(100000+Math.random()*900000));saveOrg();closeModal();toast('已重置初始密码并生成新开通码');openTeacherCodeModal(phone);
+  };
+}
+function openTeacherActivateModal(){
+  const m=$('#modal');
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>🆔 教师开通码激活</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">'
+    +'<div class="hint" style="margin-bottom:10px">教师账号必须由管理员授权。粘贴管理员发给你的开通码，即可在本机开通账号并自动获得授权班级。</div>'
+    +'<textarea id="tActCode" rows="4" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;font-size:12px;line-height:1.6;word-break:break-all" placeholder="粘贴开通码（EHT. 开头）"></textarea>'
+    +'<div class="hint" style="margin-top:8px">开通后即可用「手机号 + 初始密码」登录，请登录后立即修改密码。</div>'
+    +'<div class="row" style="gap:8px;margin-top:12px"><button class="btn primary" id="tActGo" style="flex:1">激活</button><button class="btn ghost" id="tActCopyLogin" style="flex:1">开通并登录</button></div></div></div>';
+  m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
+  const doAct=function(autoLogin){
+    const t=activateTeacherCode($('#tActCode').value);
+    if(!t)return;
+    saveTeacherAcct(t.phone);
+    closeModal();
+    if(autoLogin){
+      setAdminAuth(false);setTeacherAuth(true);activeTab='teacher';window._autoPulled=false;
+      hideLoginPage&&hideLoginPage();render();window.scrollTo(0,0);
+      toast('✅ 已激活并登录：'+t.name+'（'+t.phone+'）');
+    }else{
+      toast('✅ 已激活 '+t.name+'，请用手机号 '+t.phone+' 和初始密码登录');
+      if(!$('#loginPage').classList.contains('hidden'))drawLoginPage();
+    }
+  };
+  $('#tActGo').onclick=function(){doAct(true)};
+  $('#tActCopyLogin').onclick=function(){doAct(true)};
 }
 /* ===== 管理员：班级与教师管理 ===== */
 function orgManageHTML(){
@@ -2051,8 +2266,8 @@ function orgManageHTML(){
   h+='<div class="hint" style="margin-bottom:8px">管理员可查看全部班级；一位老师可同时管理多个班级（点班级名即授权/取消）。配置保存在本机，可用「导出配置」在另一台设备「导入配置」。</div>';
   h+='<div class="row" style="gap:8px;flex-wrap:wrap;margin:2px 0 12px;padding:9px;background:var(--soft);border-radius:10px"><button class="btn primary sm" id="adminPinBtn">🔑 修改管理员密码</button><button class="btn ghost sm" id="orgExport">导出配置</button><button class="btn ghost sm" id="orgImport">导入配置</button></div>';
   h+='<div class="section-title" style="font-size:13px;margin-top:6px">🏷 班级 <span class="tag">'+ORG.classes.length+' 个</span></div>';
-  h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0 6px"><input id="newClassName" placeholder="如 二21班" style="flex:1;min-width:130px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><button class="btn primary sm" id="addClassBtn">＋ 新建班级</button><button class="btn ghost sm" id="autoClassBtn">⚡ 建二21/二22班</button><button class="btn ghost sm" id="rescreenClassBtn">🔄 重新筛选 21/22 班</button></div>';
-  h+='<div class="hint" style="margin-bottom:10px;font-size:11px">归班规则（强制）：学号 21 开头的学生一律归「二21班」，22 开头归「二22班」，登录即生效，手动分班表与旧班级记录都不再覆盖。点「🔄 重新筛选」可把历史上误分进二21 / 二22 班的学生按学号一次性纠正。</div>';
+  h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0 6px"><input id="newClassName" placeholder="如 2521班" style="flex:1;min-width:130px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><button class="btn primary sm" id="addClassBtn">＋ 新建班级</button><button class="btn ghost sm" id="autoClassBtn">⚡ 建2521/2522班</button><button class="btn ghost sm" id="sid25Btn">🚀 学号升级为25前缀</button><button class="btn ghost sm" id="rescreenClassBtn">🔄 重新筛选班级</button></div>';
+  h+='<div class="hint" style="margin-bottom:10px;font-size:11px">归班规则（强制）：学号 <b>2521</b> 开头一律归「2521班」，<b>2522</b> 开头归「2522班」，登录即生效，手动分班表与旧班级记录都不再覆盖。旧学号（2101 等）会自动升级为 252101；点「🚀 学号升级为25前缀」可一次性把本机与云端的旧学号全部改成新学号并保留历史数据。</div>';
   if(!ORG.classes.length)h+='<div class="hint" style="margin-bottom:8px">还没有班级。新建后可用「批量分班」按学号前缀一次性归班。</div>';
   ORG.classes.forEach(c=>{
     const n=base.filter(o=>classOf(o.sid)===c.id).length;
@@ -2061,25 +2276,26 @@ function orgManageHTML(){
   });
   h+='<div class="section-title" style="font-size:13px;margin-top:12px">👩‍🏫 教师账号 <span class="tag">'+ORG.teachers.length+' 位</span></div>';
   h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0 10px"><input id="newTPhone" type="tel" inputmode="numeric" maxlength="11" placeholder="手机号" style="flex:1;min-width:110px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><input id="newTName" placeholder="姓名" style="flex:1;min-width:80px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><input id="newTPin" type="password" inputmode="numeric" maxlength="12" placeholder="初始密码" style="flex:1;min-width:90px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><button class="btn primary sm" id="addTeacherBtn">＋ 添加教师</button></div>';
-  if(!ORG.teachers.length)h+='<div class="hint" style="margin-bottom:8px">还没有教师账号。添加后把班级勾选给对应老师，一位老师可勾选多个班级。</div>';
+  if(!ORG.teachers.length)h+='<div class="hint" style="margin-bottom:8px">还没有教师账号。教师账号只能在这里由管理员开设：添加后点「🔗 开通码」把码发给老师，老师在自己设备上激活即可登录（未授权的手机号无法登录）。</div>';
+  else h+='<div class="hint" style="margin-bottom:8px">教师账号须管理员授权：点「🔗 开通码」把码发给老师，老师在任意设备激活后即可登录；未授权账号无法登录。点班级名即授权/取消该班。</div>';
   ORG.teachers.forEach(t=>{
     const chips=ORG.classes.map(c=>'<button class="cls-chip'+(classesForTeacher(t).indexOf(c.id)>=0?' on':'')+'" data-tclass="'+esc(t.phone)+'|'+esc(c.id)+'">'+esc(c.name)+'</button>').join('');
-    h+='<div class="org-row"><div style="flex:1;min-width:0"><b>'+esc(t.name||'未命名老师')+'</b> <span class="muted" style="font-size:11px">'+esc(t.phone)+'</span><div class="org-chips">'+(chips||'<span class="hint">暂无班级可分配</span>')+'</div></div><div style="display:flex;flex-direction:column;gap:4px"><button class="btn ghost sm" data-rent="'+esc(t.phone)+'">改名</button><button class="btn ghost sm" data-resetteacher="'+esc(t.phone)+'">重置密码</button><button class="btn ghost sm" data-delteacher="'+esc(t.phone)+'" style="color:var(--accent)">删除</button></div></div>';
+    h+='<div class="org-row"><div style="flex:1;min-width:0"><b>'+esc(t.name||'未命名老师')+'</b> <span class="muted" style="font-size:11px">'+esc(t.phone)+'</span><div class="org-chips">'+(chips||'<span class="hint">暂无班级可分配</span>')+'</div></div><div style="display:flex;flex-direction:column;gap:4px"><button class="btn ghost sm" data-tcode="'+esc(t.phone)+'">🔗 开通码</button><button class="btn ghost sm" data-rent="'+esc(t.phone)+'">改名</button><button class="btn ghost sm" data-resetteacher="'+esc(t.phone)+'">重置密码</button><button class="btn ghost sm" data-delteacher="'+esc(t.phone)+'" style="color:var(--accent)">删除</button></div></div>';
   });
   h+='</div>';
   return h;
 }
 function autoCreatePrefixClasses(){
   if(!adminAuthed)return;
-  const want=[['二21班','21'],['二22班','22']];
+  const want=[['2521班','2521'],['2522班','2522']];
   const added=[];
   want.forEach(function(pair){
     const nm=pair[0],pre=pair[1];
-    const has=(ORG.classes||[]).some(function(c){return String(c.name||'').replace(/[^0-9]/g,'')===pre});
+    const has=(ORG.classes||[]).some(function(c){return classKeyOfName(c.name)===pre});
     if(!has){ORG.classes.push({id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:nm});added.push(nm)}
   });
   const rs=rescreenSidClasses();render();
-  toast((added.length?('已创建 '+added.join('、')+'；'):'二21班 / 二22班 已存在；')+'已按学号重新筛选：21 开头 '+rs.n21+' 人、22 开头 '+rs.n22+' 人已归班'+(rs.clean?('，清理误分 '+rs.clean+' 人'):''));
+  toast((added.length?('已创建 '+added.join('、')+'；'):'2521班 / 2522班 已存在；')+'已按学号重新筛选：2521 开头 '+rs.n21+' 人、2522 开头 '+rs.n22+' 人已归班'+(rs.clean?('，清理误分 '+rs.clean+' 人'):''));
 }
 function openBatchClassModal(cid){
   const c=classById(cid);if(!c||!adminAuthed)return;
@@ -2127,14 +2343,14 @@ function openAdminPinModal(){
   };
 }
 function exportOrg(){
-  const out={version:1,exportedAt:new Date().toISOString(),classes:ORG.classes,teachers:ORG.teachers,studentClass:ORG.studentClass};
+  const out={version:1,exportedAt:new Date().toISOString(),classes:ORG.classes,teachers:ORG.teachers,studentClass:ORG.studentClass,members:ORG.members||{}};
   const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='班级教师配置-'+today()+'.json';a.click();URL.revokeObjectURL(a.href);toast('班级与教师配置已导出');
 }
 function openOrgImport(){
   if(!adminAuthed)return;
   const m=$('#modal');
-  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>📥 导入班级与教师配置</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:10px">选择之前导出的 JSON 文件，会覆盖本机的班级、教师账号与学生分班表（不影响学习数据与管理员密码）。</div><input type="file" id="orgFile" accept=".json,application/json" style="width:100%;font-size:13px"><button class="btn primary" id="orgImpGo" style="width:100%;margin-top:12px;padding:12px">导入</button></div></div>';
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>📥 导入班级与教师配置</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:10px">选择之前导出的 JSON 文件，会覆盖本机的班级、教师账号、学生名单与学生分班表（不影响学习数据与管理员密码）。</div><input type="file" id="orgFile" accept=".json,application/json" style="width:100%;font-size:13px"><button class="btn primary" id="orgImpGo" style="width:100%;margin-top:12px;padding:12px">导入</button></div></div>';
   m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
   $('#orgImpGo').onclick=()=>{
     const f=$('#orgFile').files&&$('#orgFile').files[0];
@@ -2144,7 +2360,7 @@ function openOrgImport(){
       try{
         const o=JSON.parse(fr.result);
         if(!Array.isArray(o.classes)||!Array.isArray(o.teachers))throw new Error('bad');
-        ORG.classes=o.classes;ORG.teachers=o.teachers;ORG.studentClass=o.studentClass||{};
+        ORG.classes=o.classes;ORG.teachers=o.teachers;ORG.studentClass=o.studentClass||{};ORG.members=o.members||{};
         saveOrg();syncRosterIdentityClass();closeModal();render();toast('配置已导入');
       }catch(e){toast('配置文件格式不正确')}
     };
@@ -2294,7 +2510,7 @@ function openSidEditModal(oldSid){
   const m=$('#modal');
   m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>✏️ 修改学号</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">'
     +'<div class="hint" style="margin-bottom:12px">学生：<b>'+esc(id.name||'未命名')+'</b> · 原学号：<b>'+esc(old)+'</b></div>'
-    +'<div style="margin-bottom:8px"><div class="hint" style="margin-bottom:5px">新学号</div><input id="newSidInput" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入新学号" value="'+esc(old)+'"></div>'
+    +'<div style="margin-bottom:8px"><div class="hint" style="margin-bottom:5px">新学号</div><input id="newSidInput" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入新学号（如 252101）" maxlength="6" value="'+esc(old)+'"></div>'
     +'<div class="hint" style="margin-bottom:12px">修改后该学生的学习记录、积分和勋章全部保留；「专属题」会按新学号重新分配。云端会同步删除旧学号记录并写入新记录。若其他设备有新学生，请先点「刷新云端」再修改，避免学号重复。</div>'
     +'<button class="btn primary" id="sidSave" style="width:100%;padding:12px">保存新学号</button></div></div>';
   m.classList.remove('hidden');
@@ -2303,7 +2519,8 @@ function openSidEditModal(oldSid){
 }
 function saveSidChange(oldSid,newSid){
   if(!staffAuthed()){toast('仅教师/管理员可修改学号');return}
-  if(!validStudentSid(newSid)){toast('学号须为 21 或 22 开头的四位数');return}
+  newSid=normalizeSid(newSid);
+  if(!validStudentSid(newSid)){toast('学号须为 25 开头的六位数（如 252101）');return}
   if(newSid===oldSid){closeModal();toast('学号未改变');return}
   if(state.roster[newSid]){toast('该学号已存在，请先处理重复学生');return}
   const s=state.roster[oldSid];if(!s){toast('学生不存在');return}
@@ -2419,12 +2636,27 @@ function exportReport(){
   const blob=new Blob([JSON.stringify(r,null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='学习报告-'+state.identity.name+'-'+today()+'.json';a.click();URL.revokeObjectURL(a.href);toast('学习报告已导出，可发给老师');
 }
+/* 教师自助改密码：账号（手机号）与授权班级由管理员维护，教师只能改自己的登录密码 */
 function changePinModal(){
+  if(adminAuthed){toast('管理员请到「🛡 班级与教师管理」中重置教师密码');return}
+  const t=currentTeacher();
+  if(!t){toast('本机还没有已授权的教师账号，请先用开通码激活');return}
   const m=$('#modal');
-  const cur=teacherAcctPhone();
-  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>🔑 修改教师手机号</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:10px">登录密码自动等于手机号后 6 位，改手机号即改密码。'+(cur?('当前：'+esc(cur.slice(0,3))+'****'+esc(cur.slice(7))):'尚未注册教师账号。')+'</div><input id="newPhone" type="tel" inputmode="numeric" maxlength="11" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px" placeholder="输入新的 11 位手机号" value="'+esc(cur)+'"><button class="btn primary" id="pinSave" style="width:100%;margin-top:12px;padding:12px">保存</button></div></div>';
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>🔑 修改我的密码</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">'
+    +'<div class="hint" style="margin-bottom:10px">当前账号：<b>'+esc(t.name||'教师')+'</b> · '+esc(t.phone)+'（手机号与班级授权由管理员维护，如需更换请联系管理员）</div>'
+    +'<input id="oldPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px" placeholder="当前密码">'
+    +'<input id="newPin1" type="password" inputmode="numeric" maxlength="12" autocomplete="off" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px;margin-top:9px" placeholder="新密码（6–12 位数字）">'
+    +'<input id="newPin2" type="password" inputmode="numeric" maxlength="12" autocomplete="off" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px;margin-top:9px" placeholder="再次输入新密码">'
+    +'<button class="btn primary" id="pinSave" style="width:100%;margin-top:12px;padding:12px">保存</button>'
+    +'<div class="hint" style="margin-top:8px">忘记密码：请联系管理员在教师列表点「重置密码」，或重新索取开通码。</div></div></div>';
   m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
-  $('#pinSave').onclick=()=>{const v=$('#newPhone').value.trim();if(!/^\d{11}$/.test(v)){toast('请输入 11 位手机号');return}saveTeacherAcct(v);closeModal();toast('教师手机号已更新，密码为后 6 位：'+v.slice(-6))};
+  $('#pinSave').onclick=()=>{
+    const o=$('#oldPin').value.trim(),a=$('#newPin1').value.trim(),b=$('#newPin2').value.trim();
+    if(String(t.pin||'')!==o){toast('当前密码不正确');return}
+    if(!/^\d{6,12}$/.test(a)){toast('新密码须为 6–12 位数字');return}
+    if(a!==b){toast('两次输入的新密码不一致');return}
+    t.pin=a;saveOrg();closeModal();toast('密码已修改，下次请用新密码登录');
+  };
 }
 
 /* ======================= 阅读弹窗 ======================= */
@@ -2611,11 +2843,31 @@ $('#main').addEventListener('click',e=>{
   }
   if(e.target.id==='adminPinBtn'){openAdminPinModal();return}
   if(e.target.id==='autoClassBtn'){autoCreatePrefixClasses();return}
+  if(e.target.id==='sid25Btn'){
+    if(!adminAuthed){toast('仅管理员可操作');return}
+    if(!confirm('把本机与云端的旧学号（2101 等）统一升级为 25 前缀（252101），学习数据、积分、战功全部保留？'))return;
+    toast('正在升级学号…');
+    migrateSid25().then(n=>{render();toast(n?('已升级 '+n+' 名学生的学号（云端已同步）'):'没有需要升级的旧学号');});
+    return;
+  }
   if(e.target.id==='rescreenClassBtn'){
     if(!adminAuthed){toast('仅管理员可操作');return}
     const rs=rescreenSidClasses();render();
-    toast('已按学号重新筛选：21 开头归二21班 '+rs.n21+' 人，22 开头归二22班 '+rs.n22+' 人'+(rs.clean?('，清理误分 '+rs.clean+' 人'):''));
+    toast('已按学号重新筛选：2521 开头归2521班 '+rs.n21+' 人，2522 开头归2522班 '+rs.n22+' 人'+(rs.clean?('，清理误分 '+rs.clean+' 人'):''));
     return;
+  }
+  const cp=e.target.closest('[data-copy]');
+  if(cp){copyText(cp.dataset.copy);return}
+  const tc=e.target.closest('[data-tcode]');
+  if(tc){openTeacherCodeModal(tc.dataset.tcode);return}
+  const en=e.target.closest('[data-enroll]');
+  if(en){openEnrollModal(en.dataset.enroll);return}
+  const dm=e.target.closest('[data-delmember]');
+  if(dm){
+    if(!staffAuthed())return;
+    const sid=dm.dataset.delmember,mem=ORG.members&&ORG.members[sid];
+    if(!confirm('把 '+((mem&&mem.name)||sid)+' 从班级名单移除吗？学生已有的学习数据不会删除。'))return;
+    delete ORG.members[sid];saveOrg();render();toast('已从名单移除');return;
   }
   if(e.target.id==='orgExport'){exportOrg();return}
   if(e.target.id==='orgImport'){openOrgImport();return}
@@ -2720,6 +2972,6 @@ render();
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261211f"></script>
+<script src="vocab-module.js?v=20261211g"></script>
 </body>
 </html>
