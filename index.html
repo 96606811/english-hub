@@ -908,8 +908,8 @@ async function migrateSid25(doCloud){
       for(const p of pairs){try{await cloudRenameSid(p[0],p[1],state.roster[p[1]]);n++}catch(e){}}
       if(n)cloudState='on';
     }
+    rescreenSidClasses();
   }
-  rescreenSidClasses();
   return pairs.length;
 }
 function setStudentClass(sid,cid){
@@ -2847,7 +2847,7 @@ $('#main').addEventListener('click',e=>{
     if(!adminAuthed){toast('仅管理员可操作');return}
     if(!confirm('把本机与云端的旧学号（2101 等）统一升级为 25 前缀（252101），学习数据、积分、战功全部保留？'))return;
     toast('正在升级学号…');
-    migrateSid25().then(n=>{render();toast(n?('已升级 '+n+' 名学生的学号（云端已同步）'):'没有需要升级的旧学号');});
+    migrateSid25().then(n=>{rescreenSidClasses();render();toast(n?('已升级 '+n+' 名学生的学号（云端已同步）'):'没有需要升级的旧学号，已按 25 学号重刷班级');});
     return;
   }
   if(e.target.id==='rescreenClassBtn'){
