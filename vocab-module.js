@@ -1194,13 +1194,16 @@ function pkAcctModal(i){
   /* 打开弹窗顺手后台拉一次，拉到就刷新列表 */
   if(!pkRosterAt)pkPullRoster().then(n=>{if(n){paint();toast('已补充 '+n+' 个云端账号')}});
 }
+/* 学号：25 级 6 位（252101）；旧四位 2101 自动补 25 前缀 */
+function vNormSid(s){s=String(s||'').trim();return /^2[12]\d{2}$/.test(s)?('25'+s):s}
+function vSidOK(s){return /^2[5-9]\d{4}$/.test(vNormSid(s))}
 function pkAcctLogin(i){
   i=parseInt(i,10);if(!(i>=0))return;
   const d=pkDraft[i]||{};
-  const sid=String(d.sid||'').trim(),pin=String(d.pin||'').trim();
+  const sid=vNormSid(d.sid),pin=String(d.pin||'').trim();
   const focus=k=>{const e=document.querySelector('[data-pk'+k+'="'+i+'"]');if(e){try{e.focus()}catch(_){}}};
-  if(!sid){toast('玩家 '+(i+1)+'：请先填学号（21/22 开头的四位数，如 2101）');focus('sid');return}
-  if(!/^2[12]\d{2}$/.test(sid)){toast('学号应为 21/22 开头的四位数，如 2101');focus('sid');return}
+  if(!sid){toast('玩家 '+(i+1)+'：请先填学号（25 开头的六位数，如 252101）');focus('sid');return}
+  if(!vSidOK(sid)){toast('学号应为 25 开头的六位数，如 252101');focus('sid');return}
   if(!pin){toast('玩家 '+(i+1)+'：请填密码（首次为 985211）');focus('pin');return}
   if(pkBindAcct(i,sid,pin)){
     delete pkDraft[i];
@@ -1562,6 +1565,7 @@ function vJudge(enId,cnId,simI){
     if(enEl)enEl.classList.add('v-hit');if(cnEl)cnEl.classList.add('v-hit');
     vFxHit(simI,cnEl||enEl,gain,vs.combo);
     vToast("✔ 已消灭 ["+enId+"] +"+gain,simI);
+    if(vs.combo>0&&vs.combo%COMBO_CUT_AT===0)vComboTimeCut(simI);
     heroSkillHit(vs,simI,"match");
     setTimeout(()=>{vs=battle;if(vs.ended)return;if(vs.done>=vs.total)vEnd(true,false,simI);else if(!vs.wave.some(x=>!vs.doneIds[x[0]]))vNextWave();else vPaint()},350);
   }else{
@@ -1707,7 +1711,7 @@ function vPickOpt(id){
   if(vs.ended||vs.q.answered)return;
   const battle=vs,simI=isLocalSim()?vsSlot(vs):-1;
   vs.q.answered=true;vs.q.picked=id;
-  if(id===vs.q.item[0]){vs.hit++;recordHit();vs.combo++;vs.bestCombo=Math.max(vs.bestCombo,vs.combo);vs.score+=120+vs.combo*20;vs.done++;vGood();vFxHit(simI,null,vs.score,vs.combo);vToast("✔ 命中目标 ["+vs.q.item[0]+"]",simI);heroSkillHit(vs,simI,"audio")}
+  if(id===vs.q.item[0]){vs.hit++;recordHit();vs.combo++;vs.bestCombo=Math.max(vs.bestCombo,vs.combo);vs.score+=120+vs.combo*20;vs.done++;vGood();vFxHit(simI,null,vs.score,vs.combo);vToast("✔ 命中目标 ["+vs.q.item[0]+"]",simI);if(vs.combo>0&&vs.combo%COMBO_CUT_AT===0)vComboTimeCut(simI);heroSkillHit(vs,simI,"audio")}
   else{vs.miss++;recordMiss(vs.q.item[0]);vPenaltyWord(vs.q.item[0],simI);const sh=heroSkillShield(vs,simI);if(!sh)vs.combo=0;if(!sh)vs.hp-=15;vBad();vToast("✖ 误击！目标为 ["+vs.q.item[0]+"]"+(sh?"（护盾已吸收）":""),simI)}
   vPaint();setTimeout(()=>{vs=battle;if(vs.ended)return;if(vs.hp<=0)vEnd(false,false,simI);else if(vs.done>=vs.total)vEnd(true,false,simI);else vNextQ()},battle.q.picked!==battle.q.item[0]?1100:650);
 }
@@ -2036,6 +2040,31 @@ function pkApplyTimeWarp(){
   ps.forEach((p,i)=>{if(p&&!p.left&&i!==slot)minus+=(p.minus||0)});
   vs.tBonus=(my.plus||0)-minus;
 }
+/* 连击奖励：连击达到 45 次，其他所有玩家剩余时间各 −5 秒（连击中断后重新累计） */
+const COMBO_CUT_AT=45;
+const COMBO_CUT_MS=5000;
+function vComboTimeCut(simI){
+  const idx=(isLocalSim()&&Number.isInteger(simI)&&simI>=0)?simI:vsSlot(vs);
+  const self=isLocalSim()?vsList[idx]:vs;
+  if(!self||self.ended)return false;
+  if(isLocalSim()){
+    let n=0;
+    vsList.forEach(function(o,i){if(i!==idx&&o&&!o.ended){o.tBonus=(o.tBonus||0)-COMBO_CUT_MS;n++}});
+    if(!n)return false;
+    vsList.forEach(function(o,i){const el=$("#vhud-"+i);if(el)el.innerHTML=vSimHudHTML(i)});
+  }else if(pk&&pk.mode==='net'&&pk.room){
+    const slot=pk.mySlot||0;
+    pkRoomPatchAll(function(room){
+      const p=room.players[slot];
+      if(p)p.minus=(p.minus||0)+COMBO_CUT_MS;   /* 自己的 minus = 施加给其他玩家的减时 */
+    }).catch(function(){});
+    pkApplyTimeWarp();
+  }else return false;
+  vFxBanner(vFxLayer(simI),'时间 −5s','连击 45 · 对手时间被削','combo');
+  vSfx('ko');
+  vToast('⚡ 连击 45！其他玩家剩余时间各 −5 秒',simI);
+  return true;
+}
 /* 首次配对失误：每局 1 次护盾，免扣 HP（失误仍计入，不影响准确率） */
 function heroSkillShield(s,simI){
   if(!s)return false;
@@ -2147,6 +2176,16 @@ function heroEnsureGift(sid){
   }
   return !!got;
 }
+/* 多设备房间首关：直接赠送 1 位自选英雄（每账号一次），保证进房即可开打 */
+function heroNetGrant(sid,hid){
+  const a=heroAcctFor(sid);if(!a||!hid)return false;
+  if(a.owned[hid])return true;
+  if(a.netFree)return false;
+  const h=heroOf(hid);if(!h||h.limited)return false;
+  a.owned[hid]=1;a.netFree=1;
+  a.log.push({t:Date.now(),n:0,w:'房间对战首关赠送：'+h.name});
+  save();return true;
+}
 function heroGiftStep(k){
   const a=heroAcct();if(!a.gift.picked||a.gift.steps[k])return;
   a.gift.steps[k]=1;
@@ -2233,7 +2272,7 @@ function openHeroModal(hid){
   const prof=a.stats[hid]||{g:0,best:0};
   let acts='';
   if(own){
-    acts='<div class="hint">✅ 已拥有 · 熟练度 '+prof.g+' 局 · 最佳 '+(prof.best||0)+'%'+(heroProfOK(state.identity&&state.identity.sid,hid)?' · 可进排位 / 房间对战':' · 排位 / 房间需 ≥3 局且 ≥80%')+'</div>';
+    acts='<div class="hint">✅ 已拥有 · 熟练度 '+prof.g+' 局 · 最佳 '+(prof.best||0)+'%'+(heroProfOK(state.identity&&state.identity.sid,hid)?' · 可进排位 / 房间对战':' · 房间对战不限熟练度（首关可直接用）')+'</div>';
   }else if(h.limited){
     acts='<div class="hint">限定英雄：不出售、不参与轮换，只能通过主题活动代币、隐藏成就、节日与月考获得。</div>';
   }else{
@@ -2562,10 +2601,10 @@ function vocabAction(el){
   else if(a==="pkMode"){
     const md=el.dataset.m||'local';
     const cap=md==='net'?8:(md==='solo'?1:3);
-    const id=state.identity||{},sidOK=!!(id.sid&&/^2[12]\d{2}$/.test(String(id.sid)));
+    const id=state.identity||{},sidOK=!!(id.sid&&vSidOK(id.sid));
     /* 单人挑战 / 多设备房间都要有学生账号，否则进度与积分无处记录 */
     if((md==='net'||md==='solo')&&!sidOK){
-      toast('先登录学生身份（姓名 + 21/22 开头的学号）才能开'+(md==='solo'?'单人挑战':'多设备房间'));
+      toast('先登录学生身份（姓名 + 25 开头的六位学号）才能开'+(md==='solo'?'单人挑战':'多设备房间'));
       if(typeof openIdentityModal==='function')openIdentityModal();
       else toast('请到「数据」页填写姓名和学号');
       return;
@@ -2598,9 +2637,10 @@ function vocabAction(el){
     const hid=el.dataset.h,idx=pk.heroes.indexOf(hid),need=pkNeed();
     const hh=heroOf(hid),ac=heroAcct(),own=!!ac.owned[hid],free=heroFreeIds().indexOf(hid)>=0,tk=((ac.tickets||{})[hid]||0)>0;
     if(!own&&!free&&!tk){openHeroModal(hid);return}
-    if(pk.mode==='net'){
-      if(!own){toast('限免 / 体验卡仅在练习、本机对战可用');openHeroModal(hid);return}
-      if(!heroProfOK(state.identity&&state.identity.sid,hid)){toast('该英雄熟练度不足：需完成 3 局且最佳准确率 ≥80%');return}
+    if(pk.mode==='net'&&!own){
+      /* 多设备房间：与同设备口径一致，不设熟练度门槛；未拥有的英雄首关直接赠送（每账号 1 位） */
+      if(heroNetGrant(state.identity&&state.identity.sid,hid))toast('🎁 房间对战首关：已赠送英雄「'+hh.name+'」');
+      else{toast('该英雄未拥有：房间对战每人可赠送 1 位，本账号已用完');openHeroModal(hid);return}
     }
     if(pk.mode==='net'){
       /* 房间模式：每台设备只选 1 位英雄，重复点击取消 */
@@ -2667,8 +2707,8 @@ function vocabAction(el){
   else if(a==="mode"){vMode=el.dataset.m;render()}
   else if(a==="startPK"){
     const _id=state.identity||{};
-    if(!(_id.sid&&/^2[12]\d{2}$/.test(String(_id.sid)))){
-      toast('请先登录学生身份：姓名 + 21/22 开头的四位数号 + 密码');
+    if(!(_id.sid&&vSidOK(_id.sid))){
+      toast('请先登录学生身份：姓名 + 25 开头的六位学号 + 密码');
       if(typeof openIdentityModal==='function')openIdentityModal();
       return;
     }
@@ -2746,7 +2786,7 @@ window._vdbg={VK_COMMS:VK_COMMS,openRulesModal:openRulesModal,openMissionModal:o
   pkNetBegin:pkNetBegin,pkWaitTick:pkWaitTick,pkTryStartRound:pkTryStartRound,pkSetReady:pkSetReady,pkReadyPoll:pkReadyPoll,pkLeaveRoom:pkLeaveRoom,pkIsStarter:pkIsStarter,
   pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkRoomPatchAll:pkRoomPatchAll,pkSyncPlayers:pkSyncPlayers,
   pkBindAcct:pkBindAcct,pkAcctModal:pkAcctModal,pkAcctList:pkAcctList,pkAcctLogin:pkAcctLogin,pkAcctClear:pkAcctClear,pkDraft:()=>pkDraft,pkPullRoster:pkPullRoster,acctNameOf:acctNameOf,vocabOfSid:vocabOfSid,addPointsToSid:addPointsToSid,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,unitKeys:()=>Object.keys(VD()),last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,
-  HEROES:HEROES,HERO_CLASSES:HERO_CLASSES,HERO_PRICE:HERO_PRICE,HERO_RANKS:HERO_RANKS,HERO_GATE:HERO_GATE,heroAcct:heroAcct,heroAcctFor:heroAcctFor,heroBuy:heroBuy,heroGiftPick:heroGiftPick,heroEnsureGift:heroEnsureGift,heroSettle:heroSettle,heroRank:heroRank,heroAvgAcc:heroAvgAcc,heroFreeIds:heroFreeIds,heroShopIds:heroShopIds,heroProfOK:heroProfOK,heroProfOf:heroProfOf,heroMedalSum:heroMedalSum,heroExchangeMedal:heroExchangeMedal,heroClassClaim:heroClassClaim,heroUnlockHidden:heroUnlockHidden,openHeroModal:openHeroModal,openHeroShop:openHeroShop,openHeroGift:openHeroGift,HERO_SKILL:HERO_SKILL,HERO_SKILL_CAP:HERO_SKILL_CAP,HERO_ULT_MAX:HERO_ULT_MAX,ULT_TIME_MS:ULT_TIME_MS,HERO_ULT_MIN_RARITY:HERO_ULT_MIN_RARITY,heroUltTimeWarp:heroUltTimeWarp,pkApplyTimeWarp:pkApplyTimeWarp,heroSkillHit:heroSkillHit,heroSkillShield:heroSkillShield,heroSkillPayout:heroSkillPayout,heroSkillSlot:heroSkillSlot,heroSkillOwned:heroSkillOwned,vToast:vToast,speakEn:speakEn,vSpeechState:()=>({queued:vSpeechQueued,owner:vSpeechOwner.slot}),setVsList:a=>{vsList=a},vsList:()=>vsList,vNextWave:vNextWave,words:(k)=>{const u=VD()[k||vUnit];return u?u.words:[]},holidayNow:holidayNow,hdAcct:hdAcct,hdDone:hdDone,hdClaim:hdClaim,hdBuy:hdBuy,hdTrackCheck:hdTrackCheck,hdTrackRow:hdTrackRow,hdAccPct:hdAccPct,hdCur:hdCur,vHolidayCardHTML:vHolidayCardHTML,openHoliday:openHoliday,HOLIDAY_TASKS:HOLIDAY_TASKS,HOLIDAY_SHOP:HOLIDAY_SHOP,HOLIDAY_CFG:HOLIDAY_CFG,vHudHTML:vHudHTML,vPickCn:vPickCn,vPickEn:vPickEn,vJudge:vJudge,vPickOpt:vPickOpt,vFxLayer:vFxLayer,vFxBig:vFxBig,vFxHit:vFxHit,vSfx:vSfx,freshBattle:freshBattle,vEnd:vEnd,vStart:vStart,vPaint:vPaint,setVsObj:o=>{vs=o},getVs:()=>vs,vHeroBarHTML:vHeroBarHTML,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,SOLO_TIME_MS:SOLO_TIME_MS,SOLO_ACC:SOLO_ACC,SOLO_WORDS:SOLO_WORDS,SOLO_PASS_NEED:SOLO_PASS_NEED,soloPassOf:soloPassOf,soloSetPass:soloSetPass,soloBestOf:soloBestOf,setUnit:u=>{vUnit=u},getUnit:()=>vUnit,vkeys:()=>VERKEYS().slice(),vver:()=>vVer,unlocked:k=>vUnlocked(k),unlockedStrict:k=>vUnlockedStrict(k),unlockCount:()=>vUnlockCount(),unitIdx:k=>vUnitIdx(k),bestAccOf:k=>vUnitAcc(vocab(),k),vLastGet:()=>vLast,pkLimit:pkLimit,vsLimit:vsLimit,soloClaimedToday:soloClaimedToday,soloMarkToday:soloMarkToday,soloFinish:soloFinish,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio};
+  HEROES:HEROES,HERO_CLASSES:HERO_CLASSES,HERO_PRICE:HERO_PRICE,HERO_RANKS:HERO_RANKS,HERO_GATE:HERO_GATE,heroAcct:heroAcct,heroAcctFor:heroAcctFor,heroBuy:heroBuy,heroGiftPick:heroGiftPick,heroEnsureGift:heroEnsureGift,heroNetGrant:heroNetGrant,heroSettle:heroSettle,heroRank:heroRank,heroAvgAcc:heroAvgAcc,heroFreeIds:heroFreeIds,heroShopIds:heroShopIds,heroProfOK:heroProfOK,heroProfOf:heroProfOf,heroMedalSum:heroMedalSum,heroExchangeMedal:heroExchangeMedal,heroClassClaim:heroClassClaim,heroUnlockHidden:heroUnlockHidden,openHeroModal:openHeroModal,openHeroShop:openHeroShop,openHeroGift:openHeroGift,HERO_SKILL:HERO_SKILL,HERO_SKILL_CAP:HERO_SKILL_CAP,HERO_ULT_MAX:HERO_ULT_MAX,ULT_TIME_MS:ULT_TIME_MS,HERO_ULT_MIN_RARITY:HERO_ULT_MIN_RARITY,heroUltTimeWarp:heroUltTimeWarp,pkApplyTimeWarp:pkApplyTimeWarp,vComboTimeCut:vComboTimeCut,COMBO_CUT_AT:COMBO_CUT_AT,COMBO_CUT_MS:COMBO_CUT_MS,heroSkillHit:heroSkillHit,heroSkillShield:heroSkillShield,heroSkillPayout:heroSkillPayout,heroSkillSlot:heroSkillSlot,heroSkillOwned:heroSkillOwned,vToast:vToast,speakEn:speakEn,vSpeechState:()=>({queued:vSpeechQueued,owner:vSpeechOwner.slot}),setVsList:a=>{vsList=a},vsList:()=>vsList,vNextWave:vNextWave,words:(k)=>{const u=VD()[k||vUnit];return u?u.words:[]},holidayNow:holidayNow,hdAcct:hdAcct,hdDone:hdDone,hdClaim:hdClaim,hdBuy:hdBuy,hdTrackCheck:hdTrackCheck,hdTrackRow:hdTrackRow,hdAccPct:hdAccPct,hdCur:hdCur,vHolidayCardHTML:vHolidayCardHTML,openHoliday:openHoliday,HOLIDAY_TASKS:HOLIDAY_TASKS,HOLIDAY_SHOP:HOLIDAY_SHOP,HOLIDAY_CFG:HOLIDAY_CFG,vHudHTML:vHudHTML,vPickCn:vPickCn,vPickEn:vPickEn,vJudge:vJudge,vPickOpt:vPickOpt,vFxLayer:vFxLayer,vFxBig:vFxBig,vFxHit:vFxHit,vSfx:vSfx,freshBattle:freshBattle,vEnd:vEnd,vStart:vStart,vPaint:vPaint,setVsObj:o=>{vs=o},getVs:()=>vs,vHeroBarHTML:vHeroBarHTML,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,SOLO_TIME_MS:SOLO_TIME_MS,SOLO_ACC:SOLO_ACC,SOLO_WORDS:SOLO_WORDS,SOLO_PASS_NEED:SOLO_PASS_NEED,soloPassOf:soloPassOf,soloSetPass:soloSetPass,soloBestOf:soloBestOf,setUnit:u=>{vUnit=u},getUnit:()=>vUnit,vkeys:()=>VERKEYS().slice(),vver:()=>vVer,unlocked:k=>vUnlocked(k),unlockedStrict:k=>vUnlockedStrict(k),unlockCount:()=>vUnlockCount(),unitIdx:k=>vUnitIdx(k),bestAccOf:k=>vUnitAcc(vocab(),k),vLastGet:()=>vLast,pkLimit:pkLimit,vsLimit:vsLimit,soloClaimedToday:soloClaimedToday,soloMarkToday:soloMarkToday,soloFinish:soloFinish,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio};
 if(!state.vocab)save();
 if(activeTab==="vocab")render();
 })();
