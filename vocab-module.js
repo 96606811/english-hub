@@ -1196,7 +1196,8 @@ function pkAcctModal(i){
 }
 /* 学号：25 级 6 位（252101）；旧四位 2101 自动补 25 前缀 */
 function vNormSid(s){s=String(s||'').trim();return /^2[12]\d{2}$/.test(s)?('25'+s):s}
-function vSidOK(s){return /^2[5-9]\d{4}$/.test(vNormSid(s))}
+/* 25 级六位，或旧式 21/22 开头四位/六位（2101 / 210101）都可登录；21→2521班、22→2522班 */
+function vSidOK(s){const d=vNormSid(s);return /^2[5-9]\d{4}$/.test(d)||/^2[12]\d{4}$/.test(d)}
 function pkAcctLogin(i){
   i=parseInt(i,10);if(!(i>=0))return;
   const d=pkDraft[i]||{};
