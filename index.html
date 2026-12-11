@@ -858,7 +858,12 @@ function profileLine(){const p=orgProfile(),a=[p.school,p.county,p.city,p.provin
 function className(id){const c=classById(id);return c?c.name:''}
 /* 学生所属班级：优先本机分班表，其次学生端上报的班级；不认识的班级一律视为未分班（保证可见） */
 /* 学号规则：25 级 6 位（252101 = 25 + 原 2101）；旧 4 位 21xx / 22xx 自动升级为 25 前缀 */
-function normalizeSid(sid){const sd=String(sid||'').trim();if(/^2[12]\d{2}$/.test(sd))return '25'+sd;return sd}
+function normalizeSid(sid){
+  const sd=String(sid||'').trim();
+  /* 旧版四位学号（2101 / 2205 …）统一在前面加 25 → 252101 / 252205；已是 25 开头的不动 */
+  if(/^2[0-46-9]\d{2}$/.test(sd))return '25'+sd;
+  return sd;
+}
 /* 合法学号：25 级六位（252101），或旧式 21 / 22 开头四位、六位（2101 / 210101） */
 function validStudentSid(sid){const sd=normalizeSid(String(sid||'').trim());return /^2[5-9]\d{4}$/.test(sd)||/^2[12]\d{4}$/.test(sd)}
 /* 学号→班级键：21 开头一律 2521，22 开头一律 2522；25 级按前四位 */
@@ -963,6 +968,87 @@ async function migrateSid25(doCloud){
     rescreenSidClasses();
   }
   return pairs.length;
+}
+/* ===== 学号唯一化（v20261211m）：一个学号只对应一个人，重复记录自动合并删除 ===== */
+function sidScore(s){
+  if(!s)return -1;
+  return (s.totalEarned||0)*10+Object.keys(s.daily||{}).length*50+(s.totalCorrect||0)+(s.studentPin?3:0)+(s.heroAcct?2:0);
+}
+/* 合并两份学生数据：数值取大、数组并集、对象递归，避免重复累加导致积分翻倍 */
+function mergeStudentData(main,extra){
+  if(!main||!extra)return main;
+  const mge=function(a,b){
+    if(a===undefined||a===null)return b;
+    if(b===undefined||b===null)return a;
+    if(typeof a==='number'&&typeof b==='number')return Math.max(a,b);
+    if(typeof a==='boolean'||typeof b==='boolean')return !!(a||b);
+    if(Array.isArray(a)||Array.isArray(b)){
+      const out=[].concat(a||[],b||[]),seen={},res=[];
+      out.forEach(function(x){const k=(x&&typeof x==='object')?JSON.stringify(x):String(x);if(!seen[k]){seen[k]=1;res.push(x)}});
+      return res;
+    }
+    if(typeof a==='object'&&typeof b==='object'){
+      const o=Object.assign({},a);
+      Object.keys(b).forEach(function(k){o[k]=mge(a[k],b[k])});
+      return o;
+    }
+    if(typeof a==='string'&&typeof b==='string')return a.length>=b.length?a:b;
+    return a;
+  };
+  Object.keys(extra).forEach(function(k){
+    if(k==='identity'||k==='studentPin'||k==='name')return;
+    main[k]=mge(main[k],extra[k]);
+  });
+  if(!main.studentPin&&extra.studentPin)main.studentPin=extra.studentPin;
+  if(!main.name&&extra.name)main.name=extra.name;
+  return main;
+}
+/* 扫描本机名单：同学号的旧记录（2101 与 252101）合并成一条，多余的删除；返回 {removed,merged} */
+function dedupeSids(){
+  ORG.members=ORG.members||{};ORG.studentClass=ORG.studentClass||{};
+  const groups={};
+  Object.keys(state.roster||{}).forEach(function(sid){
+    if(badKey(sid)||String(sid).indexOf('pkroom_')===0)return;
+    const norm=normalizeSid(sid);
+    (groups[norm]=groups[norm]||[]).push(sid);
+  });
+  let removed=0,merged=0;const pairs=[];
+  Object.keys(groups).forEach(function(norm){
+    const keys=groups[norm];
+    if(keys.length<2)return;
+    const keep=keys.indexOf(norm)>=0?norm:keys.slice().sort(function(a,b){return sidScore(state.roster[b])-sidScore(state.roster[a])})[0];
+    keys.forEach(function(k){
+      if(k===keep)return;
+      mergeStudentData(state.roster[keep],state.roster[k]);
+      delete state.roster[k];
+      if(ORG.members[k]){
+        if(!ORG.members[keep])ORG.members[keep]=ORG.members[k];
+        else if(!ORG.members[keep].name&&ORG.members[k].name)ORG.members[keep].name=ORG.members[k].name;
+        delete ORG.members[k];
+      }
+      if(ORG.studentClass[k]!==undefined){
+        if(ORG.studentClass[keep]===undefined)ORG.studentClass[keep]=ORG.studentClass[k];
+        delete ORG.studentClass[k];
+      }
+      pairs.push([k,keep]);removed++;
+    });
+    const r=state.roster[keep];
+    if(r){
+      if(r.identity)r.identity=Object.assign({},r.identity,{sid:keep});
+      if(!r.identity&&r.name)r.identity={name:r.name,sid:keep,class:classOf(keep)};
+      state.roster[keep]=r;
+    }
+    merged++;
+  });
+  if(removed){
+    saveOrg();
+    try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
+    if(cloudReady()){
+      pairs.forEach(function(p){try{cloudRenameSid(p[0],p[1],state.roster[p[1]])}catch(e){}});
+    }
+    rescreenSidClasses();
+  }
+  return {removed:removed,merged:merged};
 }
 function setStudentClass(sid,cid){
   if(!sid)return false;
@@ -1226,7 +1312,7 @@ function render(){
   $('#headerSub').textContent=activeTab==='teacher'?(adminAuthed?'🛡 管理员模式':('👩‍🏫 教师模式'+(teacherAuthed?(' · '+teacherName()):''))):(state.identity?('👤 '+state.identity.name):(staffAuthed()?'👩‍🏫 教师模式':'高考英语 · 每日进阶'));
   document.querySelectorAll('#tabbar button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
   const m=$('#main');
-  if(activeTab!=='vocab')document.body.classList.remove('v-simfit','v-netfit');
+  if(activeTab!=='vocab')document.body.classList.remove('v-simfit','v-netfit','v-arenafit');
   if(activeTab==='course')m.innerHTML=viewCourse();
   else if(activeTab==='checkin')m.innerHTML=viewCheckin();
   else if(activeTab==='practice')m.innerHTML=viewPractice();
@@ -2557,7 +2643,15 @@ async function importRosterFile(file,scope){
     const cid=autoClassIdBySid(sid)||fallbackCid;
     if(!cid){res.skip++;if(res.lines.length<8)res.lines.push(name+' '+sid+'：学号无法识别');return}
     if(!adminAuthed&&teacherClassIds().indexOf(cid)<0){res.skip++;if(res.lines.length<8)res.lines.push(name+' '+sid+'：不在你授权的班级');return}
-    const existed=!!(ORG.members&&ORG.members[sid]);
+    /* 一个学号只对应一个人：该学号已登记为别人且已有学习数据时，拒绝改写 */
+    const prevMem=(ORG.members&&ORG.members[sid])||null;
+    const prevStu=state.roster[sid]||null;
+    const hasData=!!(prevStu&&((prevStu.totalEarned||0)>0||Object.keys(prevStu.daily||{}).length));
+    if(prevMem&&prevMem.name&&prevMem.name!==name&&hasData){
+      res.skip++;if(res.lines.length<10)res.lines.push(name+' '+sid+'：学号已属「'+prevMem.name+'」，同一学号只能一人使用');
+      return;
+    }
+    const existed=!!prevMem;
     ORG.members[sid]=Object.assign({},ORG.members[sid]||{},{name:name,cid:cid,at:Date.now(),by:me});
     const r=state.roster[sid]||defState();
     r.name=name;
@@ -2568,6 +2662,8 @@ async function importRosterFile(file,scope){
     if(existed)res.dup++;else res.ok++;
   });
   saveOrg();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
+  const dd=dedupeSids();
+  if(dd.removed)res.lines.push('已自动合并重复学号 '+dd.removed+' 条');
   render();
   openImportResult(res);
 }
@@ -2603,6 +2699,9 @@ function openEnrollModal(cid){
       const sid=normalizeSid(parts[si]),name=parts.filter(function(p,i){return i!==si}).join('')||sid;
       const pref=sidClassKey(sid);
       if(prefixOfClass&&pref!==prefixOfClass){skip.push(line+'（学号不属于本班）');return}
+      const pm=ORG.members[sid],ps=state.roster[sid];
+      const used=!!(pm&&pm.name&&pm.name!==name&&ps&&((ps.totalEarned||0)>0||Object.keys(ps.daily||{}).length));
+      if(used){skip.push(line+'（学号已属「'+pm.name+'」，同一学号只能一人使用）');return}
       ORG.members[sid]=Object.assign({},ORG.members[sid]||{},{name:name,cid:cid,at:Date.now(),by:teacherName()});
       const r=state.roster[sid]||defState();
       r.name=name;
@@ -2613,8 +2712,9 @@ function openEnrollModal(cid){
       ok++;
     });
     saveOrg();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
+    const dd=dedupeSids();
     closeModal();render();
-    toast('已加入 '+ok+' 名学生'+(skip.length?('，跳过 '+skip.length+' 行（格式或学号不符）'):''));
+    toast('已加入 '+ok+' 名学生'+(dd.removed?('，自动合并重复学号 '+dd.removed+' 条'):'')+(skip.length?('，跳过 '+skip.length+' 行（格式、学号不符或学号已被占用）'):''));
   };
 }
 /* ===== 管理员：教师开通码 ===== */
@@ -2667,7 +2767,7 @@ function orgManageHTML(){
   h+='<div class="hint" style="margin-bottom:8px">管理员可查看全部班级；一位老师可同时管理多个班级（点班级名即授权/取消）。配置保存在本机，可用「导出配置」在另一台设备「导入配置」。</div>';
   h+='<div class="row" style="gap:8px;flex-wrap:wrap;margin:2px 0 12px;padding:9px;background:var(--soft);border-radius:10px"><button class="btn primary sm" id="adminPinBtn">🔑 修改管理员密码</button><button class="btn ghost sm" id="orgExport">导出配置</button><button class="btn ghost sm" id="orgImport">导入配置</button></div>';
   h+='<div class="section-title" style="font-size:13px;margin-top:6px">🏷 班级 <span class="tag">'+ORG.classes.length+' 个</span></div>';
-  h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0 6px"><input id="newClassName" placeholder="如 2521班" style="flex:1;min-width:130px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><button class="btn primary sm" id="addClassBtn">＋ 新建班级</button><button class="btn ghost sm" id="autoClassBtn">⚡ 建2521/2522班</button><button class="btn ghost sm" id="sid25Btn">🚀 学号升级为25前缀</button><button class="btn ghost sm" id="rescreenClassBtn">🔄 重新筛选班级</button></div>';
+  h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0 6px"><input id="newClassName" placeholder="如 2521班" style="flex:1;min-width:130px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><button class="btn primary sm" id="addClassBtn">＋ 新建班级</button><button class="btn ghost sm" id="autoClassBtn">⚡ 建2521/2522班</button><button class="btn ghost sm" id="sid25Btn">🚀 学号升级为25前缀</button><button class="btn ghost sm" id="dedupeBtn">🧹 合并重复学号</button><button class="btn ghost sm" id="rescreenClassBtn">🔄 重新筛选班级</button></div>';
   h+='<div class="hint" style="margin-bottom:10px;font-size:11px">归班规则（强制）：学号 <b>2521</b> 开头一律归「2521班」，<b>2522</b> 开头归「2522班」，登录即生效，手动分班表与旧班级记录都不再覆盖。旧学号（2101 等）会自动升级为 252101；点「🚀 学号升级为25前缀」可一次性把本机与云端的旧学号全部改成新学号并保留历史数据。</div>';
   if(!ORG.classes.length)h+='<div class="hint" style="margin-bottom:8px">还没有班级。新建后可用「批量分班」按学号前缀一次性归班。</div>';
   if((ORG.delKeys||[]).length)h+='<div class="hint" style="margin-bottom:8px;font-size:11px">已删除的班级键：<b>'+esc(ORG.delKeys.join('、'))+'</b>（需要恢复时，用同名班级「＋ 新建班级」即可，如 2521班）。</div>';
@@ -3262,6 +3362,12 @@ $('#main').addEventListener('click',e=>{
     migrateSid25().then(n=>{rescreenSidClasses();render();toast(n?('已升级 '+n+' 名学生的学号（云端已同步）'):'没有需要升级的旧学号，已按 25 学号重刷班级');});
     return;
   }
+  if(e.target.id==='dedupeBtn'){
+    if(!adminAuthed){toast('仅管理员可操作');return}
+    const dd=dedupeSids();render();
+    toast(dd.removed?('已合并并删除重复学号 '+dd.removed+' 条，一个学号只保留一个人'):'没有发现重复学号，名单已是唯一');
+    return;
+  }
   if(e.target.id==='rescreenClassBtn'){
     if(!adminAuthed){toast('仅管理员可操作');return}
     const rs=rescreenSidClasses();render();
@@ -3384,12 +3490,12 @@ window.addEventListener('beforeunload',save);
 /* 首页登录：未登录任何身份时先进入登录页选择身份 */
 if(!state.identity&&!staffAuthed())showLoginPage('auto');
 /* 旧学号（2101 等）静默升级为本机 25 前缀，云端迁移由管理员「🚀 学号升级为25前缀」触发 */
-setTimeout(function(){try{migrateSid25(false)}catch(e){}},600);
+setTimeout(function(){try{migrateSid25(false);dedupeSids()}catch(e){}},600);
 render();
 </script>
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261211l"></script>
+<script src="vocab-module.js?v=20261211m"></script>
 </body>
 </html>
