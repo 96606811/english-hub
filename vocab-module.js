@@ -444,6 +444,45 @@ body.v-simfit .vops .v-col,body.v-netfit .vops .v-col{max-height:none}
   body.v-simfit .vops .v-simplayer .v-opt{font-size:11.5px;padding:9px 4px;min-height:42px}
   body.v-simfit .vops>.vo-panel .vo-btn{min-height:34px;padding:6px 10px}
 }
+/* ===== 战场整屏铺满（v20261211m）：对局一开始就隐藏页头与底部导航，战场独占整屏 ===== */
+body.v-arenafit{overflow:hidden!important;overscroll-behavior:none}
+body.v-arenafit .topbar,body.v-arenafit .tabbar{display:none!important}
+body.v-arenafit .app{max-width:none;min-height:0;height:100vh;height:100dvh;padding:0;margin:0}
+body.v-arenafit main{flex:1;min-height:0;padding:0;margin:0;overflow:hidden}
+body.v-arenafit .vops{height:100%;min-height:0;margin:0;border-radius:0;border-left:0;border-right:0;border-top:0;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));box-sizing:border-box;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+body.v-arenafit .vops>.vo-title{display:none}
+body.v-arenafit .vops>.vo-panel{flex:none;margin:0;padding:7px 9px;display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+body.v-arenafit .vops>.vo-panel .v-hint{flex:1 1 200px;min-width:0;margin:0;font-size:11.5px;line-height:1.35}
+body.v-arenafit .vops>.vo-panel .vo-btn{flex:none;min-height:38px;padding:7px 13px;font-size:12.5px}
+/* 同屏多人：等宽等高的独立分区，各自内部滚动，互不挤压 */
+body.v-arenafit.v-simfit .vops>.v-simgrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--sim-count,3),minmax(0,1fr));gap:8px;align-items:stretch}
+body.v-arenafit.v-simfit .v-simplayer{height:100%;min-height:0;display:flex;flex-direction:column}
+body.v-arenafit.v-simfit .v-simhead,body.v-arenafit.v-simfit .v-hud{flex:none}
+body.v-arenafit.v-simfit .v-simbody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+body.v-arenafit.v-simfit .v-simbody .v-cols{height:100%;min-height:0;margin-top:0}
+body.v-arenafit.v-simfit .v-simbody .v-col{max-height:none;min-height:0;overflow:auto}
+/* 多设备：本人作答区吃满剩余高度，两列各自滚动，底部不再被导航遮住 */
+body.v-arenafit.v-netfit .vops>#vplay{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px;overflow:hidden}
+body.v-arenafit.v-netfit .vops>#vplay .v-cols{flex:1;min-height:0;margin-top:6px}
+body.v-arenafit.v-netfit .vops>#vplay .v-col{max-height:none;min-height:0;overflow:auto;overscroll-behavior:contain}
+body.v-arenafit.v-netfit .vops>#vplay .v-opts{flex:1;min-height:0;overflow:auto}
+body.v-arenafit .vops .v-opt{min-height:46px}
+body.v-arenafit .vops .v-tile{min-height:44px}
+@media(max-width:560px){
+  body.v-arenafit .vops{padding:6px 7px calc(6px + env(safe-area-inset-bottom,0px));gap:6px}
+  body.v-arenafit .vops>.vo-panel{padding:5px 7px;gap:5px}
+  body.v-arenafit .vops>.vo-panel .v-hint{display:none}
+  body.v-arenafit .vops>.vo-panel .vo-btn{min-height:36px;padding:6px 11px;font-size:12px}
+  body.v-arenafit.v-simfit .vops>.v-simgrid{gap:5px}
+  body.v-arenafit.v-netfit .vops>#vplay{padding:6px}
+}
+@media(max-height:560px){
+  body.v-arenafit .vops{gap:5px;padding:5px 8px}
+  body.v-arenafit .vops>.vo-panel{padding:4px 7px}
+  body.v-arenafit .vops .v-opt{min-height:40px;padding:8px 6px;font-size:12px}
+  body.v-arenafit .vops .v-tile{min-height:38px;padding:7px 6px;font-size:12px}
+}
+
 </style>`);
 
 /* ---------- 工具 ---------- */
@@ -976,11 +1015,21 @@ async function pkKickPlayer(i){
 
 /* ---------- 视图 ---------- */
 function vFitClasses(){
+  /* 对局阶段（含同屏/多设备/单人）整屏铺满：隐藏页头与底部导航，战场独占视口 */
   const playing=vPhase==='play',local=playing&&isLocalSim();
   const net=playing&&!isLocalSim()&&!!pk&&(pk.mode==='net'||pk.mode==='solo');
   const b=document.body;
-  if(b.classList.contains('v-simfit')!==local)b.classList.toggle('v-simfit',local);
-  if(b.classList.contains('v-netfit')!==net)b.classList.toggle('v-netfit',net);
+  const set=function(c,on){if(b.classList.contains(c)!==on)b.classList.toggle(c,on)};
+  set('v-arenafit',playing);
+  set('v-simfit',local);
+  set('v-netfit',net);
+  if(!window.__vFitBound){
+    window.__vFitBound=1;
+    const re=function(){try{vFitClasses()}catch(e){}};
+    window.addEventListener('resize',re);
+    window.addEventListener('orientationchange',function(){setTimeout(re,260)});
+    document.addEventListener('fullscreenchange',function(){setTimeout(re,60)});
+  }
 }
 function viewVocab(){
   vFitClasses();
