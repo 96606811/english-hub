@@ -410,6 +410,40 @@ body.v-focusmode #main{position:fixed;inset:0;z-index:99999}
   .vops .v-hud .st{min-width:50px;font-size:12px;padding:5px 8px}
   .vops .v-pod{max-width:100px}
 }
+/* ===== 战场自适应（2026-12-11 · v20261211l）：同屏每人分区铺满可用高度、多设备铺满自己屏幕 ===== */
+body.v-simfit .vops,body.v-netfit .vops{display:flex;flex-direction:column;gap:8px;height:calc(100vh - 168px);height:calc(100dvh - 168px);min-height:260px}
+body.v-simfit .vops>.v-simgrid{flex:1;min-height:0;align-items:stretch;grid-template-columns:repeat(var(--sim-count,3),minmax(0,1fr))}
+body.v-simfit .vops .v-simplayer{height:100%;min-height:0;display:flex;flex-direction:column}
+body.v-simfit .vops .v-simhead,body.v-simfit .vops .v-hud{flex:none}
+body.v-simfit .vops .v-simbody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+body.v-netfit .vops>#vplay{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
+body.v-netfit .vops>#vplay .v-cols,body.v-netfit .vops>#vplay .v-audio{flex:1;min-height:0}
+body.v-simfit .vops>.vo-panel,body.v-netfit .vops>.vo-panel{flex:none;position:relative;z-index:5}
+body.v-simfit .vops>.vo-panel .vo-btn,body.v-netfit .vops>.vo-panel .vo-btn{min-height:36px;padding:7px 12px;font-size:12.5px}
+body.v-simfit .vops .v-simplayer .v-opt{min-height:44px}
+body.v-simfit .vops .v-simplayer .v-tile{min-height:44px}
+body.v-simfit .vops .v-col,body.v-netfit .vops .v-col{max-height:none}
+@media(max-width:560px){
+  body.v-simfit .vops>.vo-title,body.v-netfit .vops>.vo-title{display:none}
+  body.v-netfit .vops>.vo-panel{margin-bottom:6px;padding:6px 8px}
+  body.v-netfit .vops .v-turnbar{gap:6px;margin-bottom:6px}
+  body.v-netfit .vops .v-hud{gap:5px;margin-bottom:6px}
+  body.v-netfit .vops .v-hud .st{padding:3px 5px;min-width:34px}
+  body.v-netfit .vops .v-hud .st b{font-size:13px}
+  body.v-netfit .vops .v-hud .v-hp{min-width:64px;height:16px}
+  body.v-netfit .vops>.vo-panel .vo-btn{padding:6px 9px;font-size:11.5px;min-height:32px}
+  body.v-netfit .vops>#vplay{padding:8px}
+}
+@media(max-height:520px){
+  body.v-simfit .vops,body.v-netfit .vops{height:calc(100vh - 96px);height:calc(100dvh - 96px);min-height:0}
+}
+@media(max-width:760px){
+  body.v-simfit .vops,body.v-netfit .vops{height:calc(100vh - 150px);height:calc(100dvh - 150px);min-height:240px;padding:8px;gap:6px}
+  body.v-simfit .vops>.v-simgrid{grid-template-columns:repeat(var(--sim-count,3),minmax(0,1fr));gap:5px}
+  body.v-simfit .vops .v-simplayer .v-tile{font-size:11px;padding:7px 3px;min-height:40px}
+  body.v-simfit .vops .v-simplayer .v-opt{font-size:11.5px;padding:9px 4px;min-height:42px}
+  body.v-simfit .vops>.vo-panel .vo-btn{min-height:34px;padding:6px 10px}
+}
 </style>`);
 
 /* ---------- 工具 ---------- */
@@ -941,7 +975,15 @@ async function pkKickPlayer(i){
 }
 
 /* ---------- 视图 ---------- */
+function vFitClasses(){
+  const playing=vPhase==='play',local=playing&&isLocalSim();
+  const net=playing&&!isLocalSim()&&!!pk&&(pk.mode==='net'||pk.mode==='solo');
+  const b=document.body;
+  if(b.classList.contains('v-simfit')!==local)b.classList.toggle('v-simfit',local);
+  if(b.classList.contains('v-netfit')!==net)b.classList.toggle('v-netfit',net);
+}
 function viewVocab(){
+  vFitClasses();
   if(typeof UNITS==="undefined"&&typeof UNITS_ADV==="undefined"&&typeof UNITS_BOOK==="undefined")return '<div class="vops"><div class="vo-title">⚔ 词汇峡谷</div><div class="v-hint">词库文件未加载，请检查站点文件。</div></div>';
   let h;
   if(vPhase==="lobby")h=vLobbyHTML();
