@@ -998,9 +998,9 @@ function classBarHTML(){
   h+='</div>';
   return h;
 }
-/* ============ 授权令牌：班级加入码 / 教师开通码（离线可校验，跨设备可用） ============
-   教师账号只能由管理员开设并发放「开通码」，老师在任何设备粘贴开通码即可激活；
-   学生不能自行注册，必须由班级老师发放「班级加入码」后首次加入。 */
+/* ============ 授权令牌：教师开通码 / 班级加入码（离线可校验，跨设备可用） ============
+   教师：手机号 + 密码首次登录即自动开通；「开通码」仅用于跨设备携带授权班级，可选。
+   学生：姓名 + 学号 + 密码直接登录即归班，无任何加入码门槛（加入码函数保留兼容旧数据）。 */
 const EH_SALT='enghub-2026-auth';
 function ehSig(str){let h=2166136261;const t=String(str||'');for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36).toUpperCase().padStart(7,'0')}
 function classJoinKey(cid){const c=classById(cid);const num=String((c&&c.name)||'').replace(/[^0-9]/g,'');return num?('C'+num):('K'+String(cid||'').slice(-6))}
@@ -1872,7 +1872,6 @@ function drawLoginPage(){
     h+='<select id="lpClass" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px;font-size:14px;margin-bottom:9px;background:#fff"><option value="">选择班级（可留空，由老师分配）</option>'+ORG.classes.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('')+'</select>';
   }
   h+='<input id="lpStuPin" type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off" placeholder="学生密码（4–12 位数字）">';
-  h+='<input id="lpJoin" autocomplete="off" maxlength="16" placeholder="班级加入码（可选，留空自动归班）" style="letter-spacing:1px">';
   h+='<button class="btn primary" id="lpStuGo">登录学生身份</button>';
   const ids=Object.keys(state.roster).filter(sid=>sid.indexOf('pkroom_')!==0&&state.roster[sid]&&state.roster[sid].identity);
   if(ids.length){
@@ -1906,14 +1905,7 @@ function drawLoginPage(){
   h+='<div class="lp-foot">三个身份互不影响，可分别登录；登录后可随时在右上角切换身份</div></div>';
   lp.innerHTML=h;
   lp.querySelectorAll('.lp-ph').forEach(ph=>ph.onclick=()=>{const id=ph.dataset.focus,el=id?$('#'+id):null;if(el)el.focus()});
-  if($('#lpStuGo'))$('#lpStuGo').onclick=()=>{const cl=$('#lpClass')?$('#lpClass').value:'';if(studentLoginTry($('#lpName').value.trim(),$('#lpSid').value.trim(),$('#lpStuPin').value.trim(),cl,$('#lpJoin')?$('#lpJoin').value.trim():''))hideLoginPage()};
-  (function(){
-    const sidEl=$('#lpSid'),joinEl=$('#lpJoin');
-    if(!sidEl||!joinEl)return;
-    const upd=function(){const sid=sidEl.value.trim(),r=state.roster[sid];
-      joinEl.placeholder=(r&&r.studentPin)?'本机已加入，加入码可留空':'班级加入码（可选，留空自动归班）';};
-    sidEl.addEventListener('input',upd);upd();
-  })();
+  if($('#lpStuGo'))$('#lpStuGo').onclick=()=>{const cl=$('#lpClass')?$('#lpClass').value:'';if(studentLoginTry($('#lpName').value.trim(),$('#lpSid').value.trim(),$('#lpStuPin').value.trim(),cl,''))hideLoginPage()};
   if($('#lpTAct'))$('#lpTAct').onclick=()=>openTeacherActivateModal();
   if($('#lpStuPin'))$('#lpStuPin').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#lpStuGo').click()}};
   if($('#lpTeaGo'))$('#lpTeaGo').onclick=()=>{
@@ -2007,13 +1999,12 @@ function openIdentityModal(){
   if(ORG.classes.length){
     cls='<div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">班级</div><select id="idClass" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px;background:#fff"><option value="">未分班（由老师分配）</option>'+ORG.classes.map(c=>'<option value="'+esc(c.id)+'"'+(classOf(id.sid)===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></div>';
   }
-  const hasAcct=!!(state.roster[id.sid||'']&&state.roster[id.sid||''].studentPin);
-  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>👤 学生身份认证</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:14px">学生账号由班级老师统一加入。学号须为 25 开头的六位数（如 252101）；初始密码为 985211，首次登录后须修改密码。</div><div style="margin-bottom:10px"><div class="hint" style="margin-bottom:5px">姓名</div><input id="idName" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入姓名" value="'+esc(id.name||'')+'"></div><div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学号</div><input id="idSid" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="如 252101" inputmode="numeric" maxlength="6" value="'+esc(id.sid||'')+'"></div>'+cls+'<div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学生密码</div><input id="idPin" type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="4–12 位数字密码"></div>'+(hasAcct?'':'<div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">班级加入码（首次加入必填）</div><input id="idJoin" autocomplete="off" maxlength="16" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px;letter-spacing:1px" placeholder="如 EH-AB12CD"></div>')+'<button class="btn primary" id="saveIdentity" style="width:100%;padding:13px">验证并开始</button></div></div>';
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>👤 学生身份认证</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:14px">填写姓名 + 学号 + 密码即可进入，无需加入码。学号须为 25 开头的六位数（如 252101），按学号自动归班；初始密码为 985211，首次登录后须修改密码。</div><div style="margin-bottom:10px"><div class="hint" style="margin-bottom:5px">姓名</div><input id="idName" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入姓名" value="'+esc(id.name||'')+'"></div><div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学号</div><input id="idSid" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="如 252101" inputmode="numeric" maxlength="6" value="'+esc(id.sid||'')+'"></div>'+cls+'<div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学生密码</div><input id="idPin" type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="4–12 位数字密码"></div>'+'<button class="btn primary" id="saveIdentity" style="width:100%;padding:13px">验证并开始</button></div></div>';
   m.classList.remove('hidden');
   $('#closeModal').onclick=closeModal;
   $('#saveIdentity').onclick=()=>{
     const name=$('#idName').value.trim(),sid=$('#idSid').value.trim(),cl=$('#idClass')?$('#idClass').value:'';
-    if(studentLoginTry(name,sid,$('#idPin').value.trim(),cl,$('#idJoin')?$('#idJoin').value.trim():''))closeModal();
+    if(studentLoginTry(name,sid,$('#idPin').value.trim(),cl,''))closeModal();
   };
 }
 /* 学号校验见上（25 级 6 位，validStudentSid） */
@@ -2210,22 +2201,21 @@ function viewTeacher(){
   h+='<div class="card"><div class="section-title">📤 数据操作</div><div class="row" style="flex-wrap:wrap;gap:8px">'+'<button class="btn primary sm" id="cloudRefresh">🔄 刷新云端</button><button class="btn ghost sm" id="exportCSV">导出当前范围 CSV</button><button class="btn ghost sm" id="importBtn">导入学生报告</button>'+(adminAuthed?'':'<button class="btn ghost sm" id="changePin">🔑 修改我的密码</button>')+'</div><div class="hint" style="margin-top:10px">'+cloudTip+'</div></div>';
   return h;
 }
-/* ===== 学生加入（老师统一加入，学生不能自行注册） ===== */
+/* ===== 学生加入（老师可统一导入，学生也能直接加入） ===== */
 function enrollHTML(){
   if(!staffAuthed())return '';
   const mine=(adminAuthed?ORG.classes:(ORG.classes||[]).filter(c=>teacherClassIds().indexOf(c.id)>=0));
   if(!mine.length)return '';
   const mems=ORG.members||{};
-  let h='<div class="card"><div class="section-title">👥 学生加入 <span class="tag">老师统一加入 · 学生不能自注册</span></div>';
-  h+='<div class="hint" style="margin-bottom:8px">学生账号由班级老师在这里统一加入：批量粘贴「学号 姓名」即可建号，学生首次登录时须填写该班「加入码」并用初始密码 <b>985211</b>；姓名与名单不一致会被拒绝。</div>';
+  let h='<div class="card"><div class="section-title">👥 学生加入 <span class="tag">老师统一导入 · 学生可直接加入</span></div>';
+  h+='<div class="hint" style="margin-bottom:8px">学生无需任何加入码：在登录页填写姓名 + 学号 + 初始密码 <b>985211</b> 即可进入并自动归班；老师也可以在这里统一导入名单，同一学号只保留一个人，姓名不一致会被拒绝。</div>';
   h+='<div class="row" style="margin:0 0 8px;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn primary sm" data-import="all">📥 一键导入学生名单</button><span class="hint" style="font-size:11px">支持 Excel(.xlsx) / CSV / TXT，选文件后自动按学号分到 2521 / 2522 班，不用逐行粘贴</span></div>';
   mine.forEach(function(c){
-    const code=classJoinCode(c.id);
     const list=Object.keys(mems).filter(function(sid){const m=mems[sid];return m&&(m.cid===c.id)});
     const names=list.slice(0,8).map(function(sid){return (mems[sid].name||sid)}).join('、');
-    h+='<div class="org-row"><div style="flex:1;min-width:0"><b>'+esc(c.name)+'</b><div class="hint" style="font-size:11px">加入码 <b style="letter-spacing:1px">'+esc(code)+'</b> · 已加入 <b>'+list.length+'</b> 人'+(names?(' · '+esc(names)+(list.length>8?'…':'')):'')+'</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn ghost sm" data-copy="'+esc(code)+'">复制加入码</button><button class="btn ghost sm" data-import="'+esc(c.id)+'">📥 导入</button><button class="btn ghost sm" data-enroll="'+esc(c.id)+'">批量加入</button></div></div>';
+    h+='<div class="org-row"><div style="flex:1;min-width:0"><b>'+esc(c.name)+'</b><div class="hint" style="font-size:11px">已加入 <b>'+list.length+'</b> 人'+(names?(' · '+esc(names)+(list.length>8?'…':'')):'')+'</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn ghost sm" data-import="'+esc(c.id)+'">📥 导入</button><button class="btn ghost sm" data-enroll="'+esc(c.id)+'">批量加入</button></div></div>';
   });
-  h+='<div class="hint" style="margin-top:8px;font-size:11px">换设备时用管理员后台「导出配置 / 导入配置」同步名单；加入码固定不变，可直接发到班级群。</div></div>';
+  h+='<div class="hint" style="margin-top:8px;font-size:11px">换设备时用管理员后台「导出配置 / 导入配置」同步名单；学生自助加入的账号会自动出现在对应班级里。</div></div>';
   return h;
 }
 /* ===== 一键导入学生名单（Excel / CSV / TXT） =====
@@ -2370,7 +2360,7 @@ function openImportResult(res){
   m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>📥 导入结果</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">'
     +'<div style="font-size:15px;line-height:2">新增 <b style="color:#3ddc97">'+res.ok+'</b> 人 · 更新 <b>'+res.dup+'</b> 人 · 跳过 <b style="color:#ff8a8a">'+res.skip+'</b> 行</div>'
     +(res.lines.length?('<div class="hint" style="margin-top:6px">跳过示例：<br>'+res.lines.map(function(x){return esc(x)}).join('<br>')+(res.skip>res.lines.length?'<br>…':'')+'</div>'):'')
-    +'<div class="hint" style="margin-top:10px">学生初始密码 <b>985211</b>；名单已按学号自动归班（21 开头→2521班、22 开头→2522班）。首次登录还要填所在班的「加入码」。</div>'
+    +'<div class="hint" style="margin-top:10px">学生初始密码 <b>985211</b>；名单已按学号自动归班（21 开头→2521班、22 开头→2522班）。学生打开网页填写姓名 + 学号 + 该密码即可进入，无需加入码。</div>'
     +'<button class="btn primary" id="impDone" style="width:100%;margin-top:12px;padding:12px">知道了</button></div></div>';
   m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
   $('#impDone').onclick=closeModal;
@@ -2378,9 +2368,9 @@ function openImportResult(res){
 function openEnrollModal(cid){
   const c=classById(cid);if(!c||!staffAuthed())return;
   if(!adminAuthed&&teacherClassIds().indexOf(cid)<0){toast('你没有被授权管理该班');return}
-  const m=$('#modal'),code=classJoinCode(cid);
+  const m=$('#modal');
   m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>👥 批量加入 · '+esc(c.name)+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">'
-    +'<div class="hint" style="margin-bottom:8px">每行一位学生，格式「学号 姓名」或「姓名 学号」，例如 <b>252101 张小明</b>（旧学号 2101 会自动补成 252101）。加入码：<b style="letter-spacing:1px">'+esc(code)+'</b>（学生首次登录时填写）。</div>'
+    +'<div class="hint" style="margin-bottom:8px">每行一位学生，格式「学号 姓名」或「姓名 学号」，例如 <b>252101 张小明</b>（旧学号 2101 会自动补成 252101）。学生登录不需要加入码。</div>'
     +'<textarea id="enrollText" rows="9" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;font-size:14px;line-height:1.7" placeholder="252101 张小明&#10;252102 李小红&#10;252103 王小刚"></textarea>'
     +'<div class="hint" id="enrollTip" style="margin-top:8px">学号须为 25 开头的六位数（旧四位数会自动补 25）；重复学号会自动覆盖姓名。</div>'
     +'<button class="btn primary" id="enrollGo" style="width:100%;margin-top:10px;padding:12px">加入这些学生</button></div></div>';
