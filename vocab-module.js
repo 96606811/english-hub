@@ -1596,7 +1596,7 @@ function vHudHTML(){
   const slot=isLocalSim()?Math.max(0,vsSlot(vs)):-1,hhero=heroSkillHero(slot),hcls=hhero?HERO_CLASSES[hhero.cls]:null;
   return '<div class="st"><small>HP</small><b>'+vs.hp+'</b></div><div class="v-hp"><i style="width:'+Math.max(0,vs.hp)+'%"></i><span>'+vs.hp+'</span></div>'+
     '<div class="st"><small>命中</small><b>'+vs.hit+'</b></div><div class="st combo"><small>连击</small><b>'+vs.combo+'</b></div>'+
-    '<div class="st skill" title="职业技能：对口题型答对额外战功；每局 1 次护盾（失误不扣 HP）；连续答对 45 个则己方 +30 秒、其他玩家各 −30 秒；单局上限 '+(HERO_SKILL_CAP)+' 战功"><small>技·'+(hcls?hcls.short:'能')+'</small><b>'+(vs.skillCoin||0)+'</b>'+(vs.shieldLeft?'<i class="sk-sh">盾</i>':'')+'</div>'+
+    '<div class="st skill" title="职业技能：对口题型答对额外战功；每局 1 次护盾（失误不扣 HP）；连续答对 45 个则己方 +20 秒、其他玩家各 −20 秒；单局上限 '+(HERO_SKILL_CAP)+' 战功"><small>技·'+(hcls?hcls.short:'能')+'</small><b>'+(vs.skillCoin||0)+'</b>'+(vs.shieldLeft?'<i class="sk-sh">盾</i>':'')+'</div>'+
     '<div class="st" title="'+('每轮限时 '+pkLimitText()+'，超时自动结束')+'"><small>剩余</small><b style="'+(urgent?'color:#ff6b6b;animation:vblink 1s infinite':'')+'">'+vfmt(left)+'</b></div>'+
     '<div class="st"><small>进度</small><b>'+Math.round(vs.done/vs.total*100)+'%</b></div>';
 }
@@ -1773,6 +1773,7 @@ function vPenaltyWord(word,simI){
   vs.wordMiss=vs.wordMiss||{};
   const n=(vs.wordMiss[word]||0)+1;vs.wordMiss[word]=n;
   if(n%2!==0)return;
+  vWrong2TimeCut(simI);   /* v20261213c：同一关同一单词错 2 次 → 自己 −5 秒 */
   const all=VD()[vUnit].words;
   const pool=all.filter(w=>vs.doneIds[w[0]]);
   const slot=(typeof simI==='number'?simI:-1);
@@ -2303,17 +2304,18 @@ function pkApplyTimeWarp(){
   ps.forEach((p,i)=>{if(p&&!p.left&&i!==slot)minus+=(p.minus||0)});
   vs.tBonus=(my.plus||0)-minus;
 }
-/* v20261213b 连击攻防：任一玩家连续答对 45 个 → 自己剩余 +30 秒、其他玩家各 −30 秒。
-   旧的「大招时间扭转」与旧连击 −5 秒均已作废；连击中断后重新累计。 */
+/* v20261213c 连击攻防：任一玩家连续答对 45 个 → 自己剩余 +20 秒、其他玩家各 −20 秒（达到即触发，可多次）；
+   同一关同一单词连错两次 → 该玩家自己 −5 秒。旧的「大招时间扭转」已作废；连击中断后重新累计。 */
 const COMBO_CUT_AT=45;
-const COMBO_CUT_MS=30000;
+const COMBO_CUT_MS=20000;
+const WRONG2_CUT_MS=5000;  /* v20261213c：同一关同一单词连错两次，己方时间 −5 秒 */
 function vComboTimeCut(simI){
   const idx=(isLocalSim()&&Number.isInteger(simI)&&simI>=0)?simI:vsSlot(vs);
   const self=isLocalSim()?vsList[idx]:vs;
   if(!self||self.ended)return false;
   if(isLocalSim()){
     let n=0;
-    self.tBonus=(self.tBonus||0)+COMBO_CUT_MS;   /* 己方 +30 秒 */
+    self.tBonus=(self.tBonus||0)+COMBO_CUT_MS;   /* 己方 +20 秒 */
     vsList.forEach(function(o,i){if(i!==idx&&o&&!o.ended){o.tBonus=(o.tBonus||0)-COMBO_CUT_MS;n++}});
     if(!n)return false;
     vsList.forEach(function(o,i){const el=$("#vhud-"+i);if(el)el.innerHTML=vSimHudHTML(i)});
@@ -2326,9 +2328,32 @@ function vComboTimeCut(simI){
     pkApplyTimeWarp();
   }else return false;
   vDuelFx(idx,'cut');
-  vFxBanner(vFxLayer(simI),'己方 +30s · 对手 −30s','连击 45 · 时间攻防','combo');
+  vFxBanner(vFxLayer(simI),'己方 +20s · 对手 −20s','连击 45 · 时间攻防','combo');
   vSfx('ko');
-  vToast('⚡ 连击 45！自己剩余 +30 秒，其他玩家各 −30 秒',simI);
+  vToast('⚡ 连击 45！自己剩余 +20 秒，其他玩家各 −20 秒',simI);
+  return true;
+}
+/* v20261213c：同一关同一单词连错两次 → 该玩家自己剩余时间 −5 秒（可多次触发）。
+   触发点与「错两次追加复习词」一致（vPenaltyWord 的 n%2===0）；只改时间不改统计。 */
+function vWrong2TimeCut(simI){
+  if(!vs||vs.ended)return false;
+  const idx=(isLocalSim()&&Number.isInteger(simI)&&simI>=0)?simI:vsSlot(vs);
+  if(isLocalSim()){
+    const self=vsList[idx];if(!self||self.ended)return false;
+    self.tBonus=(self.tBonus||0)-WRONG2_CUT_MS;
+    const el=$("#vhud-"+idx);if(el)el.innerHTML=vSimHudHTML(idx);
+  }else if(pk&&pk.mode==='net'&&pk.room){
+    const slot=pk.mySlot||0;
+    pkRoomPatchAll(function(room){const p=room.players[slot];if(p)p.plus=(p.plus||0)-WRONG2_CUT_MS}).catch(function(){});
+    pkApplyTimeWarp();
+    const el=$("#vhud");if(el)el.innerHTML=vHudHTML();
+  }else{
+    vs.tBonus=(vs.tBonus||0)-WRONG2_CUT_MS;
+    const el=$("#vhud");if(el)el.innerHTML=vHudHTML();
+  }
+  vDuelFx(idx,'def');
+  vFxBanner(vFxLayer(simI),'自己 −5s','同词错 2 次','miss');
+  vToast('⚠ 同一单词错 2 次，自己剩余 −5 秒',simI);
   return true;
 }
 /* 首次配对失误：每局 1 次护盾，免扣 HP（失误仍计入，不影响准确率） */
@@ -2546,11 +2571,11 @@ function openHeroModal(hid){
     acts='<div class="hint">解锁价：<b>'+p.coin+' 战功</b> 或 <b>'+p.star+' 星章</b> · 段位要求：'+gate+(ok?'（已满足）':'（未满足）')+' · 当前战功 '+a.coin+' / 星章 '+a.stars+'</div>'+
       '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" data-hero-buy="coin" style="flex:1"'+(ok?'':' disabled')+'>战功购买</button><button class="btn ghost" data-hero-buy="star" style="flex:1"'+(ok?'':' disabled')+'>星章兑换</button></div>';
   }
-  const skills=own?('<div class="hc-skills">'+[['被动',c.passive],['一技能',c.s1],['二技能',c.s2],['连击奖励','连续答对 45 个：己方 +30 秒 / 其他玩家各 −30 秒']].map(x=>'<div class="hc-skill"><b>'+x[0]+'</b>'+x[1]+'</div>').join('')+'<p>'+c.desc+'</p></div>')
+  const skills=own?('<div class="hc-skills">'+[['被动',c.passive],['一技能',c.s1],['二技能',c.s2],['连击奖励','连续答对 45 个：己方 +20 秒 / 其他玩家各 −20 秒']].map(x=>'<div class="hc-skill"><b>'+x[0]+'</b>'+x[1]+'</div>').join('')+'<p>'+c.desc+'</p></div>')
     :'<div class="hint">未解锁只展示立绘与简介，购买后可查看技能文案。</div>';
   const sk=HERO_SKILL[h.cls]||HERO_SKILL.command;
   const taskN=sk.task==='any'?'任意题型':(sk.task==='match'?'词义配对':'听音选词');
-  const effect=own?('<div class="hint" style="margin-top:8px;border-left:3px solid rgba(240,198,116,.55);padding-left:8px">▸ 实战效果：对口题型「'+taskN+'」答对 +'+sk.coin+' 战功；每局 1 次「'+c.s2+'」可挡一次失误（不扣 HP，仍计准确率）；<b>连续答对 45 个触发时间攻防：自己 +30 秒、其他玩家各 −30 秒</b>；单局技能战功上限 '+HERO_SKILL_CAP+'。限免 / 体验卡不计战功。旧版大招与时间扭转已作废。</div>'):'';
+  const effect=own?('<div class="hint" style="margin-top:8px;border-left:3px solid rgba(240,198,116,.55);padding-left:8px">▸ 实战效果：对口题型「'+taskN+'」答对 +'+sk.coin+' 战功；每局 1 次「'+c.s2+'」可挡一次失误（不扣 HP，仍计准确率）；<b>连续答对 45 个触发时间攻防：自己 +20 秒、其他玩家各 −20 秒</b>；单局技能战功上限 '+HERO_SKILL_CAP+'。限免 / 体验卡不计战功。旧版大招与时间扭转已作废。</div>'):'';
   m.innerHTML='<div class="sheet hs-sheet"><div class="sheet-head"><h3>'+h.name+'</h3></div><div class="sheet-body">'+
     '<div class="hc-top"><div class="hc-big" style="'+heroBg(h)+'"></div><div><div class="hc-rar">'+'★'.repeat(h.rarity)+'</div>'+
     '<div class="hint">'+c.i+' '+c.n+' · '+c.task+'</div><div class="hint">'+h.title+(h.limited?' · 限定':' · 战功商店')+'</div>'+
@@ -2600,7 +2625,7 @@ function openRulesModal(){
       li('3 开战','点「开始对战 / 全员同时开始战斗」进入单词对战；开战闪屏会显示「'+VK_COMMS.launch+'」。'))+
     sec('二、对战交互操作指令',
       li('发射 launch','先点英文或先点中文都可以：先点的那一项亮金框，再点另一侧对应项即提交答案、发起攻击。答对绿光爆裂 + 战功飘字 + 连击横幅，答错红闪震动并 −15 HP。')+
-      li('火箭 rocket','点击 HUD 上的技能格查看英雄技能。对口答对结算战功、每局 1 次护盾；连续答对 45 个触发时间攻防（自己 +30 秒 / 其他玩家 −30 秒），<b>不改命中、失误、准确率、排名与解锁</b>。')+
+      li('火箭 rocket','点击 HUD 上的技能格查看英雄技能。对口答对结算战功、每局 1 次护盾；连续答对 45 个触发时间攻防（自己 +20 秒 / 其他玩家 −20 秒），<b>不改命中、失误、准确率、排名与解锁</b>。')+
       li('任务 mission','对局中点「📋 任务」查看本轮单词任务与消灭进度（查看不暂停计时，请尽快返回）。')+
       li('移动','切换对局状态：全屏对战 / 退出全屏、返回大厅、再战一局、切换关卡等界面切换。')+
       li('取消 cancel','选将时再次点击已选英雄可取消；准备室可取消准备；对局中「撤离」放弃本局（本局不计奖励）。')+
@@ -2643,7 +2668,8 @@ function openRocketModal(){
     '<div class="hint">职业：'+esc(c.n)+' · '+esc(c.task)+' · 稀有度 '+hero.rarity+' 星'+(own?'':' · 限免 / 体验卡对局不计战功')+'</div>'+
     '<div class="vk-rule-sec"><h4>实战效果</h4>'+
       '<p>被动 / 一技能 / 二技能：对口题型答对额外 <b>+'+sk.coin+'</b> 战功（单局上限 '+HERO_SKILL_CAP+'）；每局 1 次护盾可挡一次 −15 HP（仍记失误）。</p>'+
-      '<p>连击奖励：<b style="color:#ffd76a">连续答对 45 个：自己剩余 +30 秒、其他玩家各 −30 秒</b>（屏幕上方战况区同步播放攻击 / 防御动画）。</p>'+
+      '<p>连击奖励：<b style="color:#ffd76a">连续答对 45 个：自己剩余 +20 秒、其他玩家各 −20 秒</b>（达到即触发、可多次；屏幕上方战况区同步播放攻击 / 防御动画）。</p>'+
+      '<p style="color:#ffb0a5">失误惩罚：同一关同一单词连错两次，<b>该玩家自己剩余 −5 秒</b>（与追加复习词同时触发，可多次）。</p>'+
       '<p style="color:#ffb0a5">火箭 / 技能<b>只影响战功、护盾与连击时间攻防</b>，不改命中、失误、准确率、排名和解锁；旧版大招 / 时间扭转已作废。</p></div>'+
     '<button class="btn ghost" id="rkClose" style="width:100%;margin-top:10px">返回对战</button></div></div>';
   m.classList.remove('hidden');
@@ -3109,7 +3135,7 @@ window._vdbg={VK_COMMS:VK_COMMS,openRulesModal:openRulesModal,openMissionModal:o
   pkNetBegin:pkNetBegin,pkWaitTick:pkWaitTick,pkTryStartRound:pkTryStartRound,pkSetReady:pkSetReady,pkReadyPoll:pkReadyPoll,pkLeaveRoom:pkLeaveRoom,pkIsStarter:pkIsStarter,
   pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkRoomPatchAll:pkRoomPatchAll,pkSyncPlayers:pkSyncPlayers,
   pkBindAcct:pkBindAcct,pkAcctModal:pkAcctModal,pkAcctList:pkAcctList,pkAcctLogin:pkAcctLogin,pkAcctClear:pkAcctClear,pkDraft:()=>pkDraft,pkPullRoster:pkPullRoster,acctNameOf:acctNameOf,vocabOfSid:vocabOfSid,addPointsToSid:addPointsToSid,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,unitKeys:()=>Object.keys(VD()),last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,
-  HEROES:HEROES,HERO_CLASSES:HERO_CLASSES,HERO_PRICE:HERO_PRICE,HERO_RANKS:HERO_RANKS,HERO_GATE:HERO_GATE,heroAcct:heroAcct,heroAcctFor:heroAcctFor,heroBuy:heroBuy,heroGiftPick:heroGiftPick,heroEnsureGift:heroEnsureGift,heroNetGrant:heroNetGrant,heroSettle:heroSettle,heroRank:heroRank,heroAvgAcc:heroAvgAcc,heroFreeIds:heroFreeIds,heroShopIds:heroShopIds,heroProfOK:heroProfOK,heroProfOf:heroProfOf,heroMedalSum:heroMedalSum,heroExchangeMedal:heroExchangeMedal,heroClassClaim:heroClassClaim,heroUnlockHidden:heroUnlockHidden,openHeroModal:openHeroModal,openHeroShop:openHeroShop,openHeroGift:openHeroGift,HERO_SKILL:HERO_SKILL,HERO_SKILL_CAP:HERO_SKILL_CAP,HERO_ULT_MAX:HERO_ULT_MAX,ULT_TIME_MS:ULT_TIME_MS,HERO_ULT_MIN_RARITY:HERO_ULT_MIN_RARITY,heroUltTimeWarp:heroUltTimeWarp,pkApplyTimeWarp:pkApplyTimeWarp,vComboTimeCut:vComboTimeCut,COMBO_CUT_AT:COMBO_CUT_AT,COMBO_CUT_MS:COMBO_CUT_MS,vDuelStageHTML:vDuelStageHTML,vDuelFx:vDuelFx,vDuelSync:vDuelSync,pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkSetReady:pkSetReady,pkTryStartRound:pkTryStartRound,heroSkillHit:heroSkillHit,heroSkillShield:heroSkillShield,heroSkillPayout:heroSkillPayout,heroSkillSlot:heroSkillSlot,heroSkillOwned:heroSkillOwned,vToast:vToast,speakEn:speakEn,vSpeechState:()=>({queued:vSpeechQueued,owner:vSpeechOwner.slot}),setVsList:a=>{vsList=a},vsList:()=>vsList,vNextWave:vNextWave,words:(k)=>{const u=VD()[k||vUnit];return u?u.words:[]},holidayNow:holidayNow,hdAcct:hdAcct,hdDone:hdDone,hdClaim:hdClaim,hdBuy:hdBuy,hdTrackCheck:hdTrackCheck,hdTrackRow:hdTrackRow,hdAccPct:hdAccPct,hdCur:hdCur,vHolidayCardHTML:vHolidayCardHTML,openHoliday:openHoliday,HOLIDAY_TASKS:HOLIDAY_TASKS,HOLIDAY_SHOP:HOLIDAY_SHOP,HOLIDAY_CFG:HOLIDAY_CFG,vHudHTML:vHudHTML,vPickCn:vPickCn,vPickEn:vPickEn,vJudge:vJudge,vPickOpt:vPickOpt,vFxLayer:vFxLayer,vFxBig:vFxBig,vFxHit:vFxHit,vSfx:vSfx,freshBattle:freshBattle,vEnd:vEnd,vStart:vStart,vPaint:vPaint,setVsObj:o=>{vs=o},getVs:()=>vs,vHeroBarHTML:vHeroBarHTML,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,SOLO_TIME_MS:SOLO_TIME_MS,SOLO_ACC:SOLO_ACC,SOLO_WORDS:SOLO_WORDS,SOLO_PASS_NEED:SOLO_PASS_NEED,soloPassOf:soloPassOf,soloSetPass:soloSetPass,soloBestOf:soloBestOf,setUnit:u=>{vUnit=u},getUnit:()=>vUnit,vkeys:()=>VERKEYS().slice(),vver:()=>vVer,unlocked:k=>vUnlocked(k),unlockedStrict:k=>vUnlockedStrict(k),unlockCount:()=>vUnlockCount(),unitIdx:k=>vUnitIdx(k),bestAccOf:k=>vUnitAcc(vocab(),k),vLastGet:()=>vLast,pkLimit:pkLimit,pkLimitText:pkLimitText,PK_LOCAL_TIME_MS:PK_LOCAL_TIME_MS,PK_NET_TIME_MS:PK_NET_TIME_MS,showPkStartFlash:showPkStartFlash,vsLimit:vsLimit,soloClaimedToday:soloClaimedToday,soloMarkToday:soloMarkToday,soloFinish:soloFinish,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio};
+  HEROES:HEROES,HERO_CLASSES:HERO_CLASSES,HERO_PRICE:HERO_PRICE,HERO_RANKS:HERO_RANKS,HERO_GATE:HERO_GATE,heroAcct:heroAcct,heroAcctFor:heroAcctFor,heroBuy:heroBuy,heroGiftPick:heroGiftPick,heroEnsureGift:heroEnsureGift,heroNetGrant:heroNetGrant,heroSettle:heroSettle,heroRank:heroRank,heroAvgAcc:heroAvgAcc,heroFreeIds:heroFreeIds,heroShopIds:heroShopIds,heroProfOK:heroProfOK,heroProfOf:heroProfOf,heroMedalSum:heroMedalSum,heroExchangeMedal:heroExchangeMedal,heroClassClaim:heroClassClaim,heroUnlockHidden:heroUnlockHidden,openHeroModal:openHeroModal,openHeroShop:openHeroShop,openHeroGift:openHeroGift,HERO_SKILL:HERO_SKILL,HERO_SKILL_CAP:HERO_SKILL_CAP,HERO_ULT_MAX:HERO_ULT_MAX,ULT_TIME_MS:ULT_TIME_MS,HERO_ULT_MIN_RARITY:HERO_ULT_MIN_RARITY,heroUltTimeWarp:heroUltTimeWarp,pkApplyTimeWarp:pkApplyTimeWarp,vComboTimeCut:vComboTimeCut,COMBO_CUT_AT:COMBO_CUT_AT,COMBO_CUT_MS:COMBO_CUT_MS,vWrong2TimeCut:vWrong2TimeCut,WRONG2_CUT_MS:WRONG2_CUT_MS,vDuelStageHTML:vDuelStageHTML,vDuelFx:vDuelFx,vDuelSync:vDuelSync,pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkSetReady:pkSetReady,pkTryStartRound:pkTryStartRound,heroSkillHit:heroSkillHit,heroSkillShield:heroSkillShield,heroSkillPayout:heroSkillPayout,heroSkillSlot:heroSkillSlot,heroSkillOwned:heroSkillOwned,vToast:vToast,speakEn:speakEn,vSpeechState:()=>({queued:vSpeechQueued,owner:vSpeechOwner.slot}),setVsList:a=>{vsList=a},vsList:()=>vsList,vNextWave:vNextWave,words:(k)=>{const u=VD()[k||vUnit];return u?u.words:[]},holidayNow:holidayNow,hdAcct:hdAcct,hdDone:hdDone,hdClaim:hdClaim,hdBuy:hdBuy,hdTrackCheck:hdTrackCheck,hdTrackRow:hdTrackRow,hdAccPct:hdAccPct,hdCur:hdCur,vHolidayCardHTML:vHolidayCardHTML,openHoliday:openHoliday,HOLIDAY_TASKS:HOLIDAY_TASKS,HOLIDAY_SHOP:HOLIDAY_SHOP,HOLIDAY_CFG:HOLIDAY_CFG,vHudHTML:vHudHTML,vPickCn:vPickCn,vPickEn:vPickEn,vJudge:vJudge,vPickOpt:vPickOpt,vFxLayer:vFxLayer,vFxBig:vFxBig,vFxHit:vFxHit,vSfx:vSfx,freshBattle:freshBattle,vEnd:vEnd,vStart:vStart,vPaint:vPaint,setVsObj:o=>{vs=o},getVs:()=>vs,vHeroBarHTML:vHeroBarHTML,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,SOLO_TIME_MS:SOLO_TIME_MS,SOLO_ACC:SOLO_ACC,SOLO_WORDS:SOLO_WORDS,SOLO_PASS_NEED:SOLO_PASS_NEED,soloPassOf:soloPassOf,soloSetPass:soloSetPass,soloBestOf:soloBestOf,setUnit:u=>{vUnit=u},getUnit:()=>vUnit,vkeys:()=>VERKEYS().slice(),vver:()=>vVer,unlocked:k=>vUnlocked(k),unlockedStrict:k=>vUnlockedStrict(k),unlockCount:()=>vUnlockCount(),unitIdx:k=>vUnitIdx(k),bestAccOf:k=>vUnitAcc(vocab(),k),vLastGet:()=>vLast,pkLimit:pkLimit,pkLimitText:pkLimitText,PK_LOCAL_TIME_MS:PK_LOCAL_TIME_MS,PK_NET_TIME_MS:PK_NET_TIME_MS,showPkStartFlash:showPkStartFlash,vsLimit:vsLimit,soloClaimedToday:soloClaimedToday,soloMarkToday:soloMarkToday,soloFinish:soloFinish,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio};
 if(!state.vocab)save();
 if(activeTab==="vocab")render();
 })();
