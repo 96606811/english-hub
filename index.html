@@ -17,6 +17,7 @@
 })();
 </script>
 
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#4f46e5">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -27,7 +28,16 @@
 <title>英语学习台 · 高考英语每日进阶</title>
 <!-- 每日自动更新的文章（由 daily_update.py 生成）；文件不存在时静默忽略，自动回退内置文章 -->
 <script src="daily-content.js" onerror="window.DAILY_ARTICLES=[]"></script>
-<script>/* 离线加速：网络优先1.5s，超时回退本地缓存，二次打开秒开 */if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){try{navigator.serviceWorker.register("sw.js").catch(function(){})}catch(e){}}</script>
+<script>/* 离线加速 + 自动换新：每次打开都检查 sw.js 是否有新版，避免旧缓存把页面卡成空白 */
+(function(){
+  if(!("serviceWorker" in navigator)||location.protocol.indexOf("http")!==0)return;
+  try{
+    navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(rg){
+      try{rg.update()}catch(e){}
+      setInterval(function(){try{rg.update()}catch(e){}},30*60*1000);
+    }).catch(function(){});
+  }catch(e){}
+})();</script>
 <style>
 :root{
   --bg:#f4f6fb; --card:#ffffff; --ink:#1f2937; --sub:#6b7280; --muted:#9ca3af;
@@ -90,6 +100,10 @@ main{flex:1;padding:18px 16px calc(96px + env(safe-area-inset-bottom,0px))}
 .res-name{font-size:13px;font-weight:700}
 .res-desc{font-size:11px;color:var(--sub);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .res-arrow{color:var(--muted);font-size:16px;margin-left:auto}
+.res-row{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}
+.res-row .res-card{flex:1;margin-bottom:0}
+.res-cp{flex:0 0 auto;width:46px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--muted);font-size:16px;cursor:pointer;display:grid;place-items:center}
+.res-cp:active{background:var(--soft);transform:scale(.97)}
 /* checkin */
 .article-card{border:1px solid var(--line);border-radius:12px;padding:13px;margin-bottom:10px;background:#fff}
 .article-top{display:flex;gap:10px;align-items:flex-start}
@@ -1372,17 +1386,50 @@ function render(){
 }
 
 function viewCourse(){
-  let h='<div class="card"><div class="section-title">📚 课程中心 <span class="tag">权威来源</span></div><div class="hint">精选高考英语常用的国内外网站与期刊，点击即可在新标签页打开。建议每天精读 1 篇、泛读 2 篇。</div></div>';
-  RESOURCES.forEach(g=>{
+  let h='<div class="card"><div class="section-title">📚 课程中心 <span class="tag">权威来源</span></div>'
+    +'<div class="hint">下方是第三方站点导航，<b>可能夹带广告，也可能被校园网 / 微信 / 一体机拦截而打不开</b>。'
+    +'日常精读建议用「✅ 每日打卡」里的<b>站内文章</b>：不跳转、无广告、读完直接打卡。</div>'
+    +'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'
+    +'<button class="btn primary sm" data-act="goCheckin">📖 读站内文章（无广告）</button>'
+    +'<button class="btn ghost sm" data-act="openTips">🛠 外链打不开？</button>'
+    +'</div></div>';
+  RESOURCES.forEach(function(g){
     h+='<div class="res-group"><h3>'+g.icon+' '+g.group+'</h3>';
-    g.items.forEach(r=>{
-      h+='<a class="res-card" href="'+r.url+'" target="_blank" rel="noopener"><div class="res-ic">'+r.ic+'</div><div style="min-width:0"><div class="res-name">'+r.name+'</div><div class="res-desc">'+r.desc+'</div></div><span class="res-arrow">›</span></a>';
+    g.items.forEach(function(r){
+      h+='<div class="res-row"><a class="res-card" href="'+r.url+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">'
+        +'<div class="res-ic">'+r.ic+'</div><div style="min-width:0"><div class="res-name">'+r.name+'</div><div class="res-desc">'+r.desc+'</div></div>'
+        +'<span class="res-arrow">›</span></a>'
+        +'<button class="res-cp" data-copy="'+r.url+'" title="复制网址（打不开时可粘贴到浏览器）">⧉</button></div>';
     });
     h+='</div>';
   });
-  h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是外链导航。<b>打卡</b>页提供内置精选文章，<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-11f · 本地单文件 · 若打开后点击无反应，请确认用 Chrome/Edge 打开最新版文件</div>';
+  h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-13f · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
+}
+
+/* 外链打不开 / 广告 说明（#modal 不在 #main 事件委托内，按钮需手动绑定） */
+function showCourseTips(){
+  const m=$('#modal');
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>🛠 外链打不开 / 有广告？</h3><button class="close-x" id="closeModal">×</button></div>'
+   +'<div class="sheet-body"><div class="kv" style="line-height:1.9">'
+   +'<p><b>为什么打不开</b></p>'
+   +'<p>· 校园网、班级一体机常屏蔽境外站点（BBC、VOA、NYT 等）；<br>'
+   +'· 微信 / QQ / 钉钉内置浏览器会拦截外部跳转，点了没反应；<br>'
+   +'· 部分站点国内访问很慢，表现为一直转圈或白屏。</p>'
+   +'<p><b>怎么解决</b></p>'
+   +'<p>1️⃣ 用「📖 读站内文章」：正文已存进本站，不联网也能读，读完直接打卡；<br>'
+   +'2️⃣ 点资源卡右侧 <b>⧉</b> 复制网址，粘贴到 Chrome / Edge 地址栏打开（微信里可用「在浏览器打开」）；<br>'
+   +'3️⃣ 手机请用 Chrome / Edge，不要用带资讯流的浏览器，可大幅减少网页广告。</p>'
+   +'<p><b>关于广告</b></p>'
+   +'<p>本站自身<b>不含任何广告</b>，也不加载第三方脚本和统计代码。看到的广告来自被打开的第三方网站，或浏览器自带的资讯推送。</p>'
+   +'</div>'
+   +'<button class="btn primary" id="tipsGoCheckin" style="width:100%;margin-top:14px;padding:12px">📖 去读站内文章</button>'
+   +'</div></div>';
+  m.classList.remove('hidden');
+  $('#closeModal').onclick=closeModal;
+  const g=$('#tipsGoCheckin');
+  if(g)g.onclick=function(){closeModal();activeTab='checkin';render();window.scrollTo(0,0)};
 }
 
 function viewCheckin(){
@@ -3682,6 +3729,8 @@ $('#main').addEventListener('click',e=>{
   if(e.target.id==='exportCSV'){exportCSV();return}
   if(e.target.id==='importBtn'){openImportModal();return}
   if(e.target.id==='changePin'){changePinModal();return}
+  if(e.target.dataset&&e.target.dataset.act==='goCheckin'){activeTab='checkin';render();window.scrollTo(0,0);return}
+  if(e.target.dataset&&e.target.dataset.act==='openTips'){showCourseTips();return}
   const read=e.target.closest('[data-act="read"]'),check=e.target.closest('[data-act="check"]');
   if(read){openArticle(read.dataset.id);return}
   if(check){openArticle(check.dataset.id);return}
@@ -3753,9 +3802,41 @@ document.addEventListener('visibilitychange',function(){if(document.visibilitySt
 setTimeout(function(){try{migrateSid25(false);dedupeSids()}catch(e){}},600);
 render();
 </script>
+<script>
+/* 加载失败兜底：脚本没跑起来时，不让页面只剩一片空白 */
+(function(){
+  var done=false;
+  function paint(){
+    if(done)return;
+    var m=document.getElementById('main');if(!m)return;
+    if(m.children.length)return;
+    done=true;
+    m.innerHTML='<div class="card" style="text-align:center;padding:26px 18px">'
+      +'<div style="font-size:34px;line-height:1">🛠</div>'
+      +'<div style="font-weight:800;font-size:16px;margin:10px 0 6px">页面没有正常加载</div>'
+      +'<div class="hint" style="margin-bottom:14px">多为网络慢、旧缓存过期或被校园网拦截。点下面的按钮一般能立刻恢复。</div>'
+      +'<button class="btn primary" id="fxReload" style="width:100%;padding:12px;margin-bottom:8px">🔄 重新加载</button>'
+      +'<button class="btn ghost" id="fxHard" style="width:100%;padding:12px">🧹 清除旧缓存并重载</button>'
+      +'</div>';
+    var r=document.getElementById('fxReload'),h=document.getElementById('fxHard');
+    if(r)r.onclick=function(){location.reload()};
+    if(h)h.onclick=function(){
+      try{
+        if('caches' in window){
+          caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))})
+            .then(function(){location.reload()},function(){location.reload()});
+        }else location.reload();
+      }catch(e){location.reload()}
+    };
+  }
+  window.addEventListener('error',function(){setTimeout(paint,800)});
+  window.addEventListener('unhandledrejection',function(){setTimeout(paint,800)});
+  setTimeout(paint,6000);
+})();
+</script>
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261213e"></script>
+<script src="vocab-module.js?v=20261213f"></script>
 </body>
 </html>
