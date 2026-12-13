@@ -370,7 +370,7 @@ document.head.insertAdjacentHTML("beforeend",`<style id="vocabStyle">
 .vk-voice .vk-script button:active{transform:scale(.995)}
 .vk-voice .vk-script b{color:#ffd76a;margin-right:6px}
 .vk-voice .vk-script i{font-style:normal;opacity:.62;font-size:12px}
-.vk-voice .vk-play{color:#ffd76a;font-weight:800}
+.vk-voice .vk-play{font-weight:800;letter-spacing:.02em}
 @keyframes pkOpenIn{from{opacity:0}to{opacity:1}}
 @keyframes pkOpenStreak{from{transform:translateX(-6%)}to{transform:translateX(6%)}}
 @keyframes pkOpenNum{0%{opacity:0;transform:scale(2.1) rotate(-9deg)}60%{opacity:1;transform:scale(.92) rotate(2deg)}100%{transform:scale(1) rotate(0)}}
