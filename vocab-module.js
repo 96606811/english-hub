@@ -443,6 +443,29 @@ body.v-simfit .vops>.vo-panel .vo-btn,body.v-netfit .vops>.vo-panel .vo-btn{min-
 body.v-simfit .vops .v-simplayer .v-opt{min-height:44px}
 body.v-simfit .vops .v-simplayer .v-tile{min-height:44px}
 body.v-simfit .vops .v-col,body.v-netfit .vops .v-col{max-height:none}
+/* ===== PK 上方三分之一：玩家对战动画（攻击 / 防御）===== */
+.vops .v-duelstage{position:relative;flex:none;height:clamp(108px,25vh,196px);border:1px solid rgba(240,198,116,.42);border-radius:12px;overflow:hidden;margin-bottom:8px;background:radial-gradient(ellipse at 50% 130%,rgba(126,38,24,.62),rgba(8,14,28,.97) 72%);box-shadow:inset 0 0 34px rgba(0,0,0,.66),0 6px 18px rgba(0,0,0,.32)}
+.vops .v-duelcap{position:absolute;left:10px;top:5px;z-index:4;font-size:10px;font-weight:800;letter-spacing:1px;color:rgba(255,226,160,.85)}
+.vops .v-duelrow{height:100%;display:flex;align-items:center;justify-content:center;gap:4px;padding:18px 8px 8px;box-sizing:border-box}
+.vops .v-dueler{position:relative;flex:1 1 0;min-width:0;max-width:150px;text-align:center;padding:3px 2px;border-radius:10px;border:1px solid rgba(240,198,116,.28);background:rgba(4,9,20,.55)}
+.vops .v-dueler .dv-av{width:clamp(34px,6.5vh,54px);height:clamp(34px,6.5vh,54px);margin:0 auto;border-radius:50%;border:2px solid rgba(255,240,190,.72);box-shadow:0 0 14px var(--fx1),0 3px 8px #000;background-size:cover;background-position:center}
+.vops .v-dueler .dv-nm{font-size:10.5px;color:#fff2cd;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}
+.vops .v-dueler .dv-hp{height:7px;border-radius:5px;background:rgba(255,255,255,.14);overflow:hidden;margin:3px 4px 0}
+.vops .v-dueler .dv-hp i{display:block;height:100%;background:linear-gradient(90deg,#8dff9a,#3ddc78);transition:width .3s}
+.vops .v-dueler .dv-tag{font-size:9px;color:#cfd8ea;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vops .v-dueler .dv-vs{position:absolute;right:-11px;top:38%;z-index:3;font-size:12px;font-weight:900;color:#ffd76a;text-shadow:0 0 8px #e85a3d}
+.vops .v-dueler .dv-sword,.vops .v-dueler .dv-shield{position:absolute;pointer-events:none;opacity:0}
+.vops .v-dueler .dv-sword{left:2px;top:26%;width:40%;height:4px;border-radius:4px;background:linear-gradient(90deg,rgba(255,255,255,0),var(--fx2),#fff);transform:rotate(-28deg)}
+.vops .v-dueler .dv-shield{inset:12% 8%;border:2px solid #8fd4ff;border-radius:50%;box-shadow:0 0 16px #6cc6ff,inset 0 0 14px rgba(120,200,255,.6)}
+.vops .v-dueler.dv-atk{animation:dvLunge .6s ease}
+.vops .v-dueler.dv-atk .dv-sword{animation:dvSlash .6s ease}
+.vops .v-dueler.dv-def .dv-shield,.vops .v-dueler.dv-cut .dv-shield{animation:dvGuard .7s ease}
+.vops .v-dueler.dv-atk .dv-av{filter:brightness(1.35) drop-shadow(0 0 9px var(--fx2))}
+@keyframes dvLunge{0%,100%{transform:translateX(0)}40%{transform:translateX(9px) scale(1.05)}}
+@keyframes dvSlash{0%{opacity:0;transform:rotate(-28deg) scaleX(.2)}35%{opacity:1;transform:rotate(-18deg) scaleX(1.5)}100%{opacity:0;transform:rotate(-8deg) scaleX(2)}}
+@keyframes dvGuard{0%{opacity:0;transform:scale(.6)}35%{opacity:1;transform:scale(1.08)}100%{opacity:0;transform:scale(1.25)}}
+body.v-arenafit .vops .v-duelstage{height:30%;min-height:104px;max-height:34%;margin-bottom:0}
+body.v-arenafit .vops .v-duelrow{padding:16px 8px 6px}
 /* 对局内二次确认条（2026-12-11）：全屏状态下浏览器 confirm 会强制退出全屏，且连点容易误确认，
    统一改成页面内确认条，避免“点一下就整局退出”。 */
 .v-confirm-bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99999;width:min(520px,calc(100vw - 20px));box-sizing:border-box;
@@ -864,7 +887,10 @@ async function pkRoomJoin(code){
   const room=row.data.pk;
   const cap=Math.max(2,Math.min(8,parseInt(room.count,10)||2));
   /* 断线重进：直接恢复自己原来的槽位与英雄，不再占新位置 */
-  const mine=room.players.findIndex(p=>p.sid===state.identity.sid);
+  if(!state.identity||!state.identity.sid)throw new Error('请先用「姓名 + 学号 + 密码」登录学生身份，再加入房间');
+  /* v20261213b：不同设备必须各自登录自己的账号。同号断线重进恢复原槽位；不同账号一律占新槽位。 */
+  const mySid=state.identity.sid;
+  const mine=room.players.findIndex(p=>p.sid===mySid&&!p.left);
   if(mine>=0){
     pk.count=cap;pk.room=code;pk.roomData=room;pk.mySlot=mine;
     if(room.players[mine].hero)pk.heroes=[room.players[mine].hero];
@@ -873,7 +899,7 @@ async function pkRoomJoin(code){
   }
   if(room.startAt)throw new Error('本局已同步开赛，请等下一局');
   if(room.players.filter(p=>!p.left).length>=cap)throw new Error('房间已满（'+cap+' 人）');
-  room.players.push({slot:room.players.length,sid:state.identity.sid,name:state.identity.name,hero:pk.heroes[0],acc:null,ready:false,left:false,started:false,syncOk:null,syncSkew:0,ucl:vUnlockCount()});
+  room.players.push({slot:room.players.length,sid:mySid,name:state.identity.name,hero:pk.heroes[0],acc:null,ready:false,left:false,started:false,syncOk:null,syncSkew:0,ucl:vUnlockCount()});
   await pkRoomReq('PATCH',code,{data:row.data,updated_at:new Date().toISOString()});
   pk.count=cap;pk.room=code;pk.roomData=room;pk.mySlot=room.players.length-1;
   if(room.unit&&VD()[room.unit])vUnit=room.unit;
@@ -893,6 +919,15 @@ async function pkRoomPoll(){
     const row=await pkRoomReq('GET',pk.room);if(!row)return;
     pk.roomData=row.data.pk;
     let ps=pk.roomData.players;
+    /* 多设备各自账号：本机槽位若还没写进云端（旧房间），自动补一次，避免「已准备却无法开赛」 */
+    const me=pk.mode==='net'?ps[pk.mySlot]:null;
+    if(me&&state.identity&&state.identity.sid&&(!me.sid||me.sid!==state.identity.sid)&&!pk.roomData.startAt){
+      pkRoomPatchMe({}).catch(function(){});
+    }
+    /* 房主换关后其它设备跟随房间关卡（准备阶段） */
+    if(vPhase==='ready'&&pk.roomData.unit&&VD()[pk.roomData.unit]&&pk.roomData.unit!==vUnit){
+      vUnit=pk.roomData.unit;if(pk.heroes.length)pk.heroes=[pk.heroes[0]];
+    }
     pkSyncPlayers();
     pkApplyTimeWarp();
     /* 开赛后 15 秒仍未进入战斗的设备，判为「未同时开赛」，不再拖住整局结算 */
@@ -999,7 +1034,8 @@ async function pkRoomPatchMe(patch){
   const room=row.data.pk,me=room.players[pk.mySlot];
   if(!me)return null;
   Object.assign(me,patch||{});
-  /* 每次上报都带上本账号已解锁到第几关：房间内所有设备都能看到彼此权限 */
+  /* v20261213b：每次上报都把自己账号信息写进房间，防止不同设备不同玩家互相覆盖 */
+  if(state.identity&&state.identity.sid){me.sid=state.identity.sid;me.name=state.identity.name}
   me.ucl=vUnlockCount();
   await pkRoomReq('PATCH',pk.room,{data:row.data,updated_at:new Date().toISOString()});
   pk.roomData=room;pkSyncPlayers();return room;
@@ -1014,7 +1050,12 @@ async function pkRoomPatchAll(fn){
 async function pkSetReady(v){
   if(!pk||pk.mode!=='net'||!pk.room)return;
   if(pk.roomData&&pk.roomData.startAt){toast('已进入统一倒计时，本局不能再更改准备状态');return}
-  if(v&&!vUnlockedStrict(vUnit)){
+  /* 多设备：每位玩家只打自己已解锁的关卡；未解锁本关时自动退到本人最高可打关，不再卡住整房 */
+  if(v&&!vUnlockedStrict(vUnit)&&pk.mode==='net'){
+    const keys=VERKEYS(),can=Math.max(0,vUnlockCount()-1),safe=keys[Math.min(can,keys.length-1)];
+    if(safe&&safe!==vUnit){vUnit=safe;toast('你尚未解锁原关卡，已自动切到你的最高可打关：'+(VD()[safe].en||safe));render()}
+    else if(!vUnlockedStrict(vUnit)){toast('你还没有可打的关卡，请先完成第一关');return}
+  }else if(v&&!vUnlockedStrict(vUnit)){
     toast('你还没解锁「'+(VD()[vUnit]?VD()[vUnit].en:vUnit)+'」：每人只打自己已解锁的关卡（第一关永远开放）');
     return;
   }
@@ -1031,12 +1072,13 @@ async function pkTryStartRound(){
   if(live.length<2)return;
   if(!live.every(p=>!!p.ready))return;
   if(!pkIsStarter())return;
-  const _need=vUnitIdx(vUnit)+1;
-  const _lack=live.filter(p=>typeof p.ucl==='number'&&p.ucl<_need);
-  if(_lack.length){
-    toast('还有 '+_lack.length+' 位玩家没解锁本关（'+_lack.map(p=>p.name||'玩家').join('、')+'），请换到大家都已解锁的关卡');
-    return;
-  }
+  /* v20261213b：不同设备不同账号各自只打自己已解锁的关卡 —— 不再要求全员解锁同一关。
+     房主按「全员最高可打关的下限」自动选关，既保证公平又不卡开赛。 */
+  const keys=VERKEYS(),ucls=live.map(p=>typeof p.ucl==='number'?p.ucl:keys.length).concat([keys.length]);
+  const common=Math.max(1,Math.min.apply(null,ucls));
+  const safeKey=keys[Math.min(common-1,keys.length-1)];
+  if(safeKey&&safeKey!==vUnit&&VD()[safeKey]){vUnit=safeKey;if(pk.room)pk.roomData.unit=vUnit}
+  if(vPhase==='ready')render();
   const startAt=vNow()+PK_SYNC_LEAD;
   try{
     await pkRoomPatchAll(room=>{
@@ -1431,6 +1473,8 @@ function vReadyHTML(){
     const needU=vUnitIdx(vUnit)+1,myLock=!vUnlockedStrict(vUnit);
     const ucls=live.map(p=>typeof p.ucl==='number'?p.ucl:999);
     const safeU=Math.min.apply(null,ucls.concat([needU]));
+    const acctTag=live.filter(p=>p.sid).length;
+    const acctTip=' · 已登录 '+acctTag+'/'+live.length+' 个不同账号';
     let h=vTitleHTML()+'<div class="vo-panel"><div class="vk-comm">🔊 '+VK_COMMS.incoming+'</div><div class="vo-sub">▸ 同步准备室 · 房间 '+esc(pk.room||'')+' · 关卡 '+esc(vUnit?VD()[vUnit].en:'')+'</div>';
     h+='<div class="v-sync-tip">⏱ <b>同时计时</b>：'+(sa?'统一开赛时刻已确定，倒计时结束<strong>同一秒开打</strong>':'已准备 '+readyN+' / '+live.length+' 人，<strong>全员准备后统一倒计时 6 秒开赛</strong>')+'。没有同时开赛的设备本局<span style="color:#ff9a8a">无效，不加积分、不解锁</span>。</div>';
     h+='<div class="v-sync-list">';
@@ -1450,9 +1494,9 @@ function vReadyHTML(){
       '<button class="vo-btn ghost" data-vact="pkLeave">🚪 退出房间</button></div>';
     h+='<div class="v-hint" style="text-align:center;margin-top:8px">'+(myLock
       ? '<b style="color:#ff9a8a">你只解锁到第 '+(needU-1)+' 关</b>：每人只打自己已解锁的关卡（第一关永远开放），请让房主换到大家都解锁的关卡，或先按自己的进度打通前面关卡。'
-      : (safeU<needU
-        ? '<b style="color:#ff9a8a">有玩家没解锁本关，无法开赛</b>：全员最高可打到第 '+Math.max(1,safeU)+' 关，请房主换关（每人只打自己已解锁的关卡）。'
-        : (live.length<2?'至少需要 2 台设备才能开赛，把房间号发给同学加入。':'全员准备后自动倒计时开赛；中途加入或掉线的设备按「未同时开赛」处理，本局无效。')))+'</div></div>';
+      : (acctTag<live.length
+        ? '<b style="color:#ff9a8a">还有设备没有登录账号</b>'+acctTip+'：每台设备都要用自己的「姓名 + 学号 + 密码」登录，全员登录后才能开赛。'
+        : (live.length<2?'至少需要 2 台设备才能开赛，把房间号发给同学加入。':'各设备已登录不同账号'+acctTip+'：每人只打自己已解锁的关卡，开赛时自动取全员可打的最高关。全员准备后统一倒计时开赛；中途加入或掉线的设备按「未同时开赛」处理，本局无效。')))+'</div></div>';
     return h;
   }
   if(!pkRosterAt&&!pkRosterBusy)setTimeout(()=>{pkPullRoster().then(n=>{if(n&&vPhase==='ready'){render();toast('已从云端补充 '+n+' 个账号')}})},60);
@@ -1487,14 +1531,51 @@ function vReadyHTML(){
     '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="vo-btn ghost" data-vact="pkAcctPull">🔄 刷新名单</button><button class="vo-btn" data-vact="goPlay" style="flex:1">⚔ 全员同时开始战斗</button></div></div>';
   return h;
 }
+function vDuelStageHTML(){
+  if(!pk||vPhase!=='play')return '';
+  const local=isLocalSim()&&vsList&&vsList.length?vsList:null;
+  const ps=local?local.map((st,i)=>{const pl=pk.players&&pk.players[i]||{};return {hero:heroOf(pl.hero),name:(pl.sid&&acctNameOf(pl.sid))||pl.name||('玩家 '+(i+1)),hp:Math.max(0,st.hp||0),ended:!!st.ended,slot:i}})
+    :(pk.players||[]).map((pl,i)=>{return {hero:heroOf(pl.hero),name:(pl.sid&&acctNameOf(pl.sid))||pl.name||('玩家 '+(i+1)),hp:(i===(pk.mySlot||0)&&vs)?Math.max(0,vs.hp||0):100,ended:!!pl.left,slot:i}});
+  if(!ps.length)return '';
+  const cell=ps.map((x,i)=>{
+    const hero=x.hero||HEROES[0];
+    return '<div class="v-dueler" data-duel="'+x.slot+'" style="--fx1:'+hero.fx[0]+';--fx2:'+hero.fx[1]+'">'+
+      '<i class="dv-sword"></i><i class="dv-shield"></i><div class="dv-av" style="'+heroBg(hero)+'"></div>'+
+      '<div class="dv-nm">'+esc(x.name)+'</div><div class="dv-hp"><i style="width:'+x.hp+'%"></i></div>'+
+      '<div class="dv-tag">'+(x.ended?'已倒下':'⚔ 攻击 / 🛡 防御')+'</div>'+(i<ps.length-1?'<span class="dv-vs">⚔</span>':'')+'</div>';
+  }).join('');
+  return '<div class="v-duelstage" id="vDuelStage"><div class="v-duelcap">⚔ 峡谷对战 · 攻击 / 防御（上方战况）</div><div class="v-duelrow">'+cell+'</div></div>';
+}
+function vDuelSync(){
+  const stage=$('#vDuelStage');if(!stage||!pk)return;
+  const local=isLocalSim()&&vsList?vsList:null;
+  Array.prototype.forEach.call(stage.querySelectorAll('[data-duel]'),function(el){
+    const i=+el.dataset.duel,st=local&&local[i],hp=st?Math.max(0,st.hp||0):(!local&&i===(pk.mySlot||0)&&vs?Math.max(0,vs.hp||0):null);
+    if(hp==null)return;
+    const bar=el.querySelector('.dv-hp i');if(bar)bar.style.width=hp+'%';
+    const tag=el.querySelector('.dv-tag');if(tag)tag.textContent=(st&&st.ended)?'已倒下':(hp<=0?'已倒下':'⚔ 攻击 / 🛡 防御');
+  });
+}
+function vDuelFx(simI,type){
+  const stage=$('#vDuelStage');if(!stage)return;
+  const i=(typeof simI==='number'&&simI>=0)?simI:(isLocalSim()?0:(pk&&pk.mySlot)||0);
+  const all=Array.prototype.slice.call(stage.querySelectorAll('[data-duel]'));
+  const targets=type==='cut'?all:[stage.querySelector('[data-duel="'+i+'"]')].filter(Boolean);
+  targets.forEach(function(el,idx){
+    const cls=(type==='miss'||type==='def'||(type==='cut'&&idx!==i))?'dv-def':'dv-atk';
+    el.classList.remove('dv-atk','dv-def','dv-cut');void el.offsetWidth;
+    el.classList.add(cls);if(type==='cut')el.classList.add('dv-cut');
+    setTimeout(function(){try{el.classList.remove('dv-atk','dv-def','dv-cut')}catch(e){}},980);
+  });
+}
 function vPlayHTML(){
   if(isLocalSim()){
-    let h=vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div class="v-hint" style="flex:1;min-width:220px">📱 本机 <b style="color:#ffd76a">'+(vsList?vsList.length:pk.count)+' 人同屏同时 PK</b>：全员固定并排，点击各自分区作答；倒计时同步，全员完成后统一结算。</div><button class="vo-btn ghost" data-vact="mute" style="padding:6px 12px;font-size:12px">'+(pkMuted?'🔇 音效关':'🔊 音效开')+'</button><button class="vo-btn v-fullscreen-exit" data-vact="fullscreen" title="退出全屏不会结束对局，随时可切回" style="padding:8px 14px;font-size:13px;font-weight:700;border:2px solid #ffd76a;background:rgba(240,198,116,.16);color:#fff5cf;min-height:36px">⛶ '+(document.fullscreenElement||document.body.classList.contains('v-focusmode')?'退出全屏':'全屏对战')+'</button><button class="vo-btn ghost" data-vact="abort" title="结束本局并回到大厅（会二次确认）" style="padding:6px 12px;font-size:12px">✕ 撤离</button></div><div class="v-simgrid" style="--sim-count:'+(vsList?vsList.length:pk.count)+'">';
+    let h=vTitleHTML()+vDuelStageHTML()+'<div class="vo-panel" style="margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div class="v-hint" style="flex:1;min-width:220px">📱 本机 <b style="color:#ffd76a">'+(vsList?vsList.length:pk.count)+' 人同屏同时 PK</b>：全员固定并排，点击各自分区作答；倒计时同步，全员完成后统一结算。</div><button class="vo-btn ghost" data-vact="mute" style="padding:6px 12px;font-size:12px">'+(pkMuted?'🔇 音效关':'🔊 音效开')+'</button><button class="vo-btn v-fullscreen-exit" data-vact="fullscreen" title="退出全屏不会结束对局，随时可切回" style="padding:8px 14px;font-size:13px;font-weight:700;border:2px solid #ffd76a;background:rgba(240,198,116,.16);color:#fff5cf;min-height:36px">⛶ '+(document.fullscreenElement||document.body.classList.contains('v-focusmode')?'退出全屏':'全屏对战')+'</button><button class="vo-btn ghost" data-vact="abort" title="结束本局并回到大厅（会二次确认）" style="padding:6px 12px;font-size:12px">✕ 撤离</button></div><div class="v-simgrid" style="--sim-count:'+(vsList?vsList.length:pk.count)+'">';
     vsList.forEach((s,i)=>{h+=vSimPlayerHTML(i)});
     return h+'</div>';
   }
   const me=pk.players[pk.cur],hero=heroOf(me.hero);
-  return vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px"><div class="v-turnbar"><div class="av" style="'+heroBg(hero)+'"></div>'+
+  return vTitleHTML()+vDuelStageHTML()+'<div class="vo-panel" style="margin-bottom:10px"><div class="v-turnbar"><div class="av" style="'+heroBg(hero)+'"></div>'+
     '<b style="color:#ffd76a">玩家 '+(pk.cur+1)+' · '+esc((me.sid&&(acctNameOf(me.sid)||me.name))||hero.name)+'</b><span class="v-meta">'+hero.name+' · 词序 '+me.seed+'</span>'+
     '<button class="vo-btn ghost" data-vact="mute" style="padding:6px 12px;font-size:12px">'+(pkMuted?'🔇 音效关':'🔊 音效开')+'</button>'+
     '<button class="vo-btn ghost" data-vact="mission" style="padding:6px 12px;font-size:12px">📋 任务</button>'+
@@ -1515,7 +1596,7 @@ function vHudHTML(){
   const slot=isLocalSim()?Math.max(0,vsSlot(vs)):-1,hhero=heroSkillHero(slot),hcls=hhero?HERO_CLASSES[hhero.cls]:null;
   return '<div class="st"><small>HP</small><b>'+vs.hp+'</b></div><div class="v-hp"><i style="width:'+Math.max(0,vs.hp)+'%"></i><span>'+vs.hp+'</span></div>'+
     '<div class="st"><small>命中</small><b>'+vs.hit+'</b></div><div class="st combo"><small>连击</small><b>'+vs.combo+'</b></div>'+
-    '<div class="st skill" title="职业技能：对口题型答对额外战功；每局 1 次护盾（失误不扣 HP）；连击达标触发大招（每轮最多 2 次，五星英雄为时间扭转）；单局上限 '+(HERO_SKILL_CAP)+' 战功"><small>技·'+(hcls?hcls.short:'能')+'</small><b>'+(vs.skillCoin||0)+'</b>'+(vs.shieldLeft?'<i class="sk-sh">盾</i>':'')+'</div>'+
+    '<div class="st skill" title="职业技能：对口题型答对额外战功；每局 1 次护盾（失误不扣 HP）；连续答对 45 个则己方 +30 秒、其他玩家各 −30 秒；单局上限 '+(HERO_SKILL_CAP)+' 战功"><small>技·'+(hcls?hcls.short:'能')+'</small><b>'+(vs.skillCoin||0)+'</b>'+(vs.shieldLeft?'<i class="sk-sh">盾</i>':'')+'</div>'+
     '<div class="st" title="'+('每轮限时 '+pkLimitText()+'，超时自动结束')+'"><small>剩余</small><b style="'+(urgent?'color:#ff6b6b;animation:vblink 1s infinite':'')+'">'+vfmt(left)+'</b></div>'+
     '<div class="st"><small>进度</small><b>'+Math.round(vs.done/vs.total*100)+'%</b></div>';
 }
@@ -1676,6 +1757,7 @@ function vNextWave(){
   vs.wave=pick;vs.waveCn=shuffle(vs.wave);vs.queue=rest;vs.selEn=null;vs.selCn=null;vPaint();
 }
 function vPaint(){
+  vDuelSync();
   if(isLocalSim()){
     const i=vsSlot(vs),hud=$("#vhud-"+i),pl=$("#vplay-"+i);
     if(hud)hud.innerHTML=vHudHTML();if(pl){simRenderIndex=i;pl.innerHTML=vMode==="match"?vMatchHTML():vAudioHTML();simRenderIndex=-1}return;
@@ -1843,6 +1925,7 @@ function vFxHit(simI,el,gain,combo){
     if(av){const q=vFxXY(layer,av);vFxBurst(layer,q.x,q.y,true)}
   }
   vSfx('hit');if(first||combo>=2)vSfx('combo');
+  vDuelFx(typeof simI==='number'&&simI>=0?simI:vsSlot(vs),'atk');
   vFxFlashCard(simI,'v-goodflash',620);
 }
 function vFxMiss(simI,enEl,cnEl,shielded){
@@ -1851,6 +1934,7 @@ function vFxMiss(simI,enEl,cnEl,shielded){
   vFxFloat(layer,xy.x,xy.y,shielded?'盾':'−15',true);
   if(!shielded&&vs.bestCombo>=3)vFxBanner(layer,'MISS','连击中断','miss');
   vSfx('wrong');
+  vDuelFx(typeof simI==='number'&&simI>=0?simI:vsSlot(vs),shielded?'def':'miss');
   vFxFlashCard(simI,'v-badflash',420);
 }
 function vFxBig(kind,simI){
@@ -2201,45 +2285,15 @@ function heroSkillHit(s,simI,kind){
     if(!heroSkillOwned(simI,hero))toast('🎖 '+cls.n+' 被动生效（限免 / 体验卡不计战功）');
     else toast('🎖 '+cls.passive+' 生效 +'+give+' 技能战功');
   }
-  const ucnt=s.ultCount||0;
-  if(ucnt<HERO_ULT_MAX&&s.combo>=cfg.ult*(ucnt+1)){
-    s.ultCount=ucnt+1;
-    const warp=heroUltTimeWarp(hero,simI);
-    if(s.hp<100)s.hp=Math.min(100,s.hp+HERO_SKILL_HP);
-    const own2=heroSkillOwned(simI,hero)&&s.skillCoin<HERO_SKILL_CAP;
-    const g2=own2?Math.min(cfg.ultCoin,HERO_SKILL_CAP-s.skillCoin):0;
-    if(own2)s.skillCoin+=g2;
-    const cntTip='（第 '+s.ultCount+'/'+HERO_ULT_MAX+' 次）';
-    if(warp){
-      toast('🌟 大招「时间扭转」'+cntTip+'：我方剩余 <b>+10 秒</b> · 敌方剩余 <b>−10 秒</b>'+(g2?(' · 战功 +'+g2):''));
-    }else if(own2){
-      toast('🌟 大招「'+cls.ult+'」'+cntTip+'：回血 '+HERO_SKILL_HP+' · 战功 +'+g2);
-    }else{
-      toast('🌟 大招「'+cls.ult+'」'+cntTip+'：回血 '+HERO_SKILL_HP);
-    }
-  }
+  /* v20261213b：旧「大招 / 时间扭转」与旧连击减时全部作废；时间只由下方连击 45 的攻防规则改变 */
   return s.skillCoin;
 }
 /* 高等级（五星）英雄大招：时间扭转 —— 己方剩余时间 +10 秒，所有敌方剩余时间 −10 秒。
    计时口径：剩余 = 时限 − (vNow() − t0)，所以己方 t0 += 10s（剩余变多），敌方 t0 −= 10s（剩余变少）。
    多设备房间：把自己累计的 plus/minus 写进房间玩家字段，各端轮询后按 startAt 重算 t0。 */
 function heroUltTimeWarp(hero,simI){
-  if(!hero||hero.rarity<HERO_ULT_MIN_RARITY)return null;
-  const idx=(isLocalSim()&&Number.isInteger(simI)&&simI>=0)?simI:vsSlot(vs);
-  const self=isLocalSim()?vsList[idx]:vs;
-  if(!self||self.ended)return null;
-  self.tBonus=(self.tBonus||0)+ULT_TIME_MS;    // 己方限时 +10 秒
-  if(isLocalSim()){
-    vsList.forEach((o,i)=>{if(i!==idx&&o&&!o.ended)o.tBonus=(o.tBonus||0)-ULT_TIME_MS});  // 敌方限时 −10 秒
-  }else if(pk&&pk.mode==='net'&&pk.room){
-    const slot=pk.mySlot||0;
-    pkRoomPatchAll(room=>{
-      const p=room.players[slot];
-      if(p){p.plus=(p.plus||0)+ULT_TIME_MS;p.minus=(p.minus||0)+ULT_TIME_MS}
-    }).catch(()=>{});
-    pkApplyTimeWarp();
-  }
-  return {plus:ULT_TIME_MS,minus:ULT_TIME_MS};
+  /* 已作废（v20261213b）：保留空函数仅为兼容旧测试钩子，不再改变任何时间 */
+  return null;
 }
 /* 多设备：按房间数据里的 startAt + 自己的 plus − 对手的 minus 重算本机计时锚点 */
 function pkApplyTimeWarp(){
@@ -2249,15 +2303,17 @@ function pkApplyTimeWarp(){
   ps.forEach((p,i)=>{if(p&&!p.left&&i!==slot)minus+=(p.minus||0)});
   vs.tBonus=(my.plus||0)-minus;
 }
-/* 连击奖励：连击达到 45 次，其他所有玩家剩余时间各 −5 秒（连击中断后重新累计） */
+/* v20261213b 连击攻防：任一玩家连续答对 45 个 → 自己剩余 +30 秒、其他玩家各 −30 秒。
+   旧的「大招时间扭转」与旧连击 −5 秒均已作废；连击中断后重新累计。 */
 const COMBO_CUT_AT=45;
-const COMBO_CUT_MS=5000;
+const COMBO_CUT_MS=30000;
 function vComboTimeCut(simI){
   const idx=(isLocalSim()&&Number.isInteger(simI)&&simI>=0)?simI:vsSlot(vs);
   const self=isLocalSim()?vsList[idx]:vs;
   if(!self||self.ended)return false;
   if(isLocalSim()){
     let n=0;
+    self.tBonus=(self.tBonus||0)+COMBO_CUT_MS;   /* 己方 +30 秒 */
     vsList.forEach(function(o,i){if(i!==idx&&o&&!o.ended){o.tBonus=(o.tBonus||0)-COMBO_CUT_MS;n++}});
     if(!n)return false;
     vsList.forEach(function(o,i){const el=$("#vhud-"+i);if(el)el.innerHTML=vSimHudHTML(i)});
@@ -2265,13 +2321,14 @@ function vComboTimeCut(simI){
     const slot=pk.mySlot||0;
     pkRoomPatchAll(function(room){
       const p=room.players[slot];
-      if(p)p.minus=(p.minus||0)+COMBO_CUT_MS;   /* 自己的 minus = 施加给其他玩家的减时 */
+      if(p){p.plus=(p.plus||0)+COMBO_CUT_MS;p.minus=(p.minus||0)+COMBO_CUT_MS}
     }).catch(function(){});
     pkApplyTimeWarp();
   }else return false;
-  vFxBanner(vFxLayer(simI),'时间 −5s','连击 45 · 对手时间被削','combo');
+  vDuelFx(idx,'cut');
+  vFxBanner(vFxLayer(simI),'己方 +30s · 对手 −30s','连击 45 · 时间攻防','combo');
   vSfx('ko');
-  vToast('⚡ 连击 45！其他玩家剩余时间各 −5 秒',simI);
+  vToast('⚡ 连击 45！自己剩余 +30 秒，其他玩家各 −30 秒',simI);
   return true;
 }
 /* 首次配对失误：每局 1 次护盾，免扣 HP（失误仍计入，不影响准确率） */
@@ -2489,11 +2546,11 @@ function openHeroModal(hid){
     acts='<div class="hint">解锁价：<b>'+p.coin+' 战功</b> 或 <b>'+p.star+' 星章</b> · 段位要求：'+gate+(ok?'（已满足）':'（未满足）')+' · 当前战功 '+a.coin+' / 星章 '+a.stars+'</div>'+
       '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" data-hero-buy="coin" style="flex:1"'+(ok?'':' disabled')+'>战功购买</button><button class="btn ghost" data-hero-buy="star" style="flex:1"'+(ok?'':' disabled')+'>星章兑换</button></div>';
   }
-  const skills=own?('<div class="hc-skills">'+[['被动',c.passive],['一技能',c.s1],['二技能',c.s2],['大招',c.ult]].map(x=>'<div class="hc-skill"><b>'+x[0]+'</b>'+x[1]+'</div>').join('')+'<p>'+c.desc+'</p></div>')
+  const skills=own?('<div class="hc-skills">'+[['被动',c.passive],['一技能',c.s1],['二技能',c.s2],['连击奖励','连续答对 45 个：己方 +30 秒 / 其他玩家各 −30 秒']].map(x=>'<div class="hc-skill"><b>'+x[0]+'</b>'+x[1]+'</div>').join('')+'<p>'+c.desc+'</p></div>')
     :'<div class="hint">未解锁只展示立绘与简介，购买后可查看技能文案。</div>';
   const sk=HERO_SKILL[h.cls]||HERO_SKILL.command;
   const taskN=sk.task==='any'?'任意题型':(sk.task==='match'?'词义配对':'听音选词');
-  const effect=own?('<div class="hint" style="margin-top:8px;border-left:3px solid rgba(240,198,116,.55);padding-left:8px">▸ 实战效果：对口题型「'+taskN+'」答对 +'+sk.coin+' 战功；每局 1 次「'+c.s2+'」可挡一次失误（不扣 HP，仍计准确率）；连击 '+sk.ult+' / '+(sk.ult*2)+' 各触发 1 次大招「'+c.ult+'」（每轮最多 '+HERO_ULT_MAX+' 次）：'+(h.rarity>=HERO_ULT_MIN_RARITY?'<b>时间扭转 · 我方剩余 +10 秒、敌方剩余 −10 秒</b>':'回血 '+HERO_SKILL_HP)+'、战功 +'+sk.ultCoin+'；单局技能战功上限 '+HERO_SKILL_CAP+'。限免 / 体验卡不计战功。</div>'):'';
+  const effect=own?('<div class="hint" style="margin-top:8px;border-left:3px solid rgba(240,198,116,.55);padding-left:8px">▸ 实战效果：对口题型「'+taskN+'」答对 +'+sk.coin+' 战功；每局 1 次「'+c.s2+'」可挡一次失误（不扣 HP，仍计准确率）；<b>连续答对 45 个触发时间攻防：自己 +30 秒、其他玩家各 −30 秒</b>；单局技能战功上限 '+HERO_SKILL_CAP+'。限免 / 体验卡不计战功。旧版大招与时间扭转已作废。</div>'):'';
   m.innerHTML='<div class="sheet hs-sheet"><div class="sheet-head"><h3>'+h.name+'</h3></div><div class="sheet-body">'+
     '<div class="hc-top"><div class="hc-big" style="'+heroBg(h)+'"></div><div><div class="hc-rar">'+'★'.repeat(h.rarity)+'</div>'+
     '<div class="hint">'+c.i+' '+c.n+' · '+c.task+'</div><div class="hint">'+h.title+(h.limited?' · 限定':' · 战功商店')+'</div>'+
@@ -2543,7 +2600,7 @@ function openRulesModal(){
       li('3 开战','点「开始对战 / 全员同时开始战斗」进入单词对战；开战闪屏会显示「'+VK_COMMS.launch+'」。'))+
     sec('二、对战交互操作指令',
       li('发射 launch','先点英文或先点中文都可以：先点的那一项亮金框，再点另一侧对应项即提交答案、发起攻击。答对绿光爆裂 + 战功飘字 + 连击横幅，答错红闪震动并 −15 HP。')+
-      li('火箭 rocket','点击 HUD 上的技能格查看英雄技能。技能按连击自动结算（战功 / 护盾 / 回血 / 时间扭转），<b>不改命中、失误、准确率、用时、排名与解锁</b>。')+
+      li('火箭 rocket','点击 HUD 上的技能格查看英雄技能。对口答对结算战功、每局 1 次护盾；连续答对 45 个触发时间攻防（自己 +30 秒 / 其他玩家 −30 秒），<b>不改命中、失误、准确率、排名与解锁</b>。')+
       li('任务 mission','对局中点「📋 任务」查看本轮单词任务与消灭进度（查看不暂停计时，请尽快返回）。')+
       li('移动','切换对局状态：全屏对战 / 退出全屏、返回大厅、再战一局、切换关卡等界面切换。')+
       li('取消 cancel','选将时再次点击已选英雄可取消；准备室可取消准备；对局中「撤离」放弃本局（本局不计奖励）。')+
@@ -2551,7 +2608,7 @@ function openRulesModal(){
     sec('三、游戏规则',
       '<p>屏幕展示英文单词，学生点击对应的中文释义。<b>回答正确</b>：消灭目标、连击 +1、获得战功；<b>回答错误</b>：己方 −15 HP（英雄护盾可挡一次，但仍记一次失误）。率先完成本关目标且 HP 未归零者胜出。</p>'+
       '<p>PK 结算按<b>准确率 + 用时</b>：两人 PK 取更快且达标者解锁并 +10（双方 4 分钟内达标则都加分）；三人及以上前两名各 +10（全员 4 分钟内达标则人人 +10）。单人挑战为 70 词 / 4 分钟 / ≥95%，累计 2 个达标短局解锁下一关。</p>'+
-      '<p style="color:#ffb0a5">口径说明：本平台按上面的「准确率 + 用时」结算，<b>不以打空对方血量判定胜负</b>；HP 只用于即时反馈与护盾 / 时间扭转技能展示，不改变排名与解锁。</p>')+
+      '<p style="color:#ffb0a5">口径说明：本平台按上面的「准确率 + 用时」结算，<b>不以打空对方血量判定胜负</b>；HP 只用于即时反馈与护盾展示，不改变排名与解锁。时间攻防按剩余时间计算，直接改变自己的限时。</p>')+
     sec('四、配套语音台词（课堂播放 / 老师口述）',
       '<p>'+VK_COMMS.welcome+'<br>'+VK_COMMS.incoming+'<br>'+VK_COMMS.launch+'<br>'+
       VK_COMMS.praise[0]+' / '+VK_COMMS.praise[1]+' / '+VK_COMMS.cheer+'</p>'+
@@ -2586,9 +2643,8 @@ function openRocketModal(){
     '<div class="hint">职业：'+esc(c.n)+' · '+esc(c.task)+' · 稀有度 '+hero.rarity+' 星'+(own?'':' · 限免 / 体验卡对局不计战功')+'</div>'+
     '<div class="vk-rule-sec"><h4>实战效果</h4>'+
       '<p>被动 / 一技能 / 二技能：对口题型答对额外 <b>+'+sk.coin+'</b> 战功（单局上限 '+HERO_SKILL_CAP+'）；每局 1 次护盾可挡一次 −15 HP（仍记失误）。</p>'+
-      '<p>大招：连击达到 '+sk.ult+'、'+(sk.ult*2)+' 时各触发一次（每轮最多 '+HERO_ULT_MAX+' 次）——'+
-      (warp?'<b style="color:#ffd76a">时间扭转：己方限时 +10 秒、敌方 −10 秒</b>':'<b style="color:#8dff9a">回血</b>')+'。</p>'+
-      '<p style="color:#ffb0a5">火箭 / 技能<b>只影响战功与护盾 / 回血 / 加时</b>，不改命中、失误、准确率、用时、排名和解锁。</p></div>'+
+      '<p>连击奖励：<b style="color:#ffd76a">连续答对 45 个：自己剩余 +30 秒、其他玩家各 −30 秒</b>（屏幕上方战况区同步播放攻击 / 防御动画）。</p>'+
+      '<p style="color:#ffb0a5">火箭 / 技能<b>只影响战功、护盾与连击时间攻防</b>，不改命中、失误、准确率、排名和解锁；旧版大招 / 时间扭转已作废。</p></div>'+
     '<button class="btn ghost" id="rkClose" style="width:100%;margin-top:10px">返回对战</button></div></div>';
   m.classList.remove('hidden');
   const cl=document.getElementById('rkClose');if(cl)cl.onclick=()=>closeModal();
@@ -3053,7 +3109,7 @@ window._vdbg={VK_COMMS:VK_COMMS,openRulesModal:openRulesModal,openMissionModal:o
   pkNetBegin:pkNetBegin,pkWaitTick:pkWaitTick,pkTryStartRound:pkTryStartRound,pkSetReady:pkSetReady,pkReadyPoll:pkReadyPoll,pkLeaveRoom:pkLeaveRoom,pkIsStarter:pkIsStarter,
   pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkRoomPatchAll:pkRoomPatchAll,pkSyncPlayers:pkSyncPlayers,
   pkBindAcct:pkBindAcct,pkAcctModal:pkAcctModal,pkAcctList:pkAcctList,pkAcctLogin:pkAcctLogin,pkAcctClear:pkAcctClear,pkDraft:()=>pkDraft,pkPullRoster:pkPullRoster,acctNameOf:acctNameOf,vocabOfSid:vocabOfSid,addPointsToSid:addPointsToSid,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,unitKeys:()=>Object.keys(VD()),last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,
-  HEROES:HEROES,HERO_CLASSES:HERO_CLASSES,HERO_PRICE:HERO_PRICE,HERO_RANKS:HERO_RANKS,HERO_GATE:HERO_GATE,heroAcct:heroAcct,heroAcctFor:heroAcctFor,heroBuy:heroBuy,heroGiftPick:heroGiftPick,heroEnsureGift:heroEnsureGift,heroNetGrant:heroNetGrant,heroSettle:heroSettle,heroRank:heroRank,heroAvgAcc:heroAvgAcc,heroFreeIds:heroFreeIds,heroShopIds:heroShopIds,heroProfOK:heroProfOK,heroProfOf:heroProfOf,heroMedalSum:heroMedalSum,heroExchangeMedal:heroExchangeMedal,heroClassClaim:heroClassClaim,heroUnlockHidden:heroUnlockHidden,openHeroModal:openHeroModal,openHeroShop:openHeroShop,openHeroGift:openHeroGift,HERO_SKILL:HERO_SKILL,HERO_SKILL_CAP:HERO_SKILL_CAP,HERO_ULT_MAX:HERO_ULT_MAX,ULT_TIME_MS:ULT_TIME_MS,HERO_ULT_MIN_RARITY:HERO_ULT_MIN_RARITY,heroUltTimeWarp:heroUltTimeWarp,pkApplyTimeWarp:pkApplyTimeWarp,vComboTimeCut:vComboTimeCut,COMBO_CUT_AT:COMBO_CUT_AT,COMBO_CUT_MS:COMBO_CUT_MS,heroSkillHit:heroSkillHit,heroSkillShield:heroSkillShield,heroSkillPayout:heroSkillPayout,heroSkillSlot:heroSkillSlot,heroSkillOwned:heroSkillOwned,vToast:vToast,speakEn:speakEn,vSpeechState:()=>({queued:vSpeechQueued,owner:vSpeechOwner.slot}),setVsList:a=>{vsList=a},vsList:()=>vsList,vNextWave:vNextWave,words:(k)=>{const u=VD()[k||vUnit];return u?u.words:[]},holidayNow:holidayNow,hdAcct:hdAcct,hdDone:hdDone,hdClaim:hdClaim,hdBuy:hdBuy,hdTrackCheck:hdTrackCheck,hdTrackRow:hdTrackRow,hdAccPct:hdAccPct,hdCur:hdCur,vHolidayCardHTML:vHolidayCardHTML,openHoliday:openHoliday,HOLIDAY_TASKS:HOLIDAY_TASKS,HOLIDAY_SHOP:HOLIDAY_SHOP,HOLIDAY_CFG:HOLIDAY_CFG,vHudHTML:vHudHTML,vPickCn:vPickCn,vPickEn:vPickEn,vJudge:vJudge,vPickOpt:vPickOpt,vFxLayer:vFxLayer,vFxBig:vFxBig,vFxHit:vFxHit,vSfx:vSfx,freshBattle:freshBattle,vEnd:vEnd,vStart:vStart,vPaint:vPaint,setVsObj:o=>{vs=o},getVs:()=>vs,vHeroBarHTML:vHeroBarHTML,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,SOLO_TIME_MS:SOLO_TIME_MS,SOLO_ACC:SOLO_ACC,SOLO_WORDS:SOLO_WORDS,SOLO_PASS_NEED:SOLO_PASS_NEED,soloPassOf:soloPassOf,soloSetPass:soloSetPass,soloBestOf:soloBestOf,setUnit:u=>{vUnit=u},getUnit:()=>vUnit,vkeys:()=>VERKEYS().slice(),vver:()=>vVer,unlocked:k=>vUnlocked(k),unlockedStrict:k=>vUnlockedStrict(k),unlockCount:()=>vUnlockCount(),unitIdx:k=>vUnitIdx(k),bestAccOf:k=>vUnitAcc(vocab(),k),vLastGet:()=>vLast,pkLimit:pkLimit,pkLimitText:pkLimitText,PK_LOCAL_TIME_MS:PK_LOCAL_TIME_MS,PK_NET_TIME_MS:PK_NET_TIME_MS,showPkStartFlash:showPkStartFlash,vsLimit:vsLimit,soloClaimedToday:soloClaimedToday,soloMarkToday:soloMarkToday,soloFinish:soloFinish,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio};
+  HEROES:HEROES,HERO_CLASSES:HERO_CLASSES,HERO_PRICE:HERO_PRICE,HERO_RANKS:HERO_RANKS,HERO_GATE:HERO_GATE,heroAcct:heroAcct,heroAcctFor:heroAcctFor,heroBuy:heroBuy,heroGiftPick:heroGiftPick,heroEnsureGift:heroEnsureGift,heroNetGrant:heroNetGrant,heroSettle:heroSettle,heroRank:heroRank,heroAvgAcc:heroAvgAcc,heroFreeIds:heroFreeIds,heroShopIds:heroShopIds,heroProfOK:heroProfOK,heroProfOf:heroProfOf,heroMedalSum:heroMedalSum,heroExchangeMedal:heroExchangeMedal,heroClassClaim:heroClassClaim,heroUnlockHidden:heroUnlockHidden,openHeroModal:openHeroModal,openHeroShop:openHeroShop,openHeroGift:openHeroGift,HERO_SKILL:HERO_SKILL,HERO_SKILL_CAP:HERO_SKILL_CAP,HERO_ULT_MAX:HERO_ULT_MAX,ULT_TIME_MS:ULT_TIME_MS,HERO_ULT_MIN_RARITY:HERO_ULT_MIN_RARITY,heroUltTimeWarp:heroUltTimeWarp,pkApplyTimeWarp:pkApplyTimeWarp,vComboTimeCut:vComboTimeCut,COMBO_CUT_AT:COMBO_CUT_AT,COMBO_CUT_MS:COMBO_CUT_MS,vDuelStageHTML:vDuelStageHTML,vDuelFx:vDuelFx,vDuelSync:vDuelSync,pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkSetReady:pkSetReady,pkTryStartRound:pkTryStartRound,heroSkillHit:heroSkillHit,heroSkillShield:heroSkillShield,heroSkillPayout:heroSkillPayout,heroSkillSlot:heroSkillSlot,heroSkillOwned:heroSkillOwned,vToast:vToast,speakEn:speakEn,vSpeechState:()=>({queued:vSpeechQueued,owner:vSpeechOwner.slot}),setVsList:a=>{vsList=a},vsList:()=>vsList,vNextWave:vNextWave,words:(k)=>{const u=VD()[k||vUnit];return u?u.words:[]},holidayNow:holidayNow,hdAcct:hdAcct,hdDone:hdDone,hdClaim:hdClaim,hdBuy:hdBuy,hdTrackCheck:hdTrackCheck,hdTrackRow:hdTrackRow,hdAccPct:hdAccPct,hdCur:hdCur,vHolidayCardHTML:vHolidayCardHTML,openHoliday:openHoliday,HOLIDAY_TASKS:HOLIDAY_TASKS,HOLIDAY_SHOP:HOLIDAY_SHOP,HOLIDAY_CFG:HOLIDAY_CFG,vHudHTML:vHudHTML,vPickCn:vPickCn,vPickEn:vPickEn,vJudge:vJudge,vPickOpt:vPickOpt,vFxLayer:vFxLayer,vFxBig:vFxBig,vFxHit:vFxHit,vSfx:vSfx,freshBattle:freshBattle,vEnd:vEnd,vStart:vStart,vPaint:vPaint,setVsObj:o=>{vs=o},getVs:()=>vs,vHeroBarHTML:vHeroBarHTML,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,SOLO_TIME_MS:SOLO_TIME_MS,SOLO_ACC:SOLO_ACC,SOLO_WORDS:SOLO_WORDS,SOLO_PASS_NEED:SOLO_PASS_NEED,soloPassOf:soloPassOf,soloSetPass:soloSetPass,soloBestOf:soloBestOf,setUnit:u=>{vUnit=u},getUnit:()=>vUnit,vkeys:()=>VERKEYS().slice(),vver:()=>vVer,unlocked:k=>vUnlocked(k),unlockedStrict:k=>vUnlockedStrict(k),unlockCount:()=>vUnlockCount(),unitIdx:k=>vUnitIdx(k),bestAccOf:k=>vUnitAcc(vocab(),k),vLastGet:()=>vLast,pkLimit:pkLimit,pkLimitText:pkLimitText,PK_LOCAL_TIME_MS:PK_LOCAL_TIME_MS,PK_NET_TIME_MS:PK_NET_TIME_MS,showPkStartFlash:showPkStartFlash,vsLimit:vsLimit,soloClaimedToday:soloClaimedToday,soloMarkToday:soloMarkToday,soloFinish:soloFinish,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio};
 if(!state.vocab)save();
 if(activeTab==="vocab")render();
 })();
