@@ -363,6 +363,14 @@ document.head.insertAdjacentHTML("beforeend",`<style id="vocabStyle">
 .pk-opening.launched .pk-opening-title,.pk-opening.launched .pk-opening-tag{display:none}
 .pk-opening.launched .pk-opening-rule{opacity:.35}
 .pk-opening-sub{margin-top:.8vmin;font-size:clamp(10px,1.5vw,14px);letter-spacing:.2em;color:#c9d6f2;opacity:.92}
+/* 配套语音台词卡（课堂播放 / 老师口述） */
+.vk-voice .vk-script{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.vk-voice .vk-script button{display:block;width:100%;text-align:left;padding:8px 10px;border-radius:10px;border:1px solid rgba(240,198,116,.3);background:rgba(240,198,116,.07);color:#ffe9b8;font-size:13px;line-height:1.45;cursor:pointer;font-family:inherit}
+.vk-voice .vk-script button:hover{background:rgba(240,198,116,.18);border-color:#ffd76a}
+.vk-voice .vk-script button:active{transform:scale(.995)}
+.vk-voice .vk-script b{color:#ffd76a;margin-right:6px}
+.vk-voice .vk-script i{font-style:normal;opacity:.62;font-size:12px}
+.vk-voice .vk-play{color:#ffd76a;font-weight:800}
 @keyframes pkOpenIn{from{opacity:0}to{opacity:1}}
 @keyframes pkOpenStreak{from{transform:translateX(-6%)}to{transform:translateX(6%)}}
 @keyframes pkOpenNum{0%{opacity:0;transform:scale(2.1) rotate(-9deg)}60%{opacity:1;transform:scale(.92) rotate(2deg)}100%{transform:scale(1) rotate(0)}}
@@ -680,6 +688,9 @@ function showPkStartFlash(){
     '<div class="pk-opening-cmd">'+VK_COMMS.incoming+'</div>'+
     '<div class="pk-opening-sub">'+modeName+' · 请做好准备</div></div>';
   host.appendChild(ov);
+  /* 语音台词：与动画同步（②敌军还有 5 秒 → ③全军出击） */
+  showPkStartFlash._spoken='';
+  try{vkSpeak(VK_LINES[1]);showPkStartFlash._spoken='incoming';}catch(e){}
   const num=()=>ov.querySelector('.pk-opening-num');
   const setNum=n=>{const b=num();if(b){b.textContent=n;b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}};
   pkTone(392,.14,.07,'sine');
@@ -693,6 +704,7 @@ function showPkStartFlash(){
       if(cmd)cmd.textContent='';
       const sub=ov.querySelector('.pk-opening-sub');if(sub)sub.textContent='全军出击 · 计时开始';
       pkTone(784,.22,.09,'square');pkTone(1175,.3,.07,'square',.1);
+      try{vkSpeak(VK_LINES[2]);showPkStartFlash._spoken+='+launch';}catch(e){}
     },1260),
     setTimeout(()=>ov.remove(),2000));
 }
@@ -1212,6 +1224,84 @@ function vTitleHTML(){return '<div class="vo-title">⚔ 王者荣耀 · 词汇�
 /* 峡谷指令与课堂台词（2026-12-11）：只在展示层融入，不改对战数值与计分口径 */
 const VK_COMMS={welcome:'欢迎来到单词峡谷，请选择你的英雄！',incoming:'敌军还有 5 秒到达战场，请做好准备！',launch:'全军出击！',
   praise:['不愧是你！秀到我了！','你很强！'],cheer:'没事再来！'};
+/* 三句开场台词：选将 → 倒计时 → 出击。课堂播放走中文 TTS，老师也可照提词自己念 */
+const VK_LINES=[VK_COMMS.welcome,VK_COMMS.incoming,VK_COMMS.launch];
+const VK_LINE_TIP=['选将时念','倒计时时念','开打时喊'];
+let vkVoiceOn=true,vkTimers=[],_vkVoiceUtter=null,_vkVoiceAt=0;
+try{if(localStorage.getItem('enghub_vkvoice')==='0')vkVoiceOn=false}catch(e){}
+function vkSetVoice(on){
+  vkVoiceOn=!!on;
+  try{localStorage.setItem('enghub_vkvoice',vkVoiceOn?'1':'0')}catch(e){}
+  if(!vkVoiceOn)vkStopVoice();
+  return vkVoiceOn;
+}
+function vkStopVoice(){
+  vkTimers.forEach(t=>clearTimeout(t));vkTimers=[];
+  try{if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}
+  _vkVoiceUtter=null;
+}
+function vkTimerPush(t){vkTimers.push(t);if(vkTimers.length>10)vkTimers.shift()}
+/* 中文朗读：优先 zh-CN 音色；无中文语音时等 voiceschanged 380ms 再试，仍无则静默（屏幕已有字幕与提示音兜底），绝不报错 */
+function vkSpeak(text,opt){
+  const t=String(text||'').trim();if(!t)return false;
+  const force=!!(opt&&opt.force);
+  if(!force&&!vkVoiceOn)return false;
+  if(!force&&pkMuted)return false;
+  try{if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}
+  const go=function(){
+    try{
+      const u=new SpeechSynthesisUtterance(t);
+      u.lang='zh-CN';u.rate=.95;u.pitch=1.05;u.volume=1;
+      const vs=speechSynthesis.getVoices();
+      const v=vs.find(x=>/zh[-_]CN|zh[-_]Hans|cmn/i.test(x.lang||''))||vs.find(x=>/^zh/i.test(x.lang||''));
+      if(v)u.voice=v;
+      u.onerror=function(){};
+      _vkVoiceUtter=u;_vkVoiceAt=Date.now();
+      speechSynthesis.speak(u);
+    }catch(e){}
+  };
+  try{
+    if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window))return false;
+    if(!speechSynthesis.getVoices().some(x=>/^zh/i.test(x.lang||''))){
+      let done=false;
+      const onV=function(){
+        if(done)return;done=true;
+        try{speechSynthesis.removeEventListener('voiceschanged',onV)}catch(e){}
+        go();
+      };
+      try{speechSynthesis.addEventListener('voiceschanged',onV)}catch(e){}
+      setTimeout(onV,380);
+      return true;
+    }
+    go();return true;
+  }catch(e){return false}
+}
+/* 单句点读：屏幕提示条同步显示台词，老师可照字口述 */
+function vkVoiceLine(i,opt){
+  const idx=Math.max(0,Math.min(VK_LINES.length-1,Number(i)||0));
+  const ok=vkSpeak(VK_LINES[idx],opt);
+  try{toast('🗣 '+VK_LINES[idx])}catch(e){}
+  return ok;
+}
+/* 整套连播：① 0s → ② 1.8s → ③ 4.4s */
+function vkPlayAll(opt){
+  vkStopVoice();
+  vkVoiceLine(0,opt);
+  vkTimerPush(setTimeout(function(){vkVoiceLine(1,opt)},1800));
+  vkTimerPush(setTimeout(function(){vkVoiceLine(2,opt)},4400));
+  return true;
+}
+/* 进入选将页自动播第 1 句（60 秒内只播一次，避免每次重绘都响） */
+function vkAutoWelcome(){
+  try{
+    if(vPhase!=='lobby')return false;
+    if(!vkVoiceOn||pkMuted)return false;
+    const now=Date.now();
+    if(window.__vkWelcomed&&now-window.__vkWelcomed<60000)return false;
+    window.__vkWelcomed=now;
+    return vkVoiceLine(0);
+  }catch(e){return false}
+}
 function vLobbyHTML(){
   /* 新手礼包：首次进入自动弹出；多设备 PK 或已关闭过则自动补发默认 ★★★，避免无英雄可玩 */
   const _ha=heroAcct();
@@ -1246,6 +1336,14 @@ function vLobbyHTML(){
     '<button class="vo-btn ghost" data-vact="pkJoin">加入房间</button><button class="vo-btn ghost" data-vact="pkCreate">创建房间</button>'+
     (pk&&pk.room?'<span class="vo-badge g">已连接 '+pk.room+'</span>':'')+'</div>';
   h+='</div>';
+  /* 配套语音台词：课堂播放（点任意一句即朗读）/ 老师口述提词 */
+  h+='<div class="vo-panel vk-voice"><div class="vo-sub">▸ 配套语音台词 · 课堂播放 / 老师口述（点任意一句单独朗读）</div><div class="vk-script">'+
+    '<button data-vact="vkLine" data-i="0"><b>①</b>'+VK_COMMS.welcome+' <i>— '+VK_LINE_TIP[0]+'</i></button>'+
+    '<button data-vact="vkLine" data-i="1"><b>②</b>'+VK_COMMS.incoming+' <i>— '+VK_LINE_TIP[1]+'</i></button>'+
+    '<button data-vact="vkLine" data-i="2"><b>③</b>'+VK_COMMS.launch+' <i>— '+VK_LINE_TIP[2]+'</i></button>'+
+    '</div><div class="v-opts-bar"><button class="vo-btn vk-play" data-vact="vkPlayAll">🔊 播放整套开场台词</button>'+
+    '<button class="vo-btn ghost" data-vact="vkVoice">'+(vkVoiceOn?'🔈 台词语音：开':'🔇 台词语音：关')+'</button></div></div>';
+  setTimeout(vkAutoWelcome,280);
   /* 英雄状态条：段位 / 战功 / 星章 / 限免 / 商店 */
   h+=vHeroBarHTML();
   /* 寒暑假挑战 */
@@ -1589,8 +1687,9 @@ function vDuelPop(el,text,cls){
   if(!el)return null;
   const p=document.createElement('b');
   p.className='dv-pop '+(cls||'');p.textContent=text;
+  const _oldZ=el.style.zIndex;el.style.zIndex='14';
   el.appendChild(p);
-  setTimeout(function(){try{p.remove()}catch(e){}},980);
+  setTimeout(function(){try{p.remove();el.style.zIndex=_oldZ}catch(e){}},980);
   return p;
 }
 function vDuelImpact(el){
@@ -2752,12 +2851,18 @@ function openRulesModal(){
       '<p>PK 结算按<b>准确率 + 用时</b>：两人 PK 取更快且达标者解锁并 +10（双方 4 分钟内达标则都加分）；三人及以上前两名各 +10（全员 4 分钟内达标则人人 +10）。单人挑战为 70 词 / 4 分钟 / ≥95%，累计 2 个达标短局解锁下一关。</p>'+
       '<p style="color:#ffb0a5">口径说明：本平台按上面的「准确率 + 用时」结算，<b>不以打空对方血量判定胜负</b>；HP 只用于即时反馈与护盾展示，不改变排名与解锁。时间攻防按剩余时间计算，直接改变自己的限时。</p>')+
     sec('四、配套语音台词（课堂播放 / 老师口述）',
-      '<p>'+VK_COMMS.welcome+'<br>'+VK_COMMS.incoming+'<br>'+VK_COMMS.launch+'<br>'+
-      VK_COMMS.praise[0]+' / '+VK_COMMS.praise[1]+' / '+VK_COMMS.cheer+'</p>'+
-      '<p style="opacity:.8">页面已在选将、准备室、开战闪屏与战报中同步显示这些台词，老师可照着口述。</p>');
+      '<p style="opacity:.8">点下面任意一句即可朗读（中文 TTS）；也可以由老师照着提词自己念，节奏与动画同步。</p>'+
+      '<div class="vk-script">'+
+      '<button type="button" data-vkline="0"><b>① 选将</b>'+VK_COMMS.welcome+' <i>— 学生进入英雄大厅时</i></button>'+
+      '<button type="button" data-vkline="1"><b>② 倒计时</b>'+VK_COMMS.incoming+' <i>— 开战 5→3→2→1 时</i></button>'+
+      '<button type="button" data-vkline="2"><b>③ 出击</b>'+VK_COMMS.launch+' <i>— 倒计时结束、开打瞬间</i></button>'+
+      '</div>'+
+      '<p style="margin-top:8px">鼓励语：'+VK_COMMS.praise[0]+' / '+VK_COMMS.praise[1]+'；失误安抚：'+VK_COMMS.cheer+'</p>'+
+      '<p style="opacity:.8">选将页有「🔊 播放整套开场台词」按钮（三句连播）；开战闪屏会自动念第 ② ③ 句；台词语音可在选将页一键开关，不影响音效。</p>');
   m.innerHTML='<div class="sheet hs-sheet"><div class="sheet-head"><h3>📖 峡谷指令 · 玩法与课堂台词</h3></div><div class="sheet-body">'+body+'<button class="btn ghost" id="vkClose" style="width:100%;margin-top:12px">关闭</button></div></div>';
   m.classList.remove('hidden');
   const cl=document.getElementById('vkClose');if(cl)cl.onclick=()=>closeModal();
+  m.querySelectorAll('[data-vkline]').forEach(function(b){b.onclick=function(){vkVoiceLine(Number(b.dataset.vkline)||0)}});
 }
 function openMissionModal(){
   const m=document.getElementById('modal');if(!m)return;
@@ -3205,6 +3310,9 @@ function vocabAction(el){
     if(mb.length)mb.forEach(b=>{b.textContent=pkMuted?'🔇 音效关':'🔊 音效开'});
     else render();
   }
+  else if(a==="vkLine"){vkVoiceLine(+el.dataset.i||0);return}
+  else if(a==="vkPlayAll"){vkPlayAll();return}
+  else if(a==="vkVoice"){const on=vkSetVoice(!vkVoiceOn);render();toast(on?'🔈 台词语音已开启（点台词可试听）':'🔇 台词语音已关闭，老师可照提词自己念')}
   else if(a==="nextPlayer"){pk.cur++;vPhase="ready";render();window.scrollTo(0,0)}
   else if(a==="showResult"){pkFinalize()}
   else if(a==="pkAgain"){
@@ -3252,6 +3360,7 @@ window._vdbg={VK_COMMS:VK_COMMS,openRulesModal:openRulesModal,openMissionModal:o
   pkNetBegin:pkNetBegin,pkWaitTick:pkWaitTick,pkTryStartRound:pkTryStartRound,pkSetReady:pkSetReady,pkReadyPoll:pkReadyPoll,pkLeaveRoom:pkLeaveRoom,pkIsStarter:pkIsStarter,
   pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkRoomPatchAll:pkRoomPatchAll,pkSyncPlayers:pkSyncPlayers,
   pkBindAcct:pkBindAcct,pkAcctModal:pkAcctModal,pkAcctList:pkAcctList,pkAcctLogin:pkAcctLogin,pkAcctClear:pkAcctClear,pkDraft:()=>pkDraft,pkPullRoster:pkPullRoster,acctNameOf:acctNameOf,vocabOfSid:vocabOfSid,addPointsToSid:addPointsToSid,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,unitKeys:()=>Object.keys(VD()),last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,
+  VK_COMMS:VK_COMMS,VK_LINES:VK_LINES,vkSpeak:vkSpeak,vkVoiceLine:vkVoiceLine,vkPlayAll:vkPlayAll,vkSetVoice:vkSetVoice,vkStopVoice:vkStopVoice,vkAutoWelcome:vkAutoWelcome,vkVoiceOn:()=>vkVoiceOn,
   HEROES:HEROES,HERO_CLASSES:HERO_CLASSES,HERO_PRICE:HERO_PRICE,HERO_RANKS:HERO_RANKS,HERO_GATE:HERO_GATE,heroAcct:heroAcct,heroAcctFor:heroAcctFor,heroBuy:heroBuy,heroGiftPick:heroGiftPick,heroEnsureGift:heroEnsureGift,heroNetGrant:heroNetGrant,heroSettle:heroSettle,heroRank:heroRank,heroAvgAcc:heroAvgAcc,heroFreeIds:heroFreeIds,heroShopIds:heroShopIds,heroProfOK:heroProfOK,heroProfOf:heroProfOf,heroMedalSum:heroMedalSum,heroExchangeMedal:heroExchangeMedal,heroClassClaim:heroClassClaim,heroUnlockHidden:heroUnlockHidden,openHeroModal:openHeroModal,openHeroShop:openHeroShop,openHeroGift:openHeroGift,HERO_SKILL:HERO_SKILL,HERO_SKILL_CAP:HERO_SKILL_CAP,HERO_ULT_MAX:HERO_ULT_MAX,ULT_TIME_MS:ULT_TIME_MS,HERO_ULT_MIN_RARITY:HERO_ULT_MIN_RARITY,heroUltTimeWarp:heroUltTimeWarp,pkApplyTimeWarp:pkApplyTimeWarp,vComboTimeCut:vComboTimeCut,COMBO_CUT_AT:COMBO_CUT_AT,COMBO_CUT_MS:COMBO_CUT_MS,vWrong2TimeCut:vWrong2TimeCut,WRONG2_CUT_MS:WRONG2_CUT_MS,vDuelStageHTML:vDuelStageHTML,vDuelFx:vDuelFx,vDuelSync:vDuelSync,vDuelPop:vDuelPop,vSimWaveCap:vSimWaveCap,vSimReflow:vSimReflow,VWAVE_MAX:VWAVE_MAX,pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkSetReady:pkSetReady,pkTryStartRound:pkTryStartRound,heroSkillHit:heroSkillHit,heroSkillShield:heroSkillShield,heroSkillPayout:heroSkillPayout,heroSkillSlot:heroSkillSlot,heroSkillOwned:heroSkillOwned,vToast:vToast,speakEn:speakEn,vSpeechState:()=>({queued:vSpeechQueued,owner:vSpeechOwner.slot}),setVsList:a=>{vsList=a},vsList:()=>vsList,vNextWave:vNextWave,words:(k)=>{const u=VD()[k||vUnit];return u?u.words:[]},holidayNow:holidayNow,hdAcct:hdAcct,hdDone:hdDone,hdClaim:hdClaim,hdBuy:hdBuy,hdTrackCheck:hdTrackCheck,hdTrackRow:hdTrackRow,hdAccPct:hdAccPct,hdCur:hdCur,vHolidayCardHTML:vHolidayCardHTML,openHoliday:openHoliday,HOLIDAY_TASKS:HOLIDAY_TASKS,HOLIDAY_SHOP:HOLIDAY_SHOP,HOLIDAY_CFG:HOLIDAY_CFG,vHudHTML:vHudHTML,vPickCn:vPickCn,vPickEn:vPickEn,vJudge:vJudge,vPickOpt:vPickOpt,vFxLayer:vFxLayer,vFxBig:vFxBig,vFxHit:vFxHit,vSfx:vSfx,freshBattle:freshBattle,vEnd:vEnd,vStart:vStart,vPaint:vPaint,setVsObj:o=>{vs=o},getVs:()=>vs,vHeroBarHTML:vHeroBarHTML,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,SOLO_TIME_MS:SOLO_TIME_MS,SOLO_ACC:SOLO_ACC,SOLO_WORDS:SOLO_WORDS,SOLO_PASS_NEED:SOLO_PASS_NEED,soloPassOf:soloPassOf,soloSetPass:soloSetPass,soloBestOf:soloBestOf,setUnit:u=>{vUnit=u},getUnit:()=>vUnit,vkeys:()=>VERKEYS().slice(),vver:()=>vVer,unlocked:k=>vUnlocked(k),unlockedStrict:k=>vUnlockedStrict(k),unlockCount:()=>vUnlockCount(),unitIdx:k=>vUnitIdx(k),bestAccOf:k=>vUnitAcc(vocab(),k),vLastGet:()=>vLast,pkLimit:pkLimit,pkLimitText:pkLimitText,PK_LOCAL_TIME_MS:PK_LOCAL_TIME_MS,PK_NET_TIME_MS:PK_NET_TIME_MS,showPkStartFlash:showPkStartFlash,vsLimit:vsLimit,soloClaimedToday:soloClaimedToday,soloMarkToday:soloMarkToday,soloFinish:soloFinish,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio};
 if(!state.vocab)save();
 if(activeTab==="vocab")render();
