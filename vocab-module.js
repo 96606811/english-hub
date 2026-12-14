@@ -494,7 +494,7 @@ body.v-simfit .vops .v-col,body.v-netfit .vops .v-col{max-height:none}
 @keyframes dvLunge{0%,100%{transform:translateX(0)}40%{transform:translateX(9px) scale(1.05)}}
 @keyframes dvSlash{0%{opacity:0;transform:rotate(-28deg) scaleX(.2)}35%{opacity:1;transform:rotate(-18deg) scaleX(1.5)}100%{opacity:0;transform:rotate(-8deg) scaleX(2)}}
 @keyframes dvGuard{0%{opacity:0;transform:scale(.6)}35%{opacity:1;transform:scale(1.08)}100%{opacity:0;transform:scale(1.25)}}
-body.v-arenafit .vops .v-duelstage{height:30%;min-height:104px;max-height:34%;margin-bottom:0}
+body.v-arenafit .vops .v-duelstage{height:clamp(88px,26dvh,168px);min-height:0;max-height:28dvh;margin-bottom:0}
 body.v-arenafit .vops .v-duelrow{padding:16px 8px 6px}
 /* 对局内二次确认条（2026-12-11）：全屏状态下浏览器 confirm 会强制退出全屏，且连点容易误确认，
    统一改成页面内确认条，避免“点一下就整局退出”。 */
@@ -542,11 +542,54 @@ body.v-arenafit .vops>.vo-panel .vo-btn{flex:none;min-height:38px;padding:7px 13
 body.v-arenafit.v-simfit .vops>.v-simgrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--sim-count,3),minmax(0,1fr));gap:8px;align-items:stretch}
 body.v-arenafit.v-simfit .v-simplayer{height:100%;min-height:0;display:flex;flex-direction:column}
 body.v-arenafit.v-simfit .v-simhead,body.v-arenafit.v-simfit .v-hud{flex:none}
-body.v-arenafit.v-simfit .v-simbody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+body.v-arenafit.v-simfit .v-simbody{flex:1;min-height:0;overflow:hidden;overscroll-behavior:contain}
 body.v-arenafit.v-simfit .v-simbody .v-cols{height:100%;min-height:0;margin-top:0;align-items:stretch}
 body.v-arenafit.v-simfit .v-simbody .v-col{max-height:none;min-height:0;overflow:hidden}
-body.v-arenafit.v-simfit .v-simbody .v-col .v-tile{flex:1 1 0;min-height:0;display:flex;align-items:center;padding:2px 6px;font-size:clamp(9.5px,1.55vh,13px);line-height:1.18;overflow:hidden}
+body.v-arenafit.v-simfit .v-simbody .v-col .v-tile{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:2px 5px;font-size:clamp(9px,min(1.5vw,1.9vh),12.5px);line-height:1.14;letter-spacing:-.01em;white-space:normal;overflow:hidden}
+body.v-arenafit.v-simfit .v-simbody .v-col .v-tile.xs{font-size:clamp(8px,min(1.3vw,1.66vh),11.5px);line-height:1.12}
+body.v-arenafit.v-simfit .v-simbody .v-col .v-tile.xxs{font-size:clamp(7.5px,min(1.16vw,1.5vh),10.5px);line-height:1.08}
 body.v-arenafit.v-simfit .v-simbody .v-col .v-head{flex:none;font-size:9.5px;padding:0 0 2px}
+/* v20261214a：压缩头像条与 HUD（单行不换行），让单词区真正占到屏幕约 2/3 */
+body.v-arenafit.v-simfit .vops .v-simhead{padding:3px 7px;gap:6px;min-height:0}
+body.v-arenafit.v-simfit .vops .v-simhead .av{width:22px;height:22px;font-size:13px;border-radius:6px}
+body.v-arenafit.v-simfit .vops .v-simhead b{font-size:11.5px}
+body.v-arenafit.v-simfit .vops .v-simhead small{font-size:9px}
+body.v-arenafit.v-simfit .vops .v-simplayer .v-hud{padding:2px 4px;gap:4px;margin-bottom:3px;flex-wrap:nowrap;overflow:hidden;align-items:center}
+body.v-arenafit.v-simfit .vops .v-simplayer .v-hud .st{padding:1px 4px;min-width:0;font-size:10px;line-height:1.12;flex:0 1 auto;white-space:nowrap}
+body.v-arenafit.v-simfit .vops .v-simplayer .v-hud .st small{font-size:8px;letter-spacing:0;margin-bottom:-1px}
+body.v-arenafit.v-simfit .vops .v-simplayer .v-hud .st b{font-size:11px}
+body.v-arenafit.v-simfit .vops .v-simplayer .v-hud .v-hp{min-width:34px;height:11px;flex:1 1 38px}
+body.v-arenafit.v-simfit .vops .v-simplayer .v-hud .st.skill{min-width:0}
+body.v-arenafit.v-simfit .vops .v-simplayer #vplay,
+body.v-arenafit.v-simfit .vops .v-simplayer .v-simbody{padding:0 2px}
+/* 同屏对局：头像条 / HUD / 底部操作条进一步压扁（!important 压过 #main:fullscreen 的旧规则） */
+body.v-arenafit.v-simfit .vops .v-simhead{padding:2px 6px!important;gap:5px!important;min-height:0!important;border-bottom-width:1px}
+body.v-arenafit.v-simfit .vops .v-simhead .av{width:18px!important;height:18px!important;font-size:11px!important;border-radius:5px!important}
+body.v-arenafit.v-simfit .vops .v-simhead b{font-size:11px!important;line-height:1.1!important}
+body.v-arenafit.v-simfit .vops .v-simhead small{display:none!important}
+body.v-arenafit.v-simfit .vops .v-simplayer .v-hud{padding:1px 4px!important;gap:3px!important;margin:0 0 2px!important;flex-wrap:nowrap!important;overflow:hidden!important}
+body.v-arenafit.v-simfit .vops .v-simplayer .v-hud .st{padding:1px 3px!important;min-width:0!important;font-size:9.5px!important;line-height:1.05!important}
+body.v-arenafit.v-simfit .vops .v-simplayer .v-hud .st small{font-size:7.5px!important;letter-spacing:0!important;margin:0!important}
+body.v-arenafit.v-simfit .vops .v-simplayer .v-hud .st b{font-size:10.5px!important}
+body.v-arenafit.v-simfit .vops .v-simplayer .v-hud .v-hp{height:9px!important;min-width:30px!important;flex:1 1 32px!important}
+body.v-arenafit.v-simfit .vops>.vo-panel{padding:2px 5px!important;gap:4px!important;flex-wrap:nowrap!important;overflow:hidden!important;min-height:0!important}
+body.v-arenafit.v-simfit .vops>.vo-panel .v-hint{display:none!important}
+body.v-arenafit.v-simfit .vops>.vo-panel .vo-btn{min-height:34px!important;padding:5px 10px!important;font-size:11.5px!important;line-height:1.1!important}
+/* 同屏对局：内边距和间距再收紧一点，单词区稳定在屏幕 2/3 左右 */
+body.v-arenafit.v-simfit .vops{padding:4px 6px calc(4px + env(safe-area-inset-bottom,0px))!important;gap:5px!important}
+body.v-arenafit.v-simfit .vops .v-duelstage{max-height:160px}
+/* 手机横屏（屏幕矮）：隐藏头像条（战况区已有名字），战况区再收一点，保证单词区仍是主角 */
+@media(max-height:560px){
+  body.v-arenafit.v-simfit .vops .v-duelstage{height:18dvh;max-height:18dvh}
+  body.v-arenafit.v-simfit .vops .v-simhead{display:none!important}
+  body.v-arenafit.v-simfit .vops .v-simplayer .v-hud{padding:0 3px!important}
+  body.v-arenafit.v-simfit .vops .v-simplayer .v-hud .st small{display:none!important}
+  body.v-arenafit.v-simfit .vops>.vo-panel{padding:1px 4px!important}
+  body.v-arenafit.v-simfit .vops>.vo-panel .vo-btn{min-height:30px!important;padding:3px 8px!important;font-size:10.5px!important}
+}
+/* 全屏 / 兼容全屏模式下也不许出现滚动条（旧规则带 ID 权重更高，必须显式覆盖） */
+body.v-focusmode #main .v-simbody,#main:fullscreen .v-simbody,
+body.v-focusmode #main .v-col,#main:fullscreen .v-col{overflow:hidden!important}
 body.v-simfit .vops .v-simplayer .v-col,body.v-netfit .vops .v-simplayer .v-col{overflow:hidden}
 body.v-simfit .vops .v-simplayer .v-col .v-tile,body.v-netfit .vops .v-simplayer .v-col .v-tile{flex:1 1 0;min-height:0;display:flex;align-items:center}
 @keyframes vWaveIn{0%{opacity:.22;transform:translateY(16px) scale(.97)}100%{opacity:1;transform:none}}
@@ -554,7 +597,10 @@ body.v-simfit .vops .v-simplayer .v-col .v-tile,body.v-netfit .vops .v-simplayer
 /* 多设备：本人作答区吃满剩余高度，两列各自滚动，底部不再被导航遮住 */
 body.v-arenafit.v-netfit .vops>#vplay{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px;overflow:hidden}
 body.v-arenafit.v-netfit .vops>#vplay .v-cols{flex:1;min-height:0;margin-top:6px}
-body.v-arenafit.v-netfit .vops>#vplay .v-col{max-height:none;min-height:0;overflow:auto;overscroll-behavior:contain}
+body.v-arenafit.v-netfit .vops>#vplay .v-col{max-height:none;min-height:0;overflow:hidden;overscroll-behavior:contain}
+body.v-arenafit.v-netfit .vops>#vplay .v-col .v-tile{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:clamp(10px,min(1.9vw,1.85vh),14px);line-height:1.18;padding:3px 8px;white-space:normal;overflow:hidden}
+body.v-arenafit.v-netfit .vops>#vplay .v-col .v-tile.xs{font-size:clamp(9px,min(1.6vw,1.6vh),12.5px);line-height:1.14}
+body.v-arenafit.v-netfit .vops>#vplay .v-col .v-tile.xxs{font-size:clamp(8.5px,min(1.4vw,1.45vh),11px);line-height:1.1}
 body.v-arenafit.v-netfit .vops>#vplay .v-opts{flex:1;min-height:0;overflow:auto}
 body.v-arenafit .vops .v-opt{min-height:46px}
 body.v-arenafit .vops .v-tile{min-height:44px}
@@ -1179,7 +1225,7 @@ async function pkLeaveRoom(){
   try{await pkRoomPatchMe({left:true,ready:false})}catch(e){}
   pkStopPoll();pkStopWait();pkDropCountdown();
   pk.room='';pk.roomData=null;pk.players=[];pk.mySlot=0;pk.heroes=[];
-  vPhase='lobby';render();toast('已退出房间');
+  vkResetWelcome();vPhase='lobby';render();toast('已退出房间');
 }
 async function pkKickPlayer(i){
   if(!pk||!pk.room)return;
@@ -1227,7 +1273,14 @@ const VK_COMMS={welcome:'欢迎来到单词峡谷，请选择你的英雄！',in
 /* 三句开场台词：选将 → 倒计时 → 出击。课堂播放走中文 TTS，老师也可照提词自己念 */
 const VK_LINES=[VK_COMMS.welcome,VK_COMMS.incoming,VK_COMMS.launch];
 const VK_LINE_TIP=['选将时念','倒计时时念','开打时喊'];
-let vkVoiceOn=true,vkTimers=[],_vkVoiceUtter=null,_vkVoiceAt=0;
+/* v20261214a：首次交互后允许发声；若开场白被拦截，用户一点屏幕就补播 */
+try{
+  const vkKick=function(){if(_vkPending){const t=_vkPending;_vkPending=null;setTimeout(function(){try{vkSpeak(t)}catch(e){}},0)}};
+  document.addEventListener('pointerdown',vkKick,true);
+  document.addEventListener('keydown',vkKick,true);
+  document.addEventListener('touchstart',vkKick,true);
+}catch(e){}
+let vkVoiceOn=true,vkTimers=[],_vkVoiceUtter=null,_vkVoiceAt=0,_vkPending=null,_vkStarted=false;
 try{if(localStorage.getItem('enghub_vkvoice')==='0')vkVoiceOn=false}catch(e){}
 function vkSetVoice(on){
   vkVoiceOn=!!on;
@@ -1255,9 +1308,13 @@ function vkSpeak(text,opt){
       const vs=speechSynthesis.getVoices();
       const v=vs.find(x=>/zh[-_]CN|zh[-_]Hans|cmn/i.test(x.lang||''))||vs.find(x=>/^zh/i.test(x.lang||''));
       if(v)u.voice=v;
+      _vkStarted=false;
+      u.onstart=function(){_vkStarted=true};
       u.onerror=function(){};
       _vkVoiceUtter=u;_vkVoiceAt=Date.now();
       speechSynthesis.speak(u);
+      /* 800ms 还没开始发声 = 被浏览器自动播放策略拦了，记下来等下一次点击再补播 */
+      setTimeout(function(){if(!_vkStarted){_vkPending=t}},800);
     }catch(e){}
   };
   try{
@@ -1294,14 +1351,17 @@ function vkPlayAll(opt){
 /* 进入选将页自动播第 1 句（60 秒内只播一次，避免每次重绘都响） */
 function vkAutoWelcome(){
   try{
-    if(vPhase!=='lobby')return false;
+    /* v20261214a：选将（lobby/select）就自动念第 1 句；同一轮只念一次，回到大厅再重新解锁 */
+    if(vPhase!=='lobby'&&vPhase!=='select')return false;
     if(!vkVoiceOn||pkMuted)return false;
     const now=Date.now();
-    if(window.__vkWelcomed&&now-window.__vkWelcomed<60000)return false;
+    if(window.__vkWelcomed&&now-window.__vkWelcomed<8000)return false;
     window.__vkWelcomed=now;
     return vkVoiceLine(0);
   }catch(e){return false}
 }
+/* 回到大厅 / 换版本 / 退出房间后，允许再播一次开场白 */
+function vkResetWelcome(){try{window.__vkWelcomed=0}catch(e){}}
 function vLobbyHTML(){
   /* 新手礼包：首次进入自动弹出；多设备 PK 或已关闭过则自动补发默认 ★★★，避免无英雄可玩 */
   const _ha=heroAcct();
@@ -1416,6 +1476,7 @@ function vSelectHTML(){
     else h+='<div class="v-card" data-vact="unit" data-u="'+k+'">'+(b?'<span class="rk">'+b+'</span>':'')+'<h4>'+u.en+'</h4><p>'+u.cn+' · '+u.words.length+' 题'+(vUnitAcc(v,k)?' · 最佳'+vUnitAcc(v,k)+'%':'')+'</p></div>';
   });
   h+='</div><div style="margin-top:12px"><button class="vo-btn ghost" data-vact="backLobby">◀ 返回英雄大厅</button></div></div>';
+  setTimeout(vkAutoWelcome,280);
   return h;
 }
 function vBriefHTML(){
@@ -1766,12 +1827,51 @@ function vHudHTML(){
     '<div class="st" title="'+('每轮限时 '+pkLimitText()+'，超时自动结束')+'"><small>剩余</small><b style="'+(urgent?'color:#ff6b6b;animation:vblink 1s infinite':'')+'">'+vfmt(left)+'</b></div>'+
     '<div class="st"><small>进度</small><b>'+Math.round(vs.done/vs.total*100)+'%</b></div>';
 }
+/* v20261214a：进阶版词条是「stress n.压力；忧虑；紧张」，两栏都像中文，无法配对。
+   左栏只显示英文词头，右栏只显示中文释义（含派生链），原句放 title 里备查。 */
+function vDispEn(w){
+  const raw=String((w&&w[0])||'');
+  if(vVer!=='adv')return raw;
+  /* 先截到第一个中日韩/全角标点之前，再剥掉词性缩写与括号注释 */
+  const cut=raw.search(/[\u4e00-\u9fa5\u3000-\u303f\uff00-\uffef]/);
+  let head=(cut>=0?raw.slice(0,cut):raw);
+  if(cut>=0)head=head.replace(/\([^)]*\)/g,' ');
+  head=head.replace(/\b(n|v|vt|vi|adj|adv|prep|conj|pron|num|art|int|aux|abbr)\b\.?/gi,' ')
+    .replace(/[^A-Za-z0-9'’\-\s\.\/&]/g,' ')
+    .replace(/[\s\.&\/\-]+$/,'').replace(/\s+/g,' ').trim();
+  return head||raw;
+}
+function vDispCn(w){
+  const raw=String((w&&w[2])||'');
+  if(vVer!=='adv')return raw;
+  let out=raw.replace(/[A-Za-z][A-Za-z0-9'’\.\-\/]*/g,' ')
+    .replace(/[&\\|<>_=+*#@$%^~`]+/g,' ')
+    .replace(/\s*→\s*/g,' → ')
+    .replace(/(\s*→\s*)+/g,' → ')
+    .replace(/→\s*([；;，,])/g,'$1')
+    .replace(/^[\s；;，,、。·→]+/,'')
+    .replace(/[\s；;，,、。·→]+$/,'')
+    .replace(/\s+/g,' ').trim();
+  return out.length>=2?out:raw;
+}
+/* 文字越长字号越小，保证在固定格子里不裁字 */
+function vTileSizeCls(t){
+  const str=String(t||'');let w=0;
+  for(let i=0;i<str.length;i++){w+=(str.charCodeAt(i)>255?2:1)}
+  return w>32?' xxs':(w>18?' xs':'');
+}
 function vMatchHTML(){
-  const lh=vVer==="adv"?"▸ 拓展提示":(vVer==="book"?"▸ 课本单词":"▸ 英文目标"),rh=vVer==="adv"?"▸ 派生链/短语释义":(vVer==="book"?"▸ 中文释义":"▸ 中文情报");
+  const lh=vVer==="adv"?"▸ 英文提示词":(vVer==="book"?"▸ 课本单词":"▸ 英文目标"),rh=vVer==="adv"?"▸ 中文释义 / 派生":(vVer==="book"?"▸ 中文释义":"▸ 中文情报");
   let h='<div class="v-cols'+(vs._waveNew?' v-wavein':'')+'"><div class="v-col"><div class="v-head">'+lh+'</div>';
-  vs.wave.forEach(w=>{h+='<div class="v-tile en'+(vs.doneIds[w[0]]?" done":(vs.selEn===w[0]?" sel":""))+'" data-vact="en" data-pi="'+(isLocalSim()?simRenderIndex:-1)+'" data-w="'+esc(w[0])+'">'+esc(w[0])+(w[1]?' <span class="ph">['+esc(w[1])+']</span>':"")+'</div>'});
+  vs.wave.forEach(w=>{
+    const t=vDispEn(w);
+    h+='<div class="v-tile en'+vTileSizeCls(t)+(vs.doneIds[w[0]]?" done":(vs.selEn===w[0]?" sel":""))+'" data-vact="en" data-pi="'+(isLocalSim()?simRenderIndex:-1)+'" data-w="'+esc(w[0])+'" title="'+esc(w[0])+'">'+esc(t)+(vVer!=="adv"&&w[1]?' <span class="ph">['+esc(w[1])+']</span>':"")+'</div>';
+  });
   h+='</div><div class="v-col"><div class="v-head">'+rh+'</div>';
-  vs.waveCn.forEach(w=>{h+='<div class="v-tile'+(vs.doneIds[w[0]]?" done":(vs.selCn===w[0]?" sel":""))+'" data-vact="cn" data-pi="'+(isLocalSim()?simRenderIndex:-1)+'" data-w="'+esc(w[0])+'">'+esc(w[2])+'</div>'});
+  vs.waveCn.forEach(w=>{
+    const t=vDispCn(w);
+    h+='<div class="v-tile'+vTileSizeCls(t)+(vs.doneIds[w[0]]?" done":(vs.selCn===w[0]?" sel":""))+'" data-vact="cn" data-pi="'+(isLocalSim()?simRenderIndex:-1)+'" data-w="'+esc(w[0])+'" title="'+esc(w[0]+' '+w[2])+'">'+esc(t)+'</div>';
+  });
   return h+'</div></div>';
 }
 function vAudioHTML(){
@@ -1909,7 +2009,8 @@ function vStart(){
     }
   },500);
   render();window.scrollTo(0,0);
-  if(pk.mode==='local'){setTimeout(function(){try{vSimReflow()}catch(e){}},90)}
+  setTimeout(function(){try{vSimReflow()}catch(e){}},110);
+  setTimeout(function(){try{vSimReflow()}catch(e){}},380);
   if(pk.mode==='local')vEnterFullscreen(); // 2/3 人均强制全屏，浏览器拒绝时用铺满兼容模式
   vGuardPush();                            // 防手机侧滑/返回键把对局直接退掉
   startPkBattleAudio();showPkStartFlash();
@@ -1919,42 +2020,46 @@ const VWAVE_MAX=10;
    这样每格单词自动铺满整框，玩家不用再滚动/拉动，答完一帧直接翻下一帧。 */
 function vSimWaveCap(){
   try{
-    const body=document.querySelector('[data-simplayer="0"] .v-simbody');
+    let body=document.querySelector('[data-simplayer="0"] .v-simbody');
+    if(!body)body=document.getElementById('vplay');   /* 多设备：本人作答区 */
     if(body&&body.clientHeight>80){
       const col=body.querySelector('.v-col');
       const tile=body.querySelector('.v-tile');
       const head=body.querySelector('.v-head');
       const tcs=tile?window.getComputedStyle(tile):null;
-      const mh=tcs?parseFloat(tcs.minHeight):NaN;
-      /* 用 min-height 作为“未拉伸时的行高”，避免被 flex:1 拉高后再测量导致帧容量来回抖 */
-      const th=(isFinite(mh)&&mh>0)?mh:((tile&&tile.getBoundingClientRect().height)||40);
-      const hh=(head&&head.getBoundingClientRect().height)||18;
+      const fs=tcs?(parseFloat(tcs.fontSize)||12):12;
+      const lh=tcs?(parseFloat(tcs.lineHeight)||fs*1.2):fs*1.2;
+      const n=(isLocalSim()&&vsList&&vsList.length)||1;
+      /* 每格至少要放得下两行字；3 人同屏列更窄，留三行余量，避免中文释义被裁掉 */
+      const need=Math.max(26,Math.ceil(lh*(n>=3?3:2)+8));
+      const hh=(head&&head.getBoundingClientRect().height)||16;
       const cs=col?window.getComputedStyle(col):null;
-      const gap=(cs&&(parseFloat(cs.rowGap)||parseFloat(cs.gap)))||7;
+      const gap=(cs&&(parseFloat(cs.rowGap)||parseFloat(cs.gap)))||6;
       const colH=(col&&col.clientHeight)||body.clientHeight;
-      const rows=Math.max(2,Math.floor((colH-hh-4)/(th+gap)));
+      const rows=Math.max(2,Math.floor((colH-hh-2+gap)/(need+gap)));
       return Math.max(3,Math.min(VWAVE_MAX,rows));
     }
   }catch(e){}
   const vh=(window.visualViewport&&window.visualViewport.height)||window.innerHeight||720;
-  const rows=Math.max(2,Math.min(8,Math.floor((vh*0.72-90)/48)));
+  const rows=Math.max(2,Math.min(7,Math.floor((vh*0.64-86)/46)));
   return Math.max(3,Math.min(VWAVE_MAX,rows));
 }
 function vNextWave(){
   if(vs.done>=vs.total)return vEnd(true);
-  const cap=isLocalSim()?vSimWaveCap():8;
+  const cap=vSimWaveCap();
   /* 队列里可能残留已答过的词（历史数据 / 旧逻辑加的词），必须先剔掉，否则会渲染成点不动的「已消灭」格 */
   const pool=shuffle((vs.queue||[]).filter(w=>!vs.doneIds[w[0]])),pick=[],rest=[],seen={};
-  for(const w of pool){if(pick.length<cap&&!seen[w[2]]){seen[w[2]]=1;pick.push(w)}else rest.push(w)}
+  for(const w of pool){const key=vDispCn(w);if(pick.length<cap&&!seen[key]){seen[key]=1;pick.push(w)}else rest.push(w)}
   while(pick.length<cap&&rest.length)pick.push(rest.shift());
   if(!pick.length){vs.queue=[];return vEnd(true)}
   vs.wave=pick;vs.waveCn=shuffle(vs.wave);vs.queue=rest;vs.selEn=null;vs.selCn=null;vs._waveNew=true;vPaint();
 }
 /* 首屏渲染后按真实高度校正一次帧容量（开局还没答过题时才重发牌，不影响成绩） */
 function vSimReflow(){
-  if(!isLocalSim()||!vsList||vPhase!=='play')return false;
+  if(vPhase!=='play')return false;
   const cap=vSimWaveCap();let changed=false;
-  vsList.forEach(function(s){
+  const arr=isLocalSim()?(vsList||[]):(vs?[vs]:[]);
+  arr.forEach(function(s){
     if(!s||s.ended||s.done>0)return;
     if(!s.wave||!s.wave.length||s.wave.length===cap)return;
     const left=s.wave.filter(function(w){return !s.doneIds[w[0]]});
@@ -3151,7 +3256,7 @@ function vocabAction(el){
     if(!Number.isInteger(i)||!vsList[i]||vsList[i].ended)return;
     vs=vsList[i];
   }
-  if(a==="ver"){if(el.dataset.v!==vVer){vVer=el.dataset.v;vPhase="lobby";vBeep(600,.05);render();window.scrollTo(0,0)}}
+  if(a==="ver"){if(el.dataset.v!==vVer){vVer=el.dataset.v;vkResetWelcome();vPhase="lobby";vBeep(600,.05);render();window.scrollTo(0,0)}}
   else if(a==="pkMode"){
     const md=el.dataset.m||'local';
     const cap=md==='net'?8:(md==='solo'?1:3);
@@ -3242,7 +3347,7 @@ function vocabAction(el){
     if(pk.mode==='net'&&!pk.room){toast('请先创建或加入房间');return}
     vPhase="select";render();window.scrollTo(0,0);
   }
-  else if(a==="backLobby"){stopPkBattleAudio();vGuardDrop();vExitFullscreen();vPhase="lobby";render();window.scrollTo(0,0)}
+  else if(a==="backLobby"){stopPkBattleAudio();vGuardDrop();vExitFullscreen();vkResetWelcome();vPhase="lobby";render();window.scrollTo(0,0)}
   else if(a==="backSelect"){vPhase="select";render();window.scrollTo(0,0)}
   else if(a==="unit"){
     if(!vUnlocked(el.dataset.u)){toast("🔒 上一关准确率需 ≥80%（两人 PK 取更快者，三人及以上取前两名）才能解锁（手册 12.3）");vBeep(160,.15,"sawtooth",.05);return}
@@ -3360,7 +3465,7 @@ window._vdbg={VK_COMMS:VK_COMMS,openRulesModal:openRulesModal,openMissionModal:o
   pkNetBegin:pkNetBegin,pkWaitTick:pkWaitTick,pkTryStartRound:pkTryStartRound,pkSetReady:pkSetReady,pkReadyPoll:pkReadyPoll,pkLeaveRoom:pkLeaveRoom,pkIsStarter:pkIsStarter,
   pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkRoomPatchAll:pkRoomPatchAll,pkSyncPlayers:pkSyncPlayers,
   pkBindAcct:pkBindAcct,pkAcctModal:pkAcctModal,pkAcctList:pkAcctList,pkAcctLogin:pkAcctLogin,pkAcctClear:pkAcctClear,pkDraft:()=>pkDraft,pkPullRoster:pkPullRoster,acctNameOf:acctNameOf,vocabOfSid:vocabOfSid,addPointsToSid:addPointsToSid,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,unitKeys:()=>Object.keys(VD()),last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,
-  VK_COMMS:VK_COMMS,VK_LINES:VK_LINES,vkSpeak:vkSpeak,vkVoiceLine:vkVoiceLine,vkPlayAll:vkPlayAll,vkSetVoice:vkSetVoice,vkStopVoice:vkStopVoice,vkAutoWelcome:vkAutoWelcome,vkVoiceOn:()=>vkVoiceOn,
+  VK_COMMS:VK_COMMS,VK_LINES:VK_LINES,vkSpeak:vkSpeak,vkVoiceLine:vkVoiceLine,vkPlayAll:vkPlayAll,vkSetVoice:vkSetVoice,vkStopVoice:vkStopVoice,vkAutoWelcome:vkAutoWelcome,vkResetWelcome:vkResetWelcome,vkVoiceOn:()=>vkVoiceOn,vDispEn:vDispEn,vDispCn:vDispCn,setVer:k=>{vVer=k},vTileSizeCls:vTileSizeCls,
   HEROES:HEROES,HERO_CLASSES:HERO_CLASSES,HERO_PRICE:HERO_PRICE,HERO_RANKS:HERO_RANKS,HERO_GATE:HERO_GATE,heroAcct:heroAcct,heroAcctFor:heroAcctFor,heroBuy:heroBuy,heroGiftPick:heroGiftPick,heroEnsureGift:heroEnsureGift,heroNetGrant:heroNetGrant,heroSettle:heroSettle,heroRank:heroRank,heroAvgAcc:heroAvgAcc,heroFreeIds:heroFreeIds,heroShopIds:heroShopIds,heroProfOK:heroProfOK,heroProfOf:heroProfOf,heroMedalSum:heroMedalSum,heroExchangeMedal:heroExchangeMedal,heroClassClaim:heroClassClaim,heroUnlockHidden:heroUnlockHidden,openHeroModal:openHeroModal,openHeroShop:openHeroShop,openHeroGift:openHeroGift,HERO_SKILL:HERO_SKILL,HERO_SKILL_CAP:HERO_SKILL_CAP,HERO_ULT_MAX:HERO_ULT_MAX,ULT_TIME_MS:ULT_TIME_MS,HERO_ULT_MIN_RARITY:HERO_ULT_MIN_RARITY,heroUltTimeWarp:heroUltTimeWarp,pkApplyTimeWarp:pkApplyTimeWarp,vComboTimeCut:vComboTimeCut,COMBO_CUT_AT:COMBO_CUT_AT,COMBO_CUT_MS:COMBO_CUT_MS,vWrong2TimeCut:vWrong2TimeCut,WRONG2_CUT_MS:WRONG2_CUT_MS,vDuelStageHTML:vDuelStageHTML,vDuelFx:vDuelFx,vDuelSync:vDuelSync,vDuelPop:vDuelPop,vSimWaveCap:vSimWaveCap,vSimReflow:vSimReflow,VWAVE_MAX:VWAVE_MAX,pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkSetReady:pkSetReady,pkTryStartRound:pkTryStartRound,heroSkillHit:heroSkillHit,heroSkillShield:heroSkillShield,heroSkillPayout:heroSkillPayout,heroSkillSlot:heroSkillSlot,heroSkillOwned:heroSkillOwned,vToast:vToast,speakEn:speakEn,vSpeechState:()=>({queued:vSpeechQueued,owner:vSpeechOwner.slot}),setVsList:a=>{vsList=a},vsList:()=>vsList,vNextWave:vNextWave,words:(k)=>{const u=VD()[k||vUnit];return u?u.words:[]},holidayNow:holidayNow,hdAcct:hdAcct,hdDone:hdDone,hdClaim:hdClaim,hdBuy:hdBuy,hdTrackCheck:hdTrackCheck,hdTrackRow:hdTrackRow,hdAccPct:hdAccPct,hdCur:hdCur,vHolidayCardHTML:vHolidayCardHTML,openHoliday:openHoliday,HOLIDAY_TASKS:HOLIDAY_TASKS,HOLIDAY_SHOP:HOLIDAY_SHOP,HOLIDAY_CFG:HOLIDAY_CFG,vHudHTML:vHudHTML,vPickCn:vPickCn,vPickEn:vPickEn,vJudge:vJudge,vPickOpt:vPickOpt,vFxLayer:vFxLayer,vFxBig:vFxBig,vFxHit:vFxHit,vSfx:vSfx,freshBattle:freshBattle,vEnd:vEnd,vStart:vStart,vPaint:vPaint,setVsObj:o=>{vs=o},getVs:()=>vs,vHeroBarHTML:vHeroBarHTML,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,SOLO_TIME_MS:SOLO_TIME_MS,SOLO_ACC:SOLO_ACC,SOLO_WORDS:SOLO_WORDS,SOLO_PASS_NEED:SOLO_PASS_NEED,soloPassOf:soloPassOf,soloSetPass:soloSetPass,soloBestOf:soloBestOf,setUnit:u=>{vUnit=u},getUnit:()=>vUnit,vkeys:()=>VERKEYS().slice(),vver:()=>vVer,unlocked:k=>vUnlocked(k),unlockedStrict:k=>vUnlockedStrict(k),unlockCount:()=>vUnlockCount(),unitIdx:k=>vUnitIdx(k),bestAccOf:k=>vUnitAcc(vocab(),k),vLastGet:()=>vLast,pkLimit:pkLimit,pkLimitText:pkLimitText,PK_LOCAL_TIME_MS:PK_LOCAL_TIME_MS,PK_NET_TIME_MS:PK_NET_TIME_MS,showPkStartFlash:showPkStartFlash,vsLimit:vsLimit,soloClaimedToday:soloClaimedToday,soloMarkToday:soloMarkToday,soloFinish:soloFinish,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio};
 if(!state.vocab)save();
 if(activeTab==="vocab")render();
