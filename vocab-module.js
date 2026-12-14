@@ -451,51 +451,6 @@ body.v-simfit .vops>.vo-panel .vo-btn,body.v-netfit .vops>.vo-panel .vo-btn{min-
 body.v-simfit .vops .v-simplayer .v-opt{min-height:44px}
 body.v-simfit .vops .v-simplayer .v-tile{min-height:44px}
 body.v-simfit .vops .v-col,body.v-netfit .vops .v-col{max-height:none}
-/* ===== PK 上方三分之一：玩家对战动画（攻击 / 防御）===== */
-.vops .v-duelstage{position:relative;flex:none;height:clamp(108px,25vh,196px);border:1px solid rgba(240,198,116,.42);border-radius:12px;overflow:hidden;margin-bottom:8px;background:radial-gradient(ellipse at 50% 130%,rgba(126,38,24,.62),rgba(8,14,28,.97) 72%);box-shadow:inset 0 0 34px rgba(0,0,0,.66),0 6px 18px rgba(0,0,0,.32)}
-.vops .v-duelcap{position:absolute;left:10px;top:5px;z-index:4;font-size:10px;font-weight:800;letter-spacing:1px;color:rgba(255,226,160,.85)}
-.vops .v-duelrow{height:100%;display:flex;align-items:center;justify-content:center;gap:4px;padding:18px 8px 8px;box-sizing:border-box}
-.vops .v-dueler{position:relative;flex:1 1 0;min-width:0;max-width:150px;text-align:center;padding:3px 2px;border-radius:10px;border:1px solid rgba(240,198,116,.28);background:rgba(4,9,20,.55)}
-.vops .v-dueler .dv-av{width:clamp(34px,6.5vh,54px);height:clamp(34px,6.5vh,54px);margin:0 auto;border-radius:50%;border:2px solid rgba(255,240,190,.72);box-shadow:0 0 14px var(--fx1),0 3px 8px #000;background-size:cover;background-position:center}
-.vops .v-dueler .dv-nm{font-size:10.5px;color:#fff2cd;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}
-.vops .v-dueler .dv-hp{height:7px;border-radius:5px;background:rgba(255,255,255,.14);overflow:hidden;margin:3px 4px 0}
-.vops .v-dueler .dv-hp i{display:block;height:100%;background:linear-gradient(90deg,#8dff9a,#3ddc78);transition:width .3s}
-.vops .v-dueler .dv-tag{font-size:9px;color:#cfd8ea;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vops .v-dueler .dv-vs{position:absolute;right:-11px;top:38%;z-index:3;font-size:12px;font-weight:900;color:#ffd76a;text-shadow:0 0 8px #e85a3d}
-.vops .v-dueler .dv-sword,.vops .v-dueler .dv-shield{position:absolute;pointer-events:none;opacity:0}
-.vops .v-dueler .dv-sword{left:2px;top:26%;width:40%;height:4px;border-radius:4px;background:linear-gradient(90deg,rgba(255,255,255,0),var(--fx2),#fff);transform:rotate(-28deg)}
-.vops .v-dueler .dv-shield{inset:12% 8%;border:2px solid #8fd4ff;border-radius:50%;box-shadow:0 0 16px #6cc6ff,inset 0 0 14px rgba(120,200,255,.6)}
-.vops .v-dueler.dv-atk{animation:dvLunge .6s ease}
-.vops .v-dueler.dv-atk .dv-sword{animation:dvSlash .6s ease}
-.vops .v-dueler.dv-def .dv-shield,.vops .v-dueler.dv-cut .dv-shield{animation:dvGuard .7s ease}
-.vops .v-dueler.dv-atk .dv-av{filter:brightness(1.35) drop-shadow(0 0 9px var(--fx2))}
-.vops .v-dueler{transition:transform .1s}
-.vops .v-dueler .dv-cmb{position:absolute;right:3px;top:2px;z-index:6;font-size:10px;font-weight:900;font-style:italic;color:#ffd166;opacity:0;text-shadow:0 0 8px rgba(255,150,30,.9)}
-.vops .v-dueler .dv-cmb.on{animation:dvCmb .9s ease-out}
-.vops .v-dueler.dv-hurt{animation:dvHurt .5s ease}
-.vops .v-dueler.dv-hurt .dv-av{filter:brightness(.7) saturate(1.6) drop-shadow(0 0 12px #ff2d2d)}
-.vops .v-dueler.dv-hurt .dv-hp i{background:linear-gradient(90deg,#ffd166,#ff4d4d)}
-.vops .dv-hp i.dv-drain{animation:dvHpFlash .5s ease}
-.vops .v-duelstage.dv-shake{animation:dvShake .36s ease}
-.vops .dv-pop{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);z-index:8;font-family:Consolas,"Microsoft YaHei",monospace;font-weight:900;font-style:italic;font-size:clamp(15px,2.4vh,26px);color:#ffe066;text-shadow:0 0 12px rgba(255,180,40,.95),0 0 26px rgba(255,90,20,.6),0 2px 4px #000;pointer-events:none;animation:dvPop .95s cubic-bezier(.2,.9,.25,1) forwards;white-space:nowrap}
-.vops .dv-pop.dmg{color:#ff6b6b;text-shadow:0 0 14px rgba(255,40,40,.95),0 0 30px rgba(255,90,0,.7),0 2px 4px #000}
-.vops .dv-pop.hurt{color:#ff9b9b}
-.vops .dv-pop.block{color:#8fd4ff;text-shadow:0 0 14px rgba(80,190,255,.95),0 2px 4px #000}
-.vops .dv-pop.cut{font-size:clamp(17px,2.8vh,30px);color:#ffd166}
-.vops .dv-impact{position:absolute;left:50%;top:44%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;pointer-events:none;z-index:7;background:radial-gradient(circle,#fff,rgba(255,190,60,.85) 38%,rgba(255,80,20,0) 72%);box-shadow:0 0 26px rgba(255,140,30,.9);animation:dvImpact .42s ease-out forwards}
-.vops .dv-fight{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);z-index:9;font-family:Consolas,"Microsoft YaHei",monospace;font-style:italic;font-weight:900;font-size:clamp(22px,4.2vh,44px);letter-spacing:6px;color:#fff;text-shadow:0 0 18px rgba(255,200,60,.95),0 0 44px rgba(255,80,20,.7);animation:dvFight 1.6s ease-out forwards;pointer-events:none}
-@keyframes dvCmb{0%{opacity:0;transform:scale(.4)}25%{opacity:1;transform:scale(1.2)}75%{opacity:1;transform:scale(1)}100%{opacity:0}}
-@keyframes dvHurt{0%{transform:translateX(0)}18%{transform:translateX(-7px) rotate(-1.5deg)}36%{transform:translateX(6px) rotate(1.2deg)}54%{transform:translateX(-4px)}72%{transform:translateX(3px)}100%{transform:translateX(0)}}
-@keyframes dvShake{0%,100%{transform:translate(0,0)}20%{transform:translate(-3px,2px)}40%{transform:translate(3px,-2px)}60%{transform:translate(-2px,-1px)}80%{transform:translate(2px,1px)}}
-@keyframes dvPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4) rotate(-8deg)}22%{opacity:1;transform:translate(-50%,-50%) scale(1.28) rotate(0)}55%{transform:translate(-50%,-62%) scale(1)}100%{opacity:0;transform:translate(-50%,-115%) scale(.92)}}
-@keyframes dvImpact{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(3.4)}}
-@keyframes dvHpFlash{0%{filter:brightness(2.4)}100%{filter:none}}
-@keyframes dvFight{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}70%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.35)}}
-@keyframes dvLunge{0%,100%{transform:translateX(0)}40%{transform:translateX(9px) scale(1.05)}}
-@keyframes dvSlash{0%{opacity:0;transform:rotate(-28deg) scaleX(.2)}35%{opacity:1;transform:rotate(-18deg) scaleX(1.5)}100%{opacity:0;transform:rotate(-8deg) scaleX(2)}}
-@keyframes dvGuard{0%{opacity:0;transform:scale(.6)}35%{opacity:1;transform:scale(1.08)}100%{opacity:0;transform:scale(1.25)}}
-body.v-arenafit .vops .v-duelstage{height:clamp(88px,26dvh,168px);min-height:0;max-height:28dvh;margin-bottom:0}
-body.v-arenafit .vops .v-duelrow{padding:16px 8px 6px}
 /* 对局内二次确认条（2026-12-11）：全屏状态下浏览器 confirm 会强制退出全屏，且连点容易误确认，
    统一改成页面内确认条，避免“点一下就整局退出”。 */
 .v-confirm-bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99999;width:min(520px,calc(100vw - 20px));box-sizing:border-box;
@@ -577,10 +532,8 @@ body.v-arenafit.v-simfit .vops>.vo-panel .v-hint{display:none!important}
 body.v-arenafit.v-simfit .vops>.vo-panel .vo-btn{min-height:34px!important;padding:5px 10px!important;font-size:11.5px!important;line-height:1.1!important}
 /* 同屏对局：内边距和间距再收紧一点，单词区稳定在屏幕 2/3 左右 */
 body.v-arenafit.v-simfit .vops{padding:4px 6px calc(4px + env(safe-area-inset-bottom,0px))!important;gap:5px!important}
-body.v-arenafit.v-simfit .vops .v-duelstage{max-height:160px}
-/* 手机横屏（屏幕矮）：隐藏头像条（战况区已有名字），战况区再收一点，保证单词区仍是主角 */
+/* 手机横屏（屏幕矮）：隐藏头像条，优先保证单词完整显示 */
 @media(max-height:560px){
-  body.v-arenafit.v-simfit .vops .v-duelstage{height:18dvh;max-height:18dvh}
   body.v-arenafit.v-simfit .vops .v-simhead{display:none!important}
   body.v-arenafit.v-simfit .vops .v-simplayer .v-hud{padding:0 3px!important}
   body.v-arenafit.v-simfit .vops .v-simplayer .v-hud .st small{display:none!important}
@@ -1797,12 +1750,12 @@ function vDuelFx(simI,type,val,combo){
 }
 function vPlayHTML(){
   if(isLocalSim()){
-    let h=vTitleHTML()+vDuelStageHTML()+'<div class="vo-panel" style="margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div class="v-hint" style="flex:1;min-width:220px">📱 本机 <b style="color:#ffd76a">'+(vsList?vsList.length:pk.count)+' 人同屏同时 PK</b>：全员固定并排，点击各自分区作答；倒计时同步，全员完成后统一结算。</div><button class="vo-btn ghost" data-vact="mute" style="padding:6px 12px;font-size:12px">'+(pkMuted?'🔇 音效关':'🔊 音效开')+'</button><button class="vo-btn v-fullscreen-exit" data-vact="fullscreen" title="退出全屏不会结束对局，随时可切回" style="padding:8px 14px;font-size:13px;font-weight:700;border:2px solid #ffd76a;background:rgba(240,198,116,.16);color:#fff5cf;min-height:36px">⛶ '+(document.fullscreenElement||document.body.classList.contains('v-focusmode')?'退出全屏':'全屏对战')+'</button><button class="vo-btn ghost" data-vact="abort" title="结束本局并回到大厅（会二次确认）" style="padding:6px 12px;font-size:12px">✕ 撤离</button></div><div class="v-simgrid" style="--sim-count:'+(vsList?vsList.length:pk.count)+'">';
+    let h=vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div class="v-hint" style="flex:1;min-width:220px">📱 本机 <b style="color:#ffd76a">'+(vsList?vsList.length:pk.count)+' 人同屏同时 PK</b>：全员固定并排，点击各自分区作答；倒计时同步，全员完成后统一结算。</div><button class="vo-btn ghost" data-vact="mute" style="padding:6px 12px;font-size:12px">'+(pkMuted?'🔇 音效关':'🔊 音效开')+'</button><button class="vo-btn v-fullscreen-exit" data-vact="fullscreen" title="退出全屏不会结束对局，随时可切回" style="padding:8px 14px;font-size:13px;font-weight:700;border:2px solid #ffd76a;background:rgba(240,198,116,.16);color:#fff5cf;min-height:36px">⛶ '+(document.fullscreenElement||document.body.classList.contains('v-focusmode')?'退出全屏':'全屏对战')+'</button><button class="vo-btn ghost" data-vact="abort" title="结束本局并回到大厅（会二次确认）" style="padding:6px 12px;font-size:12px">✕ 撤离</button></div><div class="v-simgrid" style="--sim-count:'+(vsList?vsList.length:pk.count)+'">';
     vsList.forEach((s,i)=>{h+=vSimPlayerHTML(i)});
     return h+'</div>';
   }
   const me=pk.players[pk.cur],hero=heroOf(me.hero);
-  return vTitleHTML()+vDuelStageHTML()+'<div class="vo-panel" style="margin-bottom:10px"><div class="v-turnbar"><div class="av" style="'+heroBg(hero)+'"></div>'+
+  return vTitleHTML()+'<div class="vo-panel" style="margin-bottom:10px"><div class="v-turnbar"><div class="av" style="'+heroBg(hero)+'"></div>'+
     '<b style="color:#ffd76a">玩家 '+(pk.cur+1)+' · '+esc((me.sid&&(acctNameOf(me.sid)||me.name))||hero.name)+'</b><span class="v-meta">'+hero.name+' · 词序 '+me.seed+'</span>'+
     '<button class="vo-btn ghost" data-vact="mute" style="padding:6px 12px;font-size:12px">'+(pkMuted?'🔇 音效关':'🔊 音效开')+'</button>'+
     '<button class="vo-btn ghost" data-vact="mission" style="padding:6px 12px;font-size:12px">📋 任务</button>'+
