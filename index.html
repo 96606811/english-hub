@@ -766,6 +766,31 @@ function cloudPush(){
     }).then(r=>{cloudState=r.ok?'on':'error'}).catch(()=>{cloudState='error'});
   },800);
 }
+/* v20261214a：立即推送（页面切走 / 退出时用，keepalive 保证请求发出） */
+function cloudPushNow(){
+  if(!cloudReady()||!state.identity)return false;
+  const sid=state.identity.sid;if(!sid||badKey(sid))return false;
+  clearTimeout(_cloudTimer);_cloudTimer=null;
+  try{
+    const snap={identity:state.identity,updated_at:new Date().toISOString()};
+    DATA_FIELDS.forEach(k=>snap[k]=state[k]);
+    const so=state.org||{},po=(typeof orgProfile==='function')?orgProfile():{};
+    snap.org=(so&&(so.school||so.county||so.city||so.province))?so:po;
+    if(!(snap.org.school||snap.org.county||snap.org.city||snap.org.province))delete snap.org;
+    fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?on_conflict=sid',{
+      method:'POST',
+      keepalive:true,
+      headers:cloudHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),
+      body:JSON.stringify({sid:sid,name:(state.identity.name||''),data:snap,updated_at:snap.updated_at})
+    }).catch(()=>{});
+    return true;
+  }catch(e){return false}
+}
+try{
+  window.addEventListener('pagehide',cloudPushNow);
+  document.addEventListener('visibilitychange',function(){if(document.hidden)cloudPushNow()});
+}catch(e){}
+
 /* 本机多账号 PK：给其他账号加分（云端按增量合并，避免覆盖对方设备的最新进度） */
 let _awardQ={},_awardTimer=null;
 function cloudAwardToSid(sid,n){
@@ -781,11 +806,14 @@ async function flushCloudAwards(){
     try{
       const res=await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?sid=eq.'+encodeURIComponent(sid)+'&select=data,name',{headers:cloudHeaders()});
       if(!res.ok)continue;
-      const row=(await res.json())[0];if(!row)continue;
-      const d=Object.assign({},row.data||{});
+      const row=(await res.json())[0];
+      /* v20261214a：云端还没有这个学生（从未登录过）时也要把加分落库，不能静默丢掉 */
+      const local=state.roster&&state.roster[sid]||{};
+      const d=Object.assign({},(row&&row.data)||{});
+      if(!row){DATA_FIELDS.forEach(function(k){if(local[k]!==undefined&&d[k]===undefined)d[k]=local[k]})}
       d.points=(+d.points||0)+n;d.totalEarned=(+d.totalEarned||0)+n;
       const ts=new Date().toISOString();d.updated_at=ts;
-      await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?on_conflict=sid',{method:'POST',headers:cloudHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({sid:sid,name:row.name||'',data:d,updated_at:ts})});
+      await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?on_conflict=sid',{method:'POST',headers:cloudHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({sid:sid,name:(row&&row.name)||(local.identity&&local.identity.name)||'',data:d,updated_at:ts})});
     }catch(e){}
   }
 }
@@ -842,18 +870,143 @@ async function cloudPullMe(sid,forceAdopt){
     if(!res.ok)return false;
     const row=(await res.json())[0];if(!row||!row.data)return false;
     const d=row.data,cur=state.roster[sid]||{};
-    const cloudAt=new Date(row.updated_at||0).getTime(),localAt=new Date(cur.lastActive||0).getTime();
-    if(forceAdopt||cloudAt>localAt+1500){
-      DATA_FIELDS.forEach(k=>{if(d[k]!==undefined){state[k]=d[k];cur[k]=d[k]}});
-      cur.identity=d.identity||cur.identity||{name:row.name||'',sid:sid};
-      cur.identity.sid=sid;cur.lastActive=row.updated_at||new Date().toISOString();
+    /* v20261214a：合并而不是覆盖——云端有、本机没有的补上；本机新赚的积分别被旧云端冲掉 */
+    const merged=mergeProgress(cur,d);
+    const changed=JSON.stringify(pickFields(merged))!==JSON.stringify(pickFields(cur));
+    if(changed){
+      DATA_FIELDS.forEach(k=>{if(merged[k]!==undefined){state[k]=merged[k];cur[k]=merged[k]}});
+      const cid=(d.identity&&d.identity.class)||'';
+      cur.identity=(cur.identity&&cur.identity.sid)?cur.identity:(d.identity||{name:row.name||'',sid:sid});
+      cur.identity.sid=sid;
+      if(cid&&!cur.identity.class)cur.identity.class=cid;
+      cur.lastActive=new Date().toISOString();
       state.roster[sid]=cur;
       if(state.identity&&state.identity.sid===sid)state.identity=cur.identity;
       try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
-      _myPullAt=Date.now();render();toast('☁ 已同步闯关进度（手机 / 电脑通用）');return true;
+      _myPullAt=Date.now();
+      cloudPush();          /* 把合并结果写回云端，两端收敛到同一份数据 */
+      render();toast('☁ 已合并同步闯关 / 积分进度（手机 · 电脑通用）');return true;
     }
     _myPullAt=Date.now();return false;
   }catch(e){return false}finally{_myPullBusy=false}
+}
+/* ===== v20261214a：跨设备「合并式」同步 =====
+   旧版是「谁的时间戳新就用谁的整份快照」，手机和电脑轮流登录会互相把积分冲回去。
+   现在改成逐字段合并：积分/时长/答对数等只增不减，地图类取较大值，集合类取并集。 */
+const MERGE_MAX=['points','totalEarned','totalSeconds','vocabSeconds','practiceSeconds','totalCorrect','totalQuestions','totalCheckins','streak','longestStreak'];
+const MERGE_UNION=['badges','readArticles','redeemed'];
+const VOCAB_RANK={C:1,B:2,A:3,S:4};
+function numMax(a,b){a=+a||0;b=+b||0;return a>b?a:b}
+function mergeDailyMap(a,b){
+  const o=Object.assign({},a||{});
+  Object.keys(b||{}).forEach(function(d){
+    const x=o[d],y=b[d];
+    if(!x){o[d]=y;return}
+    if(!y)return;
+    if(typeof x==='object'&&typeof y==='object'){
+      const m=Object.assign({},x);
+      Object.keys(y).forEach(function(k){
+        if(typeof y[k]==='number'&&typeof m[k]==='number')m[k]=Math.max(m[k],y[k]);
+        else if(m[k]===undefined)m[k]=y[k];
+      });
+      o[d]=m;
+    }else{
+      o[d]=numMax(x,y);
+    }
+  });
+  return o;
+}
+function mergeVocabAll(a,b){
+  const out=JSON.parse(JSON.stringify(a||{}));
+  ['basic','adv','book'].forEach(function(v){
+    const y=b&&b[v];if(!y)return;
+    if(!out[v]){out[v]=JSON.parse(JSON.stringify(y));return}
+    const x=out[v];
+    x.best=x.best||{};x.bestAcc=x.bestAcc||{};x.mistakes=x.mistakes||{};
+    Object.keys(y.best||{}).forEach(function(k){
+      const p1=x.best[k],q1=y.best[k];
+      if(!p1||(VOCAB_RANK[q1]||0)>(VOCAB_RANK[p1]||0))x.best[k]=q1;
+    });
+    Object.keys(y.bestAcc||{}).forEach(function(k){x.bestAcc[k]=numMax(x.bestAcc[k],y.bestAcc[k])});
+    Object.keys(y.mistakes||{}).forEach(function(k){x.mistakes[k]=numMax(x.mistakes[k],y.mistakes[k])});
+    x.merit=numMax(x.merit,y.merit);
+    x.hit=numMax(x.hit,y.hit);x.miss=numMax(x.miss,y.miss);
+    x.medals=x.medals||{S:0,A:0,B:0,C:0};
+    Object.keys(y.medals||{}).forEach(function(k){x.medals[k]=numMax(x.medals[k],y.medals[k])});
+    x.finale=!!(x.finale||y.finale);
+  });
+  return out;
+}
+function mergeHeroAcctAll(a,b){
+  if(!a)return b?JSON.parse(JSON.stringify(b)):a;
+  if(!b)return a;
+  const out=JSON.parse(JSON.stringify(a));
+  out.coin=numMax(out.coin,b.coin);out.stars=numMax(out.stars,b.stars);
+  out.elite=!!(out.elite||b.elite);out.lastStreakBonus=numMax(out.lastStreakBonus,b.lastStreakBonus);
+  out.owned=Object.assign({},out.owned||{},b.owned||{});
+  ['stats','starGot','tickets'].forEach(function(k){
+    const x=out[k]=Object.assign({},out[k]||{}),y=b[k]||{};
+    Object.keys(y).forEach(function(h){
+      const p1=x[h],q1=y[h];
+      if(typeof p1==='object'&&typeof q1==='object'){
+        const m=Object.assign({},p1);
+        Object.keys(q1).forEach(function(f){if(typeof q1[f]==='number')m[f]=numMax(m[f],q1[f]);else if(m[f]===undefined)m[f]=q1[f]});
+        x[h]=m;
+      }else{
+        x[h]=numMax(p1,q1);
+      }
+    });
+  });
+  out.gift=Object.assign({},out.gift||{},b.gift||{});
+  const gs=Object.assign({},(out.gift.steps)||{},((b.gift||{}).steps)||{});
+  out.gift.steps=gs;
+  out.gift.picked=!!(out.gift.picked||(b.gift||{}).picked);
+  out.gift.first=!!(out.gift.first||(b.gift||{}).first);
+  const lg=[].concat(Array.isArray(out.log)?out.log:[],Array.isArray(b.log)?b.log:[]);
+  const seen={},log=[];
+  lg.forEach(function(x){const k=JSON.stringify(x);if(!seen[k]){seen[k]=1;log.push(x)}});
+  out.log=log.slice(-40);
+  if(b.ev&&(!out.ev||(+b.ev.token||0)>(+out.ev.token||0)))out.ev=b.ev;
+  if(!out.claim&&b.claim)out.claim=b.claim;
+  return out;
+}
+/* 把云端快照合并进本地对象，返回新对象（不修改入参） */
+function mergeProgress(local,cloud){
+  const l=Object.assign({},local||{}),c=cloud||{},o=Object.assign({},l);
+  DATA_FIELDS.forEach(function(k){
+    const lv=l[k],cv=c[k];
+    if(cv===undefined)return;
+    if(MERGE_MAX.indexOf(k)>=0){o[k]=numMax(lv,cv);return}
+    if(k==='daily'){o[k]=mergeDailyMap(lv,cv);return}
+    if(k==='vocab'){o[k]=mergeVocabAll(lv,cv);return}
+    if(k==='heroAcct'){o[k]=mergeHeroAcctAll(lv,cv);return}
+    if(k==='practiceRewarded'){
+      const m=Object.assign({},lv||{});
+      Object.keys(cv||{}).forEach(function(x){m[x]=Math.max(+m[x]||0,+cv[x]||0)});
+      o[k]=m;return;
+    }
+    if(MERGE_UNION.indexOf(k)>=0){
+      const arr=[].concat(Array.isArray(lv)?lv:[],Array.isArray(cv)?cv:[]);
+      o[k]=arr.filter(function(x,i){return arr.indexOf(x)===i});
+      return;
+    }
+    if(k==='org'){
+      const m=Object.assign({},lv||{});
+      ['province','city','county','school'].forEach(function(x){if(!m[x]&&cv&&cv[x])m[x]=cv[x]});
+      o[k]=m;return;
+    }
+    if(k==='lastLogin'){
+      const lt=new Date(lv||0).getTime()||0,ct=new Date(cv||0).getTime()||0;
+      if(ct>lt){o[k]=cv;o.lastLoginBy=c.lastLoginBy||l.lastLoginBy||''}
+      return;
+    }
+    if(k==='createdAt'){o[k]=lv||cv;return}
+    if(lv===undefined||lv===null||lv===''){o[k]=cv;return}
+  });
+  return o;
+}
+function pickFields(obj){
+  const o={};DATA_FIELDS.forEach(function(k){o[k]=obj?obj[k]:undefined});return o;
 }
 /* 补齐某学生的云端学校 / 地区归属（学生换设备登录时用，避免覆盖教师同步的信息） */
 async function hydrateOrg(sid){
@@ -1278,7 +1431,7 @@ function badKey(k){return ['__proto__','constructor','prototype'].includes(Strin
 function $(s,r=document){return r.querySelector(s)}
 function fmtTime(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h>0?h+'小时'+m+'分':m+'分'+Math.floor(s%60)+'秒'}
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.remove('hidden');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.add('hidden'),2200)}
-function addPoints(n,why){state.points+=n;state.totalEarned+=n;toast('+'+n+' 积分 · '+why)}
+function addPoints(n,why){state.points+=n;state.totalEarned+=n;toast('+'+n+' 积分 · '+why);try{save()}catch(e){}}
 
 /* 每日推荐 3-4 篇：优先当天自动生成的新文章，不足部分用内置文章轮换补足 */
 function todayArticles(){
@@ -1404,7 +1557,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-13f · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-14a · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
@@ -3837,6 +3990,6 @@ render();
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261213f"></script>
+<script src="vocab-module.js?v=20261214a"></script>
 </body>
 </html>
