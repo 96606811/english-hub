@@ -1420,13 +1420,14 @@ function vLobbyHTML(){
 function vSelectHTML(){
   const v=vocab(),total=VERKEYS().length,c=vCleared();
   let h=vTitleHTML()+'<div class="vo-panel"><div class="vo-sub">▸ 选择作战关卡 · '+(pk&&pk.mode==='net'?'房间关卡 · 只能选自己已解锁的':'顺序解锁 · 只开放自己已解锁的')+'</div>';
-  h+='<div class="v-hint" style="margin-bottom:8px">🔒 每人只开放自己已解锁的关卡：<b>第一关永远开放</b>，其余关卡要上一关准确率 ≥80%；多设备房间需<b>全员都解锁本关</b>才能开赛，解锁与积分各记各自账号。</div>';
+  h+='<div class="v-hint" style="margin-bottom:8px">🔒 每人只开放自己已解锁的关卡：<b>第一关永远开放（课本词汇第一关全员开放）</b>，其余关卡要上一关准确率 ≥80%；多设备房间需<b>全员都解锁本关</b>才能开赛，解锁与积分各记各自账号。</div>';
   h+='<div class="v-jump" style="display:flex;gap:8px;margin-bottom:10px"><input class="v-input" id="vJump" type="number" min="1" placeholder="输入序号快速定位" style="flex:1"><button class="vo-btn ghost" data-vact="jump">定位</button></div>';
   h+='<div class="v-grid">';
   Object.keys(VD()).forEach(k=>{
     const u=VD()[k],b=v.best[k];
+    const pubOpen=(vVer==='book'&&vUnitIdx(k)===0);
     if(!vUnlocked(k))h+='<div class="v-card lk"><span class="rk" style="color:#9fb3d9">🔒</span><h4>'+u.en+'</h4><p>上一关准确率 ≥80% 即解锁（两人 PK 取更快者，双方 4 分钟内达标则都解锁）</p></div>';
-    else h+='<div class="v-card" data-vact="unit" data-u="'+k+'">'+(b?'<span class="rk">'+b+'</span>':'')+'<h4>'+u.en+'</h4><p>'+u.cn+' · '+u.words.length+' 题'+(vUnitAcc(v,k)?' · 最佳'+vUnitAcc(v,k)+'%':'')+'</p></div>';
+    else h+='<div class="v-card" data-vact="unit" data-u="'+k+'">'+(b?'<span class="rk">'+b+'</span>':'')+'<h4>'+u.en+'</h4><p>'+u.cn+' · '+u.words.length+' 题'+(vUnitAcc(v,k)?' · 最佳'+vUnitAcc(v,k)+'%':'')+(pubOpen?' · <b style="color:#8dff9a">全员开放</b>':'')+'</p></div>';
   });
   h+='</div><div style="margin-top:12px"><button class="vo-btn ghost" data-vact="backLobby">◀ 返回英雄大厅</button></div></div>';
   setTimeout(vkAutoWelcome,280);
