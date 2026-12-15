@@ -761,13 +761,14 @@ function save(){syncRoster();try{localStorage.setItem(KEY,JSON.stringify(state))
    用法：在下方 CLOUD.url / CLOUD.key 填入 Supabase 的 Project URL 与 anon public key。
    留空时功能关闭，平台保持原样（纯本地）。anon key 是公开只读/可写设计，仅用于班级教学，勿放敏感数据。 */
 const CLOUD={url:'https://strpngixbjziivgbttzc.supabase.co',key:'sb_publishable_m2pMJxkdHH5NE6g-oNwY3g_c6CSn1k-',table:'students'};
-let _cloudTimer=null,cloudState='off'; // off/on/syncing/error
+let _cloudTimer=null,cloudState='off',_cloudPullGuardSid=''; // off/on/syncing/error；_cloudPullGuardSid=登录拉取中，挂起本机推送
 function cloudReady(){return !!(CLOUD.url&&CLOUD.key)}
 /* 新版 sb_publishable_ 密钥只放 apikey 头；旧版 eyJ(JWT) 才额外带 Authorization:Bearer */
 function cloudHeaders(extra){const h={'apikey':CLOUD.key};if(CLOUD.key.indexOf('eyJ')===0)h['Authorization']='Bearer '+CLOUD.key;if(extra)for(const k in extra)h[k]=extra[k];return h}
 function cloudPush(){
   if(!cloudReady()||!state.identity)return;
   const sid=state.identity.sid;if(!sid||badKey(sid))return;
+  if(_cloudPullGuardSid===sid){clearTimeout(_cloudTimer);return} /* 登录拉取未完成时挂起，防止新设备把空数据推上去 */
   clearTimeout(_cloudTimer);
   _cloudTimer=setTimeout(()=>{
     const snap={identity:state.identity,updated_at:new Date().toISOString()};
@@ -789,6 +790,7 @@ function cloudPush(){
 function cloudPushNow(){
   if(!cloudReady()||!state.identity)return false;
   const sid=state.identity.sid;if(!sid||badKey(sid))return false;
+  if(_cloudPullGuardSid===sid){clearTimeout(_cloudTimer);_cloudTimer=null;return false}
   clearTimeout(_cloudTimer);_cloudTimer=null;
   try{
     const snap={identity:state.identity,updated_at:new Date().toISOString()};
@@ -866,7 +868,8 @@ async function cloudPull(){
     rows.forEach(r=>{
       const sid=r.sid;if(!sid||badKey(sid)||sid.indexOf('pkroom_')===0)return; /* PK 房间不是学生 */
       const d=r.data||{},cur=state.roster[sid]||{};
-      DATA_FIELDS.forEach(k=>{if(d[k]!==undefined)cur[k]=d[k]});
+      const mg=mergeProgress(cur,d);
+      DATA_FIELDS.forEach(k=>{if(mg[k]!==undefined)cur[k]=mg[k]});
       cur.identity=d.identity||{name:r.name||'',sid:sid};
       cur.lastActive=r.updated_at||cur.lastActive;
       state.roster[sid]=cur;n++;
@@ -903,6 +906,7 @@ async function cloudPullMe(sid,forceAdopt){
       if(state.identity&&state.identity.sid===sid)state.identity=cur.identity;
       try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
       _myPullAt=Date.now();
+      if(_cloudPullGuardSid===sid)_cloudPullGuardSid='';
       cloudPush();          /* 把合并结果写回云端，两端收敛到同一份数据 */
       render();toast('☁ 已合并同步闯关 / 积分进度（手机 · 电脑通用）');return true;
     }
@@ -1018,6 +1022,13 @@ function mergeProgress(local,cloud){
       const lt=new Date(lv||0).getTime()||0,ct=new Date(cv||0).getTime()||0;
       if(ct>lt){o[k]=cv;o.lastLoginBy=c.lastLoginBy||l.lastLoginBy||''}
       return;
+    }
+    if(k==='perfect'){o[k]=!!(lv||cv);return} /* 任一设备全对过即保留，不能被本机的 false 冲掉 */
+    if(k==='lastCheckDate'){const a=String(lv||''),b=String(cv||'');o[k]=a>b?lv:(b?cv:lv);return} /* 打卡日期取较新 */
+    if(k==='practiceByType'){ /* 分类练习数逐题型取大，不能整份覆盖 */
+      const m=Object.assign({},lv||{});
+      Object.keys(cv||{}).forEach(function(x){m[x]=numMax(m[x],cv[x])});
+      o[k]=m;return;
     }
     if(k==='createdAt'){o[k]=lv||cv;return}
     if(lv===undefined||lv===null||lv===''){o[k]=cv;return}
@@ -1576,7 +1587,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-14d · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-14f · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
@@ -2551,6 +2562,7 @@ function studentLoginById(rawSid,classId,optName){
     ORG.members[sid]=Object.assign({},{name:name,cid:cid0,at:Date.now(),by:'学生自助'});
     saveOrg();
   }
+  const hadLocal=!!state.roster[sid]; /* 新设备本机无该生：拉取失败时绝不能把空数据推上去 */
   switchStudent(name,sid,classId);r=state.roster[sid];
   /* 学号 21 / 22 / 25 开头：登录即按学号前缀锁定班级 */
   const pcid=autoClassIdBySid(sid);
@@ -2559,7 +2571,15 @@ function studentLoginById(rawSid,classId,optName){
   /* 换设备首登：把云端已登记的学校 / 地区归属拉回来，避免下次上报把它清空 */
   if(cloudReady()&&(!state.org||!(state.org.school||state.org.county||state.org.city||state.org.province)))setTimeout(function(){hydrateOrg(sid)},300);
   markStudentLogin(sid,'学生本人');
-  if(cloudReady())setTimeout(function(){cloudPullMe(sid,true).then(ok=>{if(!ok&&cloudReady())cloudPush()})},260);
+  if(cloudReady()){
+    clearTimeout(_cloudTimer);_cloudPullGuardSid=sid; /* 拉取完成前挂起全部本机推送 */
+    setTimeout(function(){
+      cloudPullMe(sid,true).then(function(ok){
+        _cloudPullGuardSid='';
+        if(!ok&&cloudReady()&&hadLocal)cloudPush(); /* 仅本机本来就有进度时才补推 */
+      });
+    },260);
+  }
   toast('学生登录成功'+(upgraded?('（旧学号已升级为 '+sid+'）'):(isNew?'（新学号已用学号作为姓名）':'')));
   return true;
 }
@@ -3396,16 +3416,17 @@ function openStudentDetail(sid){
   const grp=vocabSetList().map(st=>{
     const list=secs.filter(x=>x.setK===st.k);
     const done=list.filter(x=>teacherSectorAcc(s,x.k)>=80).length;
-    return '<div style="margin-top:9px"><div class="hint" style="margin-bottom:4px"><b>'+st.ic+' '+st.n+'</b> · 已通关 '+done+'/'+list.length+'</div><div class="row" style="flex-wrap:wrap;gap:6px">'+list.map(sc=>{
+    return '<div style="margin-top:9px"><div class="hint" style="margin-bottom:4px"><b>'+st.ic+' '+st.n+'</b> · 已通关 '+done+'/'+list.length+'</div><div class="row" style="flex-wrap:wrap;gap:6px">'+list.map((sc,idx)=>{
       const acc=teacherSectorAcc(s,sc.k);
-      return '<button class="btn ghost sm" data-lv="vocab" data-lv-id="'+esc(sc.k)+'" data-lv-sid="'+esc(id.sid||'')+'">'+(sc.no?esc(sc.no)+' ':'')+(acc>=80?'✅':'🔒')+' '+acc+'%</button>';
+      const pubOpen=(st.k==='book'&&idx===0); // 课本第一关全员解锁，展示为 🔓 但成绩仍按真实准确率
+      return '<button class="btn ghost sm" data-lv="vocab" data-lv-id="'+esc(sc.k)+'" data-lv-sid="'+esc(id.sid||'')+'">'+(sc.no?esc(sc.no)+' ':'')+(acc>=80?'✅':(pubOpen?'🔓':'🔒'))+' '+acc+'%'+(pubOpen&&acc<80?'（全员开放）':'')+'</button>';
     }).join('')+'</div></div>';
   }).join('');
   h+='<div class="card"><div class="section-title">🕹 词汇关卡 <span class="tag">'+secs.length+' 个区域 · 点击看词表与进度</span></div>'+grp+'</div>';
   const vsetRows=vocabSetList().map(st=>{
     const list=secs.filter(x=>x.setK===st.k),done=list.filter(x=>teacherSectorAcc(s,x.k)>=80).length;
     const vv=(s.vocab&&s.vocab[st.k])||{},md=vv.medals||{};
-    return '<tr><td>'+st.ic+' '+st.n+'</td><td>'+done+' / '+list.length+'</td><td>'+Math.round(vv.merit||0)+'</td><td>S'+((md.S||0))+' · A'+((md.A||0))+' · B'+((md.B||0))+' · C'+((md.C||0))+'</td></tr>';
+    return '<tr><td>'+st.ic+' '+st.n+(st.k==='book'?' <span class="hint" style="font-size:11px">· 第一关全员开放</span>':'')+'</td><td>'+done+' / '+list.length+'</td><td>'+Math.round(vv.merit||0)+'</td><td>S'+((md.S||0))+' · A'+((md.A||0))+' · B'+((md.B||0))+' · C'+((md.C||0))+'</td></tr>';
   }).join('');
   h+='<div class="card"><div class="section-title">🎯 三版本词汇进度</div><table class="sum-table"><tr><th>词库</th><th>已通关</th><th>战功</th><th>勋章</th></tr>'+vsetRows+'</table></div>';
   const dayList=days.slice(0,8).map(k=>{
@@ -4009,6 +4030,6 @@ render();
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261214d"></script>
+<script src="vocab-module.js?v=20261214f"></script>
 </body>
 </html>
