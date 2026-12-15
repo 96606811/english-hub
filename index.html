@@ -729,19 +729,20 @@ function vocabAgg(sv){ // 词汇三版本聚合（基础/进阶/课本，兼容�
 function vocabUnlockHTML(best){
   best=best||{};
   const groups=[['基础',typeof UNITS!=='undefined'?UNITS:null],['进阶',typeof UNITS_ADV!=='undefined'?UNITS_ADV:null],['课本',typeof UNITS_BOOK!=='undefined'?UNITS_BOOK:null]];
-  const cells=[],stat=[];let order=0,last=0,total=0;
+  const cells=[],stat=[];let order=0,last=0,total=0,openTotal=0;
   groups.forEach(function(g){
     const U=g[1];if(!U)return;
     let unlocked=0,n=0;
-    Object.keys(U).forEach(function(k){
+    Object.keys(U).forEach(function(k,idx){
       n++;total++;order++;
       const label=(U[k]&&U[k].cn)||k;
-      if(best[k]){unlocked++;last=order;cells.push('<span class="badge g" style="font-size:10px">✓ '+esc(label)+'</span>')};
+      const publicOpen=(g[0]==='课本'&&idx===0); // 课本第一关全员解锁，不写进 best，故不连锁解锁第二关
+      if(best[k]||publicOpen){unlocked++;openTotal++;last=order;cells.push('<span class="badge g" style="font-size:10px">✓ '+esc(label)+(publicOpen&&!best[k]?'（全员开放）':'')+'</span>')};
     });
     stat.push(g[0]+' '+unlocked+'/'+n);
   });
   const list=cells.length?cells.join(' '):'暂无已解锁关卡';
-  return '<div class="hint" style="margin-top:6px">词汇闯关：<b>已解锁到第 '+last+' 关</b>（'+stat.join(' · ')+'；共 '+total+' 关，未解锁 '+(total-Object.keys(best).filter(function(k){return !!best[k]}).length)+' 关，准确率 ≥80% 视为解锁）</div>'
+  return '<div class="hint" style="margin-top:6px">词汇闯关：<b>已解锁到第 '+last+' 关</b>（'+stat.join(' · ')+'；共 '+total+' 关，未解锁 '+(total-openTotal)+' 关，课本第一关全员开放，其余关卡准确率 ≥80% 视为解锁）</div>'
     +'<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">'+list+'</div>';
 }
 function vocabTotal(){let n=0;if(typeof UNITS!=='undefined')n+=Object.keys(UNITS).length;if(typeof UNITS_ADV!=='undefined')n+=Object.keys(UNITS_ADV).length;if(typeof UNITS_BOOK!=='undefined')n+=Object.keys(UNITS_BOOK).length;return n}
@@ -1575,7 +1576,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-14c · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-14d · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
@@ -4008,6 +4009,6 @@ render();
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261214c"></script>
+<script src="vocab-module.js?v=20261214d"></script>
 </body>
 </html>
