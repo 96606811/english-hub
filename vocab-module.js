@@ -2036,25 +2036,12 @@ function vPaint(){
   const hud=$("#vhud"),pl=$("#vplay");if(hud)hud.innerHTML=vHudHTML();if(pl)pl.innerHTML=vMode==="match"?vMatchHTML():vAudioHTML();
   if(vs)vs._waveNew=false;
 }
-/* 防作弊：同一单词累计答错 2 次，追加 1 个「复习单词」（已答过的词重新出现，必须再答对才算完成）。
-   实现要点：total 与 done 必须同步 +1，且被追加的词要先从 doneIds 里撤掉——
-   旧版是随机挑一个词塞进队列并 total++，但该词往往已在队列/已答过，永远答不了第二次，
-   于是 done 追不上 total，本轮卡死到 5 分钟超时，面板上还留下点不动的「已消灭」格。 */
+/* v20261215a：同一关同一单词累计答错 2 次 → 不再追加复习词，只做时间攻防与语音提示 */
 function vPenaltyWord(word,simI){
   if(!vs||!word)return;
   vs.wordMiss=vs.wordMiss||{};
   const n=(vs.wordMiss[word]||0)+1;vs.wordMiss[word]=n;
-  if(n%2!==0)return;
-  vWrong2TimeCut(simI);   /* v20261213c：同一关同一单词错 2 次 → 自己 −5 秒 */
-  const all=VD()[vUnit].words;
-  const pool=all.filter(w=>vs.doneIds[w[0]]);
-  const slot=(typeof simI==='number'?simI:-1);
-  if(!pool.length){vToast('同一单词错 2 次；本关还没有可复习的词，先继续答题',slot);return}
-  let extra=pool.filter(w=>w[0]===word)[0];
-  if(!extra)extra=pool[Math.floor(Math.random()*pool.length)];
-  delete vs.doneIds[extra[0]];      /* 撤掉完成标记：这个词要重新点一次 */
-  vs.queue.push(extra);vs.total++;
-  vToast('同一单词错 2 次，追加 1 个复习单词：'+extra[0],slot);
+  if(n%2===0)vWrong2TimeCut(simI);
 }
 /* 同屏多人：提示写进各自玩家卡片底部，不再用一个全局 toast 互相刷掉 */
 function vToast(msg,simI){
@@ -2579,10 +2566,10 @@ function pkApplyTimeWarp(){
   vs.tBonus=(my.plus||0)-minus;
 }
 /* v20261213c 连击攻防：任一玩家连续答对 45 个 → 自己剩余 +20 秒、其他玩家各 −20 秒（达到即触发，可多次）；
-   同一关同一单词连错两次 → 该玩家自己 −5 秒。旧的「大招时间扭转」已作废；连击中断后重新累计。 */
+   同一关同一单词连错两次 → 该玩家 −2 秒、其他玩家各 +2 秒（不再追加复习词）。旧的「大招时间扭转」已作废；连击中断后重新累计。 */
 const COMBO_CUT_AT=45;
 const COMBO_CUT_MS=20000;
-const WRONG2_CUT_MS=5000;  /* v20261213c：同一关同一单词连错两次，己方时间 −5 秒 */
+const WRONG2_CUT_MS=2000;  /* v20261215a：同一关同一单词连错两次，己方 −2 秒、其他玩家各 +2 秒，不再追加复习词 */
 function vComboTimeCut(simI){
   const idx=(isLocalSim()&&Number.isInteger(simI)&&simI>=0)?simI:vsSlot(vs);
   const self=isLocalSim()?vsList[idx]:vs;
@@ -2607,27 +2594,34 @@ function vComboTimeCut(simI){
   vToast('⚡ 连击 45！自己剩余 +20 秒，其他玩家各 −20 秒',simI);
   return true;
 }
-/* v20261213c：同一关同一单词连错两次 → 该玩家自己剩余时间 −5 秒（可多次触发）。
-   触发点与「错两次追加复习词」一致（vPenaltyWord 的 n%2===0）；只改时间不改统计。 */
+/* v20261215a：同一关同一单词连错两次 → 该玩家 −2 秒、其他玩家各 +2 秒（可多次触发）。
+   只改时间不改统计，不再追加复习词；同时中文语音播报（强制播放，避免被自动播放策略吞掉）。 */
 function vWrong2TimeCut(simI){
   if(!vs||vs.ended)return false;
   const idx=(isLocalSim()&&Number.isInteger(simI)&&simI>=0)?simI:vsSlot(vs);
+  const alone=isLocalSim()?(!vsList||vsList.length<2):(!pk||pk.mode!=='net');
   if(isLocalSim()){
     const self=vsList[idx];if(!self||self.ended)return false;
-    self.tBonus=(self.tBonus||0)-WRONG2_CUT_MS;
-    const el=$("#vhud-"+idx);if(el)el.innerHTML=vSimHudHTML(idx);
+    self.tBonus=(self.tBonus||0)-WRONG2_CUT_MS;               /* 己方 −2 秒 */
+    if(vsList.length>1)vsList.forEach(function(o,i){if(i!==idx&&o&&!o.ended)o.tBonus=(o.tBonus||0)+WRONG2_CUT_MS}); /* 其他玩家各 +2 秒 */
+    vsList.forEach(function(o,i){const el=$("#vhud-"+i);if(el)el.innerHTML=vSimHudHTML(i)});
   }else if(pk&&pk.mode==='net'&&pk.room){
     const slot=pk.mySlot||0;
-    pkRoomPatchAll(function(room){const p=room.players[slot];if(p)p.plus=(p.plus||0)-WRONG2_CUT_MS}).catch(function(){});
+    pkRoomPatchAll(function(room){
+      const me=room.players[slot];if(me)me.plus=(me.plus||0)-WRONG2_CUT_MS;
+      (room.players||[]).forEach(function(p,i){if(i!==slot&&p)p.plus=(p.plus||0)+WRONG2_CUT_MS});
+    }).catch(function(){});
     pkApplyTimeWarp();
     const el=$("#vhud");if(el)el.innerHTML=vHudHTML();
   }else{
-    vs.tBonus=(vs.tBonus||0)-WRONG2_CUT_MS;
+    vs.tBonus=(vs.tBonus||0)-WRONG2_CUT_MS;                   /* 单人只有自己 */
     const el=$("#vhud");if(el)el.innerHTML=vHudHTML();
   }
-  vDuelFx(idx,'timecut',5);
-  vFxBanner(vFxLayer(simI),'自己 −5s','同词错 2 次','miss');
-  vToast('⚠ 同一单词错 2 次，自己剩余 −5 秒',simI);
+  const line=alone?'你已经连续两次错误，时间扣2秒':'你已经连续两次错误，时间扣2秒，其他玩家各加2秒';
+  try{vkSpeak(line,{force:true})}catch(e){}
+  vDuelFx(idx,'timecut',2);
+  vFxBanner(vFxLayer(simI),'自己 −2s'+(alone?'':' · 对手 +2s'),'同词错 2 次','miss');
+  vToast('⚠ 同一单词错 2 次，自己剩余 −2 秒'+(alone?'':'，其他玩家各 +2 秒'),simI);
   return true;
 }
 /* 首次配对失误：每局 1 次护盾，免扣 HP（失误仍计入，不影响准确率） */
@@ -2949,7 +2943,7 @@ function openRocketModal(){
     '<div class="vk-rule-sec"><h4>实战效果</h4>'+
       '<p>被动 / 一技能 / 二技能：对口题型答对额外 <b>+'+sk.coin+'</b> 战功（单局上限 '+HERO_SKILL_CAP+'）；每局 1 次护盾可挡一次 −15 HP（仍记失误）。</p>'+
       '<p>连击奖励：<b style="color:#ffd76a">连续答对 45 个：自己剩余 +20 秒、其他玩家各 −20 秒</b>（达到即触发、可多次；屏幕上方战况区同步播放攻击 / 防御动画）。</p>'+
-      '<p style="color:#ffb0a5">失误惩罚：同一关同一单词连错两次，<b>该玩家自己剩余 −5 秒</b>（与追加复习词同时触发，可多次）。</p>'+
+      '<p style="color:#ffb0a5">失误惩罚：同一关同一单词连错两次，<b>该玩家剩余 −2 秒、其他玩家各 +2 秒</b>（不再追加复习词；同时语音提示，可多次触发）。</p>'+
       '<p style="color:#ffb0a5">火箭 / 技能<b>只影响战功、护盾与连击时间攻防</b>，不改命中、失误、准确率、排名和解锁；旧版大招 / 时间扭转已作废。</p></div>'+
     '<button class="btn ghost" id="rkClose" style="width:100%;margin-top:10px">返回对战</button></div></div>';
   m.classList.remove('hidden');
