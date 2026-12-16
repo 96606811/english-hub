@@ -957,7 +957,17 @@ function mergeVocabAll(a,b){
     x.medals=x.medals||{S:0,A:0,B:0,C:0};
     Object.keys(y.medals||{}).forEach(function(k){x.medals[k]=numMax(x.medals[k],y.medals[k])});
     x.finale=!!(x.finale||y.finale);
+    x.clr=x.clr||{};
+    Object.keys(y.clr||{}).forEach(function(d){const a1=Array.isArray(x.clr[d])?x.clr[d]:[],a2=Array.isArray(y.clr[d])?y.clr[d]:[],u={};a1.concat(a2).forEach(function(t){u[t]=1});x.clr[d]=Object.keys(u)});
   });
+  if(b&&b.rw&&typeof b.rw==='object'){
+    out.rw=out.rw||{};
+    ['w','m'].forEach(function(t){
+      const m=Object.assign({},(out.rw&&out.rw[t])||{});
+      Object.keys((b.rw&&b.rw[t])||{}).forEach(function(k){m[k]=1});
+      out.rw[t]=m;
+    });
+  }
   return out;
 }
 function mergeHeroAcctAll(a,b){
@@ -1587,7 +1597,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-14f · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-16a · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
@@ -2176,7 +2186,7 @@ function viewPoints(){
   h+='<div class="card"><div class="section-title">🎁 积分兑换 <span class="tag">'+state.points+' 可用</span></div>';
   REWARDS.forEach(r=>{const done=state.redeemed.includes(r.id);h+='<div class="reward">'+rewardAvaHTML(r,done,'sm')+'<div class="reward-info"><div class="reward-nm">'+r.n+'</div><div class="reward-desc">'+r.d+'</div></div><button class="btn sm '+(done?'ghost':'primary')+'" data-redeem="'+r.id+'" '+(done?'disabled':'')+'>'+(done?'已兑换':r.cost+'⭐')+'</button></div>'});
   h+='</div>';
-  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡一篇文章：<b>+5</b><br>• 完成今日全部打卡：<b>+10</b><br>• 练习 ≥80% 首次通过：<b>+10</b>（未达 80% 打回重做、不计奖励）<br>• 练习满分：额外 <b>+5</b>（随首次通过发放）<br>• 解锁勋章：按勋章标注积分<br>• 兑换奖励会扣除相应积分</div></div>';
+  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡一篇文章：<b>+5</b><br>• 完成今日全部打卡：<b>+10</b><br>• 练习 ≥80% 首次通过：<b>+10</b>（未达 80% 打回重做、不计奖励）<br>• 练习满分：额外 <b>+5</b>（随首次通过发放）<br>• 词汇闯关：一周（周一~周日）通过不同关卡满 <b>5</b> 关额外 <b>+20</b>（每周一次）；一个月通过不同关卡满 <b>35</b> 关额外 <b>+150</b>（每月一次）<br>• 解锁勋章：按勋章标注积分<br>• 兑换奖励会扣除相应积分</div></div>';
   if(state.redeemed.length)h+='<div class="card"><div class="section-title">🧾 兑换记录</div>'+state.redeemed.map(id=>{const r=REWARDS.find(x=>x.id===id);return '<div class="row" style="padding:5px 0">'+rewardAvaHTML(r,true,'sm')+'<div style="font-size:12px;font-weight:700">'+r.n+'</div><span class="muted" style="font-size:11px;margin-left:auto">'+r.cost+'⭐</span></div>'}).join('')+'</div>';
   return h;
 }
@@ -4030,6 +4040,6 @@ render();
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261214f"></script>
+<script src="vocab-module.js?v=20261216a"></script>
 </body>
 </html>
