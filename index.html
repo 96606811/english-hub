@@ -1607,7 +1607,7 @@ function dailyBundlePassed(k){
 }
 function checkDailyBundleBonus(k){
   k=k||today();const d=day(k);if(d.bonus||!dailyBundlePassed(k))return false;
-  d.bonus=true;addPoints(10,'课程与练习全部完成');return true;
+  d.bonus=true;addPoints(50,'课程与练习全部完成');return true;
 }
 function qFailsOf(aid,qk){const d=state.daily[today()];const m=d&&d.practiceQFails&&d.practiceQFails[aid];return (m&&m[qk])||0}
 function practiceSwappedTo(id){const d=state.daily[today()];return (d&&d.practiceSwap&&d.practiceSwap[id])||null}
@@ -1705,7 +1705,7 @@ function viewCheckin(){
     const el=readElapsed(a.id),minOK=el>READ_MIN_SEC;
     h+='<div class="article-card"><div class="article-top"><div style="flex:1"><div class="article-title">'+esc(a.title)+'</div><div class="article-meta"><span class="badge">'+a.topic+'</span><span>🌙 '+a.source+'</span><span>📄 '+a.words+' 词</span><span>⏱ 约 '+Math.max(1,Math.round(a.words/180))+' 分钟</span>'+(el?'<span class="badge '+(minOK?'g':'o')+'">已读 '+fmtDur(el)+' / 需超 '+fmtDur(READ_MIN_SEC)+'</span>':'')+'</div></div>'+(done?'<span class="badge g">已打卡</span>':'<span class="badge o">'+'★'.repeat(a.level)+'</span>')+'</div><div class="article-actions"><button class="btn ghost sm" data-act="read" data-id="'+a.id+'">📖 阅读文章</button><button class="btn primary sm" data-act="check" data-id="'+a.id+'" '+(done?'disabled':'')+'>'+(done?'✓ 已完成':'阅读后打卡')+'</button></div></div>';
   });
-  h+='<div class="card hint">💡 打开文章后需<b>向下阅读到末尾</b>，且<b>累计阅读时间超过 4 分钟（240 秒）</b>，打卡按钮才会解锁；计时仅在文章打开、页面可见时进行，关闭后保留当日已读时长。课程文章全部打卡 <b>且</b> 今日专属练习全部 ≥80% 过关，才额外奖励 <b>+10 积分</b>。</div>';
+  h+='<div class="card hint">💡 打开文章后需<b>向下阅读到末尾</b>，且<b>累计阅读时间超过 4 分钟（240 秒）</b>，打卡按钮才会解锁；计时仅在文章打开、页面可见时进行，关闭后保留当日已读时长。课程文章全部打卡 <b>且</b> 今日专属练习全部 ≥80% 过关，才额外奖励 <b>+50 积分</b>。</div>';
   return h;
 }
 
@@ -2261,7 +2261,7 @@ function viewPoints(){
   h+='<div class="card"><div class="section-title">🎁 积分兑换 <span class="tag">'+state.points+' 可用</span></div>';
   REWARDS.forEach(r=>{const n=r.card?cardAvailable(r.id):(state.redeemed.includes(r.id)?1:0);h+='<div class="reward">'+rewardAvaHTML(r,n>0,'sm')+'<div class="reward-info"><div class="reward-nm">'+r.n+'</div><div class="reward-desc">'+r.d+'</div></div><button class="btn sm '+(n>0?'ghost':'primary')+'" data-redeem="'+r.id+'">'+(r.card?(n>0?'持有 '+n+' 张 · 再兑换':'兑换 '+r.cost+'⭐'):(n>0?'已兑换':r.cost+'⭐'))+'</button>'+(r.card&&n>0?'<button class="btn ghost sm" data-carduse="'+r.id+'">申请使用</button>':'')+'</div>'});
   h+='</div>';
-  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡一篇文章：<b>+5</b><br>• 课程文章全部打卡且今日专属练习全部 ≥80% 过关：<b>+10</b>（两项缺一不可）<br>• 练习 ≥80% 首次通过：<b>+10</b>（未达 80% 打回重做、不计奖励）<br>• 练习满分：额外 <b>+5</b>（随首次通过发放）<br>• 词汇闯关每达标通过一关：<b>+20</b><br>• 自然周（周一~周日）过 <b>5</b> 个不同关卡：<b>+50</b>；第 <b>6</b> 关起，当周每再过一个不同关卡再 <b>+20</b><br>• 基础或进阶<b>整个词库全部通关</b>：每个词库额外 <b>+200</b><br>• 同一自然月内完成基础或进阶整个词库：每个词库额外 <b>+500</b><br>• 180 天内完成基础与进阶两个词库：再额外 <b>+1000</b><br>• 解锁勋章：按勋章标注积分<br>• 卡片可重复兑换，申请后由教师核销并记录日期与备注</div></div>';
+  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡一篇文章：<b>+5</b><br>• 课程文章全部打卡且今日专属练习全部 ≥80% 过关：<b>+50</b>（两项缺一不可）<br>• 练习 ≥80% 首次通过：<b>+10</b>（未达 80% 打回重做、不计奖励）<br>• 练习满分：额外 <b>+5</b>（随首次通过发放）<br>• 词汇闯关每达标通过一关：<b>+20</b><br>• 自然周（周一~周日）过 <b>5</b> 个不同关卡：<b>+50</b>；第 <b>6</b> 关起，当周每再过一个不同关卡再 <b>+20</b><br>• 基础或进阶<b>整个词库全部通关</b>：每个词库额外 <b>+200</b><br>• 同一自然月内完成基础或进阶整个词库：每个词库额外 <b>+500</b><br>• 180 天内完成基础与进阶两个词库：再额外 <b>+1000</b><br>• 解锁勋章：按勋章标注积分<br>• 卡片可重复兑换，申请后由教师核销并记录日期与备注</div></div>';
   const pending=cardLogOf(state).filter(e=>e.type==='request');
   if(pending.length)h+='<div class="card"><div class="section-title">⏳ 待教师核销</div>'+cardLogHTML({cardLog:pending})+'</div>';
   if(cardLogOf(state).length)h+='<div class="card"><div class="section-title">🎫 我的卡片与核销记录</div>'+cardLogHTML(state)+'</div>';
@@ -4126,6 +4126,6 @@ render();
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261218e"></script>
+<script src="vocab-module.js?v=20261218f"></script>
 </body>
 </html>
