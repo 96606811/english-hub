@@ -853,99 +853,61 @@ function addPointsToSid(sid,n,why){
   return r.points;
 }
 /* 把一局的准确率/用时写进指定账号：最佳准确率 + 评级奖牌 */
-/* ---------- 词汇闯关周/月额外奖励（v20261216a）----------
- * 规则：自然周（周一~周日）内通过（达标 ≥80%）不同关卡满 5 关 → 额外 +20 分，每周一次；
- *       自然月（1 日~月末）内通过不同关卡满 35 关 → 额外 +150 分，每月一次。
- * 数据：每个词库版本对象 v.clr = { 'YYYY-MM-DD': ['basic:sec1', ...] } 记录日期通过的不同关卡；
- *       vocab 根 rw = { w:{周一起始日:1}, m:{'YYYY-MM':1} } 记录已发奖励，随 vocab 字段跨设备同步合并。 */
-const VC_WEEK_NEED=5, VC_WEEK_BONUS=20, VC_MONTH_NEED=35, VC_MONTH_BONUS=150;
-function vAsDate(d){
-  if(!d)return new Date();
-  if(d instanceof Date)return new Date(d.getTime());
-  const p=String(d).split('-');
-  return new Date(+p[0],(+p[1]||1)-1,+(p[2]||1));
-}
+/* ---------- 词汇积分：过一关+20；自然周5关+50，第6关起每周关再+20；整库里程碑 ---------- */
+const VC_WEEK_NEED=5,VC_WEEK_BONUS=50,VC_WEEK_MORE=20,VC_PASS=20;
+const VC_SET_BONUS=200,VC_MONTH_BONUS=500,VC_BOTH_DAYS=180,VC_BOTH_BONUS=1000;
+function vAsDate(d){if(!d)return new Date();if(d instanceof Date)return new Date(d.getTime());const p=String(d).split('-');return new Date(+p[0],(+p[1]||1)-1,+(p[2]||1))}
 function vDateKey(d){const x=vAsDate(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}
-function vWeekKey(d){const b=vAsDate(d);const x=new Date(b.getFullYear(),b.getMonth(),b.getDate());const dow=(x.getDay()+6)%7;x.setDate(x.getDate()-dow);return vDateKey(x)}
-function vWeekEndKey(wk){const p=String(wk).split('-').map(Number);const x=new Date(p[0],p[1]-1,p[2]);x.setDate(x.getDate()+6);return vDateKey(x)}
+function vWeekKey(d){const b=vAsDate(d),x=new Date(b.getFullYear(),b.getMonth(),b.getDate()),dow=(x.getDay()+6)%7;x.setDate(x.getDate()-dow);return vDateKey(x)}
+function vWeekEndKey(wk){const p=String(wk).split('-').map(Number),x=new Date(p[0],p[1]-1,p[2]);x.setDate(x.getDate()+6);return vDateKey(x)}
 function vMonthKey(d){const x=vAsDate(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')}
 function vDocRoot(sid){
   if(!sid)return null;
   if(state.identity&&state.identity.sid===sid){vocab();if(!state.vocab)state.vocab={};return state.vocab}
-  const r=state.roster&&state.roster[sid];if(!r)return null;
-  if(!r.vocab)r.vocab={};
-  const sv=r.vocab;
-  if(!sv.basic)sv.basic=vBlankBook();if(!sv.adv)sv.adv=vBlankBook();if(!sv.book)sv.book=vBlankBook();
-  return sv;
+  const r=state.roster&&state.roster[sid];if(!r)return null;if(!r.vocab)r.vocab={};
+  const sv=r.vocab;if(!sv.basic)sv.basic=vBlankBook();if(!sv.adv)sv.adv=vBlankBook();if(!sv.book)sv.book=vBlankBook();return sv;
 }
 function vEnsureRoot(root){
-  if(!root)return null;
-  if(!root.rw||typeof root.rw!=='object')root.rw={};
+  if(!root)return null;if(!root.rw||typeof root.rw!=='object')root.rw={};
   if(!root.rw.w||typeof root.rw.w!=='object')root.rw.w={};
-  if(!root.rw.m||typeof root.rw.m!=='object')root.rw.m={};
-  return root;
+  if(!root.rw.done||typeof root.rw.done!=='object')root.rw.done={};
+  if(!root.rw.got||typeof root.rw.got!=='object')root.rw.got={};
+  root.rw.p=+root.rw.p||0;root.rw.b=+root.rw.b||0;return root;
 }
-function vClrCount(root,fromDate,toDate,monthKey){
-  const seen={};
-  ['basic','adv','book'].forEach(function(vn){
-    const o=root&&root[vn];if(!o||!o.clr)return;
-    Object.keys(o.clr).forEach(function(d){
-      const okDate=monthKey?(d.slice(0,7)===monthKey):(d>=fromDate&&d<=toDate);
-      if(!okDate)return;
-      const arr=o.clr[d];if(!Array.isArray(arr))return;
-      arr.forEach(function(t){seen[vn+'|'+t]=1});
-    });
-  });
-  return Object.keys(seen).length;
+function vClrCount(root,fromDate,toDate){
+  const seen={};['basic','adv','book'].forEach(function(vn){const o=root&&root[vn];if(!o||!o.clr)return;Object.keys(o.clr).forEach(function(d){if(d<fromDate||d>toDate)return;const arr=o.clr[d];if(Array.isArray(arr))arr.forEach(function(t){seen[vn+'|'+t]=1})})});return Object.keys(seen).length;
+}
+function vBonus(root,sid,n,why){
+  if(!root||!sid||!n)return;vEnsureRoot(root);root.rw.p+=n;root.rw.b+=n;addPointsToSid(sid,n,why);
 }
 function vClrAward(root,sid){
-  if(!root||!sid)return [];
-  vEnsureRoot(root);
-  const now=new Date(),wk=vWeekKey(now),wend=vWeekEndKey(wk),mk=vMonthKey(now);
-  const got=[];
-  if(!root.rw.w[wk]&&vClrCount(root,wk,wend,null)>=VC_WEEK_NEED){
-    root.rw.w[wk]=1;
-    addPointsToSid(sid,VC_WEEK_BONUS,'一周词汇闯关过'+VC_WEEK_NEED+'关额外奖励');
-    got.push('week');
-  }
-  if(!root.rw.m[mk]&&vClrCount(root,null,null,mk)>=VC_MONTH_NEED){
-    root.rw.m[mk]=1;
-    addPointsToSid(sid,VC_MONTH_BONUS,'一个月词汇闯关过'+VC_MONTH_NEED+'关额外奖励');
-    got.push('month');
-  }
-  if(got.length){
-    const self=!!(state.identity&&state.identity.sid===sid);
-    if(self){
-      if(got.indexOf('week')>=0)toast('🎉 本周词汇闯关已过 '+VC_WEEK_NEED+' 关，额外 +'+VC_WEEK_BONUS+' 积分！');
-      if(got.indexOf('month')>=0)toast('🏆 本月词汇闯关已过 '+VC_MONTH_NEED+' 关，额外 +'+VC_MONTH_BONUS+' 积分！');
-    }
-  }
-  return got;
+  if(!root||!sid)return;vEnsureRoot(root);const wk=vWeekKey(),cnt=vClrCount(root,wk,vWeekEndKey(wk));
+  if(cnt>=VC_WEEK_NEED){const total=VC_WEEK_BONUS+Math.max(0,cnt-VC_WEEK_NEED)*VC_WEEK_MORE,old=root.rw.w[wk],paid=old&&typeof old==='object'?(+old.paid||0):(+old?VC_WEEK_BONUS:0),delta=total-paid;root.rw.w[wk]={paid:total,count:cnt};if(delta>0)vBonus(root,sid,delta,'自然周第'+cnt+'关额外奖励')}
+}
+function vMilestoneAward(root,sid){
+  if(!root||!sid)return;vEnsureRoot(root);const today=vDateKey();
+  ['basic','adv'].forEach(function(vn){
+    const v=root[vn],keys=VERKEYS();if(!v||!keys.length||vClearedIn(v)<keys.length)return;
+    if(!root.rw.done[vn])root.rw.done[vn]={at:today};
+    if(!root.rw.got[vn]){root.rw.got[vn]=1;vBonus(root,sid,VC_SET_BONUS,VSETS[vn].n+'整库通关奖励')}
+  });
+  const a=root.rw.done.basic&&root.rw.done.basic.at,b=root.rw.done.adv&&root.rw.done.adv.at;
+  if(a&&!root.rw.got.month_basic){root.rw.got.month_basic=1;vBonus(root,sid,VC_MONTH_BONUS,'同自然月完成基础整库奖励')}
+  if(b&&!root.rw.got.month_adv){root.rw.got.month_adv=1;vBonus(root,sid,VC_MONTH_BONUS,'同自然月完成进阶整库奖励')}
+  if(a&&b&&!root.rw.got.both180){const days=Math.round((vAsDate(b)-vAsDate(a))/864e5);if(days>=0&&days<VC_BOTH_DAYS){root.rw.got.both180=1;vBonus(root,sid,VC_BOTH_BONUS,'180天内完成基础与进阶整库奖励')}}
 }
 function vClrRecord(sid,vObj,vn){
-  const root=vDocRoot(sid);if(!root)return;
-  const ver=vn||vVer;
-  const v=vObj||root[ver];if(!v)return;
-  if(!v.clr||typeof v.clr!=='object')v.clr={};
-  const today=vDateKey(),tag=ver+':'+vUnit;
-  const cur=Array.isArray(v.clr[today])?v.clr[today]:[];
-  if(cur.indexOf(tag)<0)cur.push(tag);
-  v.clr[today]=cur;
-  /* 只保留最近 75 天记录，防同步体积膨胀（周/月统计足够） */
-  const cut=vDateKey(new Date(Date.now()-75*864e5));
-  ['basic','adv','book'].forEach(function(k){const o=root[k];if(o&&o.clr)Object.keys(o.clr).forEach(function(d){if(d<cut)delete o.clr[d]})});
-  vClrAward(root,sid);
+  const root=vDocRoot(sid);if(!root)return;const ver=vn||vVer,v=vObj||root[ver];if(!v)return;
+  if(!v.clr||typeof v.clr!=='object')v.clr={};const today=vDateKey(),tag=ver+':'+vUnit,cur=Array.isArray(v.clr[today])?v.clr[today]:[];if(cur.indexOf(tag)<0)cur.push(tag);v.clr[today]=cur;
+  const cut=vDateKey(new Date(Date.now()-190*864e5));['basic','adv','book'].forEach(function(k){const o=root[k];if(o&&o.clr)Object.keys(o.clr).forEach(function(d){if(d<cut)delete o.clr[d]})});
+  vClrAward(root,sid);vMilestoneAward(root,sid);
 }
 function vAwardTo(sid,acc,timeMs,total){
   const v=vocabOfSid(sid);if(!v||typeof acc!=='number')return false;
   if(acc>vUnitAcc(v,vUnit))v.bestAcc[vUnit]=acc;
-  const rank=acc>=95?((timeMs<total*4000)?"S":"A"):"B";
-  const prev=v.best[vUnit]||"";
-  if(!prev||VKEY[rank]>VKEY[prev]){
-    const oldM=prev?VMEDAL[prev].m:0;if(prev)v.medals[prev]--;v.medals[rank]++;
-    v.merit+=VMEDAL[rank].m-oldM;v.best[vUnit]=rank;
-  }
-  if(acc>=80){try{vClrRecord(sid,v,vVer)}catch(e){}}
+  const rank=acc>=95?((timeMs<total*4000)?'S':'A'):'B',prev=v.best[vUnit]||'';
+  if(!prev||VKEY[rank]>VKEY[prev]){const oldM=prev?VMEDAL[prev].m:0;if(prev)v.medals[prev]--;v.medals[rank]++;v.merit+=VMEDAL[rank].m-oldM;v.best[vUnit]=rank}
+  if(acc>=80){const root=vDocRoot(sid);vBonus(root,sid,VC_PASS,'词汇闯关通过一关');try{vClrRecord(sid,v,vVer)}catch(e){}}
   return true;
 }
 function vUnlocked(k){if(window.__teacherAuth==="1")return true;const keys=VERKEYS(),i=keys.indexOf(k);if(i<=0)return true;return vUnitAcc(vocab(),keys[i-1])>=80}
@@ -1844,7 +1806,7 @@ function vHudHTML(){
   const slot=isLocalSim()?Math.max(0,vsSlot(vs)):-1,hhero=heroSkillHero(slot),hcls=hhero?HERO_CLASSES[hhero.cls]:null;
   return '<div class="st"><small>HP</small><b>'+vs.hp+'</b></div><div class="v-hp"><i style="width:'+Math.max(0,vs.hp)+'%"></i><span>'+vs.hp+'</span></div>'+
     '<div class="st"><small>命中</small><b>'+vs.hit+'</b></div><div class="st combo"><small>连击</small><b>'+vs.combo+'</b></div>'+
-    '<div class="st skill" title="职业技能：对口题型答对额外战功；每局 1 次护盾（失误不扣 HP）；连续答对 45 个则己方 +20 秒、其他玩家各 −20 秒；单局上限 '+(HERO_SKILL_CAP)+' 战功"><small>技·'+(hcls?hcls.short:'能')+'</small><b>'+(vs.skillCoin||0)+'</b>'+(vs.shieldLeft?'<i class="sk-sh">盾</i>':'')+'</div>'+
+    '<div class="st skill" title="职业技能：对口题型答对额外战功；每局 1 次护盾（失误不扣 HP）；连续答对 45 个则己方恢复 20 生命值（上限 100）；单局上限 '+(HERO_SKILL_CAP)+' 战功"><small>技·'+(hcls?hcls.short:'能')+'</small><b>'+(vs.skillCoin||0)+'</b>'+(vs.shieldLeft?'<i class="sk-sh">盾</i>':'')+'</div>'+
     '<div class="st" title="'+('每轮限时 '+pkLimitText()+'，超时自动结束')+'"><small>剩余</small><b style="'+(urgent?'color:#ff6b6b;animation:vblink 1s infinite':'')+'">'+vfmt(left)+'</b></div>'+
     '<div class="st"><small>进度</small><b>'+Math.round(vs.done/vs.total*100)+'%</b></div>';
 }
@@ -2900,7 +2862,7 @@ function openHeroModal(hid){
     acts='<div class="hint">解锁价：<b>'+p.coin+' 战功</b> 或 <b>'+p.star+' 星章</b> · 段位要求：'+gate+(ok?'（已满足）':'（未满足）')+' · 当前战功 '+a.coin+' / 星章 '+a.stars+'</div>'+
       '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" data-hero-buy="coin" style="flex:1"'+(ok?'':' disabled')+'>战功购买</button><button class="btn ghost" data-hero-buy="star" style="flex:1"'+(ok?'':' disabled')+'>星章兑换</button></div>';
   }
-  const skills=own?('<div class="hc-skills">'+[['被动',c.passive],['一技能',c.s1],['二技能',c.s2],['连击奖励','连续答对 45 个：己方 +20 秒 / 其他玩家各 −20 秒']].map(x=>'<div class="hc-skill"><b>'+x[0]+'</b>'+x[1]+'</div>').join('')+'<p>'+c.desc+'</p></div>')
+  const skills=own?('<div class="hc-skills">'+[['被动',c.passive],['一技能',c.s1],['二技能',c.s2],['连击奖励','连续答对 45 个：己方恢复 20 生命值（上限 100）']].map(x=>'<div class="hc-skill"><b>'+x[0]+'</b>'+x[1]+'</div>').join('')+'<p>'+c.desc+'</p></div>')
     :'<div class="hint">未解锁只展示立绘与简介，购买后可查看技能文案。</div>';
   const sk=HERO_SKILL[h.cls]||HERO_SKILL.command;
   const taskN=sk.task==='any'?'任意题型':(sk.task==='match'?'词义配对':'听音选词');
@@ -2963,7 +2925,7 @@ function openRulesModal(){
       '<p>屏幕展示英文单词，学生点击对应的中文释义。<b>回答正确</b>：消灭目标、连击 +1、获得战功；<b>回答错误</b>：己方 −15 HP（英雄护盾可挡一次，但仍记一次失误）。率先完成本关目标且 HP 未归零者胜出。</p>'+
       '<p>PK 结算：本机同屏 10 分钟、多设备 12 分钟，所有准确率 ≥80% 且限时内完成的玩家均解锁下一关并 +10 分，用时只用于排名展示。单人挑战为 70 词 / 8 分钟 / ≥85%，累计 2 个达标短局解锁下一关。</p>'+
       '<p style="color:#ffb0a5">口径说明：本平台按准确率与是否限时完成结算，<b>不以打空对方血量判定胜负</b>；HP 用于即时反馈与护盾展示，不改变排名与解锁。同设备与多设备每连对 45 题恢复 20 HP（上限 100），不再触发连击加减时间。</p>'+
-      '<p>词汇闯关额外奖励：自然周（周一~周日）通过不同关卡满 5 关额外 +20 分（每周一次）；自然月通过不同关卡满 35 关额外 +150 分（每月一次）；同一关重复通过同一周期只计 1 关。</p>')+
+      '<p>词汇积分：每达标通过一关 +20 分；自然周（周一~周日）通过不同关卡满 5 关额外 +50 分，第 6 关起当周每再过一个不同关卡再 +20 分。基础或进阶整库全部通关各 +200；同一自然月内完成基础或进阶整库各 +500；180 天内完成两个整库再 +1000。同一关重复通过同一周只计 1 个不同关卡。</p>')+
     sec('四、配套语音台词（课堂播放 / 老师口述）',
       '<p style="opacity:.8">点下面任意一句即可朗读（中文 TTS）；也可以由老师照着提词自己念，节奏与动画同步。</p>'+
       '<div class="vk-script">'+
@@ -3004,9 +2966,9 @@ function openRocketModal(){
     '<div class="hint">职业：'+esc(c.n)+' · '+esc(c.task)+' · 稀有度 '+hero.rarity+' 星'+(own?'':' · 限免 / 体验卡对局不计战功')+'</div>'+
     '<div class="vk-rule-sec"><h4>实战效果</h4>'+
       '<p>被动 / 一技能 / 二技能：对口题型答对额外 <b>+'+sk.coin+'</b> 战功（单局上限 '+HERO_SKILL_CAP+'）；每局 1 次护盾可挡一次 −15 HP（仍记失误）。</p>'+
-      '<p>连击奖励：<b style="color:#ffd76a">连续答对 45 个：自己剩余 +20 秒、其他玩家各 −20 秒</b>（达到即触发、可多次；屏幕上方战况区同步播放攻击 / 防御动画）。</p>'+
+      '<p>连击奖励：<b style="color:#ffd76a">连续答对 45 个：自己恢复 20 生命值（上限 100）</b>（达到即触发、可多次；不再改变任何玩家时间）。</p>'+
       '<p style="color:#ffb0a5">失误惩罚：同一关同一单词连错两次，<b>该玩家剩余 −2 秒、其他玩家各 +2 秒</b>（不再追加复习词；同时语音提示，可多次触发）。</p>'+
-      '<p style="color:#ffb0a5">火箭 / 技能<b>只影响战功、护盾与连击时间攻防</b>，不改命中、失误、准确率、排名和解锁；旧版大招 / 时间扭转已作废。</p></div>'+
+      '<p style="color:#ffb0a5">火箭 / 技能<b>只影响战功与护盾</b>，不改命中、失误、准确率、排名和解锁；旧版大招 / 时间扭转已作废。</p></div>'+
     '<button class="btn ghost" id="rkClose" style="width:100%;margin-top:10px">返回对战</button></div></div>';
   m.classList.remove('hidden');
   const cl=document.getElementById('rkClose');if(cl)cl.onclick=()=>closeModal();
@@ -3476,7 +3438,7 @@ window.vocabAction=vocabAction;
 window._vdbg={VK_COMMS:VK_COMMS,openRulesModal:openRulesModal,openMissionModal:openMissionModal,openRocketModal:openRocketModal,vkRequestHint:vkRequestHint,VERKEYS:VERKEYS,vocab:vocab,vEnd:vEnd,vStart:vStart,vNow:vNow,pkClockOff:()=>pkClockOff,pkClockN:()=>pkClockN,pkLimit:pkLimit,pkLimitText:pkLimitText,pkRanking:pkRanking,pkScoring:pkScoring,testPK:(m,ps)=>{pk={mode:m,players:ps||[],room:m==="net"?"T121":"",mySlot:0,roomData:m==="net"?{players:ps||[]}:null}},testVS:(h,list)=>{vs=h;vsList=list||null},vSoloResultHTML:vSoloResultHTML,soloFinish:soloFinish,PK_LOCAL_TIME_MS:PK_LOCAL_TIME_MS,PK_NET_TIME_MS:PK_NET_TIME_MS,SOLO_TIME_MS:SOLO_TIME_MS,SOLO_ACC:SOLO_ACC,
   pkNetBegin:pkNetBegin,pkWaitTick:pkWaitTick,pkTryStartRound:pkTryStartRound,pkSetReady:pkSetReady,pkReadyPoll:pkReadyPoll,pkLeaveRoom:pkLeaveRoom,pkIsStarter:pkIsStarter,
   pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkRoomPatchAll:pkRoomPatchAll,pkSyncPlayers:pkSyncPlayers,
-  pkBindAcct:pkBindAcct,pkAcctModal:pkAcctModal,pkAcctList:pkAcctList,pkAcctLogin:pkAcctLogin,pkAcctClear:pkAcctClear,pkDraft:()=>pkDraft,pkPullRoster:pkPullRoster,acctNameOf:acctNameOf,vocabOfSid:vocabOfSid,addPointsToSid:addPointsToSid,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,unitKeys:()=>Object.keys(VD()),last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,vAwardTo:vAwardTo,vClrRecord:vClrRecord,vClrCount:vClrCount,vClrAward:vClrAward,vDocRoot:vDocRoot,vWeekKey:vWeekKey,vMonthKey:vMonthKey,vWeekEndKey:vWeekEndKey,VC_WEEK_NEED:VC_WEEK_NEED,VC_MONTH_NEED:VC_MONTH_NEED,VC_WEEK_BONUS:VC_WEEK_BONUS,VC_MONTH_BONUS:VC_MONTH_BONUS,
+  pkBindAcct:pkBindAcct,pkAcctModal:pkAcctModal,pkAcctList:pkAcctList,pkAcctLogin:pkAcctLogin,pkAcctClear:pkAcctClear,pkDraft:()=>pkDraft,pkPullRoster:pkPullRoster,acctNameOf:acctNameOf,vocabOfSid:vocabOfSid,addPointsToSid:addPointsToSid,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,unitKeys:()=>Object.keys(VD()),last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,vAwardTo:vAwardTo,vClrRecord:vClrRecord,vClrCount:vClrCount,vClrAward:vClrAward,vMilestoneAward:vMilestoneAward,vDocRoot:vDocRoot,vWeekKey:vWeekKey,vMonthKey:vMonthKey,vWeekEndKey:vWeekEndKey,VC_WEEK_NEED:VC_WEEK_NEED,VC_PASS:VC_PASS,VC_SET_BONUS:VC_SET_BONUS,VC_MONTH_BONUS:VC_MONTH_BONUS,VC_BOTH_BONUS:VC_BOTH_BONUS,VC_WEEK_BONUS:VC_WEEK_BONUS,VC_MONTH_BONUS:VC_MONTH_BONUS,
   VK_COMMS:VK_COMMS,VK_LINES:VK_LINES,vkSpeak:vkSpeak,vkVoiceLine:vkVoiceLine,vkPlayAll:vkPlayAll,vkSetVoice:vkSetVoice,vkStopVoice:vkStopVoice,vkAutoWelcome:vkAutoWelcome,vkResetWelcome:vkResetWelcome,vkVoiceOn:()=>vkVoiceOn,vDispEn:vDispEn,vDispCn:vDispCn,setVer:k=>{vVer=k},vTileSizeCls:vTileSizeCls,
   HEROES:HEROES,HERO_CLASSES:HERO_CLASSES,HERO_PRICE:HERO_PRICE,HERO_RANKS:HERO_RANKS,HERO_GATE:HERO_GATE,heroAcct:heroAcct,heroAcctFor:heroAcctFor,heroBuy:heroBuy,heroGiftPick:heroGiftPick,heroEnsureGift:heroEnsureGift,heroNetGrant:heroNetGrant,heroSettle:heroSettle,heroRank:heroRank,heroAvgAcc:heroAvgAcc,heroFreeIds:heroFreeIds,heroShopIds:heroShopIds,heroProfOK:heroProfOK,heroProfOf:heroProfOf,heroMedalSum:heroMedalSum,heroExchangeMedal:heroExchangeMedal,heroClassClaim:heroClassClaim,heroUnlockHidden:heroUnlockHidden,openHeroModal:openHeroModal,openHeroShop:openHeroShop,openHeroGift:openHeroGift,HERO_SKILL:HERO_SKILL,HERO_SKILL_CAP:HERO_SKILL_CAP,HERO_ULT_MAX:HERO_ULT_MAX,ULT_TIME_MS:ULT_TIME_MS,HERO_ULT_MIN_RARITY:HERO_ULT_MIN_RARITY,heroUltTimeWarp:heroUltTimeWarp,pkApplyTimeWarp:pkApplyTimeWarp,vComboHeal:vComboHeal,vComboTimeCut:vComboTimeCut,COMBO_CUT_AT:COMBO_CUT_AT,COMBO_CUT_MS:COMBO_CUT_MS,COMBO_HEAL:COMBO_HEAL,vWrong2TimeCut:vWrong2TimeCut,WRONG2_CUT_MS:WRONG2_CUT_MS,vDuelStageHTML:vDuelStageHTML,vDuelFx:vDuelFx,vDuelSync:vDuelSync,vDuelPop:vDuelPop,vSimWaveCap:vSimWaveCap,vSimReflow:vSimReflow,VWAVE_MAX:VWAVE_MAX,pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkSetReady:pkSetReady,pkTryStartRound:pkTryStartRound,heroSkillHit:heroSkillHit,heroSkillShield:heroSkillShield,heroSkillPayout:heroSkillPayout,heroSkillSlot:heroSkillSlot,heroSkillOwned:heroSkillOwned,vToast:vToast,speakEn:speakEn,vSpeechState:()=>({queued:vSpeechQueued,owner:vSpeechOwner.slot}),setVsList:a=>{vsList=a},vsList:()=>vsList,vNextWave:vNextWave,words:(k)=>{const u=VD()[k||vUnit];return u?u.words:[]},holidayNow:holidayNow,hdAcct:hdAcct,hdDone:hdDone,hdClaim:hdClaim,hdBuy:hdBuy,hdTrackCheck:hdTrackCheck,hdTrackRow:hdTrackRow,hdAccPct:hdAccPct,hdCur:hdCur,vHolidayCardHTML:vHolidayCardHTML,openHoliday:openHoliday,HOLIDAY_TASKS:HOLIDAY_TASKS,HOLIDAY_SHOP:HOLIDAY_SHOP,HOLIDAY_CFG:HOLIDAY_CFG,vHudHTML:vHudHTML,vPickCn:vPickCn,vPickEn:vPickEn,vJudge:vJudge,vPickOpt:vPickOpt,vFxLayer:vFxLayer,vFxBig:vFxBig,vFxHit:vFxHit,vSfx:vSfx,freshBattle:freshBattle,vEnd:vEnd,vStart:vStart,vPaint:vPaint,setVsObj:o=>{vs=o},getVs:()=>vs,vHeroBarHTML:vHeroBarHTML,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,SOLO_TIME_MS:SOLO_TIME_MS,SOLO_ACC:SOLO_ACC,SOLO_WORDS:SOLO_WORDS,SOLO_PASS_NEED:SOLO_PASS_NEED,soloPassOf:soloPassOf,soloSetPass:soloSetPass,soloBestOf:soloBestOf,setUnit:u=>{vUnit=u},getUnit:()=>vUnit,vkeys:()=>VERKEYS().slice(),vver:()=>vVer,unlocked:k=>vUnlocked(k),unlockedStrict:k=>vUnlockedStrict(k),unlockCount:()=>vUnlockCount(),unitIdx:k=>vUnitIdx(k),bestAccOf:k=>vUnitAcc(vocab(),k),vLastGet:()=>vLast,pkLimit:pkLimit,pkLimitText:pkLimitText,PK_LOCAL_TIME_MS:PK_LOCAL_TIME_MS,PK_NET_TIME_MS:PK_NET_TIME_MS,showPkStartFlash:showPkStartFlash,vsLimit:vsLimit,soloClaimedToday:soloClaimedToday,soloMarkToday:soloMarkToday,soloFinish:soloFinish,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio,pkSyncDebug:()=>({off:pkClockOff,n:pkClockN,wait:!!pkWaitTimer,poll:!!pkPollTimer,vnow:vNow(),now:Date.now(),sa:(pk&&pk.roomData&&pk.roomData.startAt)||0})};
 if(!state.vocab)save();
