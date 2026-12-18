@@ -1018,11 +1018,13 @@ function mergeVocabAll(a,b){
     Object.keys(y.clr||{}).forEach(function(d){const a1=Array.isArray(x.clr[d])?x.clr[d]:[],a2=Array.isArray(y.clr[d])?y.clr[d]:[],u={};a1.concat(a2).forEach(function(t){u[t]=1});x.clr[d]=Object.keys(u)});
   });
   if(b&&b.rw&&typeof b.rw==='object'){
-    out.rw=out.rw||{};out.rw.w=out.rw.w||{};out.rw.done=out.rw.done||{};out.rw.got=out.rw.got||{};
+    out.rw=out.rw||{};out.rw.w=out.rw.w||{};out.rw.done=out.rw.done||{};out.rw.got=out.rw.got||{};out.rw.oldw=out.rw.oldw||{};out.rw.oldm=out.rw.oldm||{};
     out.rw.p=numMax(out.rw.p,b.rw.p);out.rw.b=numMax(out.rw.b,b.rw.b);
     Object.keys(b.rw.w||{}).forEach(function(k){const x=out.rw.w[k]||0,y=b.rw.w[k],xp=x&&typeof x==='object'?(+x.paid||0):(+x?50:0),yp=y&&typeof y==='object'?(+y.paid||0):(+y?50:0);out.rw.w[k]={paid:Math.max(xp,yp),count:Math.max((x&&x.count)||0,(y&&y.count)||0)}});
     Object.keys(b.rw.done||{}).forEach(function(k){if(!out.rw.done[k]||String(b.rw.done[k].at)<String(out.rw.done[k].at))out.rw.done[k]=b.rw.done[k]});
     Object.keys(b.rw.got||{}).forEach(function(k){out.rw.got[k]=1});
+    Object.keys(b.rw.oldw||{}).forEach(function(k){out.rw.oldw[k]=1});
+    Object.keys(b.rw.oldm||{}).forEach(function(k){out.rw.oldm[k]=1});
   }
   return out;
 }
@@ -2246,7 +2248,7 @@ function viewPoints(){
   h+='<div class="card"><div class="section-title">🎁 积分兑换 <span class="tag">'+state.points+' 可用</span></div>';
   REWARDS.forEach(r=>{const n=r.card?cardAvailable(r.id):(state.redeemed.includes(r.id)?1:0);h+='<div class="reward">'+rewardAvaHTML(r,n>0,'sm')+'<div class="reward-info"><div class="reward-nm">'+r.n+'</div><div class="reward-desc">'+r.d+'</div></div><button class="btn sm '+(n>0?'ghost':'primary')+'" data-redeem="'+r.id+'">'+(r.card?(n>0?'持有 '+n+' 张 · 再兑换':'兑换 '+r.cost+'⭐'):(n>0?'已兑换':r.cost+'⭐'))+'</button>'+(r.card&&n>0?'<button class="btn ghost sm" data-carduse="'+r.id+'">申请使用</button>':'')+'</div>'});
   h+='</div>';
-  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡一篇文章：<b>+5</b><br>• 完成今日全部打卡：<b>+10</b><br>• 练习 ≥80% 首次通过：<b>+10</b>（未达 80% 打回重做、不计奖励）<br>• 练习满分：额外 <b>+5</b>（随首次通过发放）<br>• 词汇闯关每达标通过一关：<b>+20</b><br>• 自然周（周一~周日）过 <b>5</b> 个不同关卡：额外 <b>+50</b>；第 <b>6</b> 关起，当周每再过一个不同关卡再 <b>+20</b><br>• 基础或进阶<b>整个词库全部通关</b>：每个词库额外 <b>+200</b><br>• 同一自然月内完成基础或进阶整个词库：每个词库额外 <b>+500</b><br>• 180 天内完成基础与进阶两个词库：再额外 <b>+1000</b><br>• 解锁勋章：按勋章标注积分<br>• 卡片可重复兑换，申请后由教师核销并记录日期与备注</div></div>';
+  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡一篇文章：<b>+5</b><br>• 完成今日全部打卡：<b>+10</b><br>• 练习 ≥80% 首次通过：<b>+10</b>（未达 80% 打回重做、不计奖励）<br>• 练习满分：额外 <b>+5</b>（随首次通过发放）<br>• 词汇闯关每达标通过一关（原有）：<b>+10</b>；本次额外再 <b>+20</b>（合计 <b>+30</b>）<br>• 自然周（周一~周日）过 <b>5</b> 个不同关卡（原有）：<b>+20</b>；本次额外再 <b>+50</b>，第 <b>6</b> 关起当周每再过一个不同关卡再额外 <b>+20</b><br>• 自然月通过 <b>35</b> 个不同关卡（原有）：<b>+150</b><br>• 基础或进阶<b>整个词库全部通关</b>：每个词库额外 <b>+200</b><br>• 同一自然月内完成基础或进阶整个词库：每个词库额外 <b>+500</b><br>• 180 天内完成基础与进阶两个词库：再额外 <b>+1000</b><br>• 解锁勋章：按勋章标注积分<br>• 卡片可重复兑换，申请后由教师核销并记录日期与备注</div></div>';
   const pending=cardLogOf(state).filter(e=>e.type==='request');
   if(pending.length)h+='<div class="card"><div class="section-title">⏳ 待教师核销</div>'+cardLogHTML({cardLog:pending})+'</div>';
   if(cardLogOf(state).length)h+='<div class="card"><div class="section-title">🎫 我的卡片与核销记录</div>'+cardLogHTML(state)+'</div>';
@@ -4111,6 +4113,6 @@ render();
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261218b"></script>
+<script src="vocab-module.js?v=20261218c"></script>
 </body>
 </html>
