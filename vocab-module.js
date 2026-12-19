@@ -1,5 +1,5 @@
 /* ============================================================
- * 英语学习台 · 词汇闯关模块（HONOR OF KINGS · 王者峡谷风格）
+ * 英语学习台 · 词汇王者版模块（HONOR OF KINGS · 王者峡谷风格）
  * 界面：王者峡谷（金色+深蓝 / 英雄出场动画 / 领奖台）
  * 玩法：2~3 名召唤师各选不同英雄 → 同一关（各自乱序词序）PK
  *      结算：先筛准确率 ≥80%，再按用时升序；本机与多设备均为限时内达标者人人解锁并 +10 分
@@ -912,7 +912,7 @@ function vAwardTo(sid,acc,timeMs,total){
   if(acc>vUnitAcc(v,vUnit))v.bestAcc[vUnit]=acc;
   const rank=acc>=95?((timeMs<total*4000)?'S':'A'):'B',prev=v.best[vUnit]||'';
   if(!prev||VKEY[rank]>VKEY[prev]){const oldM=prev?VMEDAL[prev].m:0;if(prev)v.medals[prev]--;v.medals[rank]++;v.merit+=VMEDAL[rank].m-oldM;v.best[vUnit]=rank}
-  if(acc>=80){const root=vDocRoot(sid);vBonus(root,sid,VC_PASS,'词汇闯关通过一关');try{vClrRecord(sid,v,vVer)}catch(e){}}
+  if(acc>=80){const root=vDocRoot(sid);vBonus(root,sid,VC_PASS,'词汇王者版通过一关');try{vClrRecord(sid,v,vVer)}catch(e){}}
   return true;
 }
 /* 每关尝试/通关次数：每次有效结算记一次尝试；准确率 ≥80%（与过关/积分同口径）记一次通关。
