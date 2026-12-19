@@ -792,13 +792,13 @@ const SUMMARY=[
 const KEY='engHub_v1';
 const DATA_FIELDS=['points','totalEarned','totalSeconds','vocabSeconds','practiceSeconds','daily','badges','redeemed','cardLog','streak','longestStreak','lastCheckDate','totalCheckins','totalCorrect','totalQuestions','practiceByType','readArticles','perfect','createdAt','vocab','practiceRewarded','heroAcct','org','lastLogin','lastLoginBy','wrongBook'];
 function defState(){return{wrongBook:[],points:0,totalEarned:0,totalSeconds:0,vocabSeconds:0,practiceSeconds:0,daily:{},badges:[],redeemed:[],streak:0,longestStreak:0,lastCheckDate:null,totalCheckins:0,totalCorrect:0,totalQuestions:0,practiceByType:{grammar:0,cloze:0,reading:0},readArticles:[],perfect:false,createdAt:new Date().toISOString(),identity:null,roster:{},practiceRewarded:{},heroAcct:null,cardLog:[],org:{},lastLogin:null,lastLoginBy:'',teacherPin:'1234',vocab:{basic:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false,attempts:{},passes:{}},adv:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false,attempts:{},passes:{}}}}}
-function vocabAgg(sv){ // 词汇三版本聚合（基础/进阶/课本，兼容旧扁平结构）
-  const b=(sv&&sv.basic)||sv||{},a=(sv&&sv.adv)||{},k=(sv&&sv.book)||{};
-  const best=Object.assign({},b.best||{},a.best||{},k.best||{});
-  const mistakes=Object.assign({},b.mistakes||{},a.mistakes||{},k.mistakes||{});
+function vocabAgg(sv){ // 词汇四版本聚合（基础/进阶/课本/高阶，兼容旧扁平结构）
+  const b=(sv&&sv.basic)||sv||{},a=(sv&&sv.adv)||{},k=(sv&&sv.book)||{},h=(sv&&sv.high)||{};
+  const best=Object.assign({},b.best||{},a.best||{},k.best||{},h.best||{});
+  const mistakes=Object.assign({},b.mistakes||{},a.mistakes||{},k.mistakes||{},h.mistakes||{});
   const attempts={},passes={};
-  [b,a,k].forEach(function(o){Object.keys((o&&o.attempts)||{}).forEach(function(kk){attempts[kk]=Math.max(attempts[kk]||0,+o.attempts[kk]||0)});Object.keys((o&&o.passes)||{}).forEach(function(kk){passes[kk]=Math.max(passes[kk]||0,+o.passes[kk]||0)})});
-  return{best:best,mistakes:mistakes,attempts:attempts,passes:passes,merit:(b.merit||0)+(a.merit||0)+(k.merit||0),hit:(b.hit||0)+(a.hit||0)+(k.hit||0),miss:(b.miss||0)+(a.miss||0)+(k.miss||0)};
+  [b,a,k,h].forEach(function(o){Object.keys((o&&o.attempts)||{}).forEach(function(kk){attempts[kk]=Math.max(attempts[kk]||0,+o.attempts[kk]||0)});Object.keys((o&&o.passes)||{}).forEach(function(kk){passes[kk]=Math.max(passes[kk]||0,+o.passes[kk]||0)})});
+  return{best:best,mistakes:mistakes,attempts:attempts,passes:passes,merit:(b.merit||0)+(a.merit||0)+(k.merit||0)+(h.merit||0),hit:(b.hit||0)+(a.hit||0)+(k.hit||0)+(h.hit||0),miss:(b.miss||0)+(a.miss||0)+(k.miss||0)+(h.miss||0)};
 }
 function vocabUnlockHTML(best,stats){
   best=best||{};stats=stats||{};const AT=stats.attempts||{},PS=stats.passes||{};
@@ -914,28 +914,35 @@ async function flushCloudAwards(){
 }
 /* v20261219a：同设备多账号 PK 时，把「非当前登录玩家」的 roster 进度合并式推送到云端。
    先 GET 云端该 sid 的 data，用 mergeProgress 合并本地 roster 快照（不覆盖其他设备的新数据），再 POST 回去。 */
-let _rosterSyncQ={},_rosterSyncTimer=null;
+let _rosterSyncQ={},_rosterSyncTimer=null,_rosterSyncTries={};
+const ROSTER_SYNC_MAX_TRIES=5;
 function cloudSyncRosterSid(sid){
   if(!cloudReady()||!sid||badKey(sid))return;
-  _rosterSyncQ[sid]=1;
+  _rosterSyncQ[sid]=1;_rosterSyncTries[sid]=0;
   clearTimeout(_rosterSyncTimer);
   _rosterSyncTimer=setTimeout(flushRosterSync,600);
 }
 window.__cloudSyncRosterSid=cloudSyncRosterSid;
 async function flushRosterSync(){
   const q=_rosterSyncQ;_rosterSyncQ={};
+  const retry=sid=>{const n=(_rosterSyncTries[sid]||0)+1;if(n<ROSTER_SYNC_MAX_TRIES){_rosterSyncTries[sid]=n;_rosterSyncQ[sid]=1}else{delete _rosterSyncTries[sid];toast('⚠ 同学 '+sid+' 的进度同步失败，请检查网络后重试')}};
   for(const sid of Object.keys(q)){
     const local=state.roster&&state.roster[sid];if(!local)continue;
+    /* v20261220a：登录拉取守卫期间不推，避免与 cloudPullMe 抢写 */
+    if(_cloudPullGuardSid===sid){_rosterSyncQ[sid]=1;continue}
     try{
       const res=await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?sid=eq.'+encodeURIComponent(sid)+'&select=data,name,updated_at',{headers:cloudHeaders()});
-      if(!res.ok)continue;
+      if(!res.ok){retry(sid);continue}   /* GET 失败：回队重试，不静默丢弃 */
       const row=(await res.json())[0];
       const cloud=Object.assign({},(row&&row.data)||{});
-      const merged=mergeProgress(cloud,local);       /* 云端为底，本地 roster 合并进来 */
+      /* v20261220a：本地为底、云端补缺（与 cloudPullMe 同向），保证本地 identity 不丢 */
+      const merged=mergeProgress(local,cloud);
       const ts=new Date().toISOString();merged.updated_at=ts;
-      await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?on_conflict=sid',{method:'POST',headers:cloudHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({sid:sid,name:(row&&row.name)||(local.identity&&local.identity.name)||'',data:merged,updated_at:ts})});
-    }catch(e){}
+      const pr=await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?on_conflict=sid',{method:'POST',headers:cloudHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({sid:sid,name:(row&&row.name)||(local.identity&&local.identity.name)||'',data:merged,updated_at:ts})});
+      if(!pr.ok)retry(sid);else delete _rosterSyncTries[sid];
+    }catch(e){retry(sid)}
   }
+  if(Object.keys(_rosterSyncQ).length){clearTimeout(_rosterSyncTimer);_rosterSyncTimer=setTimeout(flushRosterSync,2000)}
 }
 /* 教师改学号：先删云端旧 sid 行，再写新 sid 行，避免旧记录复活 */
 async function cloudRenameSid(oldSid,newSid,snap){
@@ -1063,8 +1070,10 @@ function mergeVocabAll(a,b){
     Object.keys(y.clr||{}).forEach(function(d){const a1=Array.isArray(x.clr[d])?x.clr[d]:[],a2=Array.isArray(y.clr[d])?y.clr[d]:[],u={};a1.concat(a2).forEach(function(t){u[t]=1});x.clr[d]=Object.keys(u)});
   });
   if(b&&b.rw&&typeof b.rw==='object'){
-    out.rw=out.rw||{};out.rw.w=out.rw.w||{};out.rw.done=out.rw.done||{};out.rw.got=out.rw.got||{};out.rw.oldw=out.rw.oldw||{};out.rw.oldm=out.rw.oldm||{};
+    out.rw=out.rw||{};out.rw.w=out.rw.w||{};out.rw.done=out.rw.done||{};out.rw.got=out.rw.got||{};out.rw.oldw=out.rw.oldw||{};out.rw.oldm=out.rw.oldm||{};out.rw.paid=out.rw.paid||{};
     out.rw.p=numMax(out.rw.p,b.rw.p);out.rw.b=numMax(out.rw.b,b.rw.b);
+    /* v20261220a：paid 账本取并集 —— 任一设备已发过该关奖励，合并后即视为已发，防止换设备重复积分 */
+    Object.keys(b.rw.paid||{}).forEach(function(k){if(b.rw.paid[k])out.rw.paid[k]=1});
     Object.keys(b.rw.w||{}).forEach(function(k){const x=out.rw.w[k]||0,y=b.rw.w[k],xp=x&&typeof x==='object'?(+x.paid||0):(+x?50:0),yp=y&&typeof y==='object'?(+y.paid||0):(+y?50:0);out.rw.w[k]={paid:Math.max(xp,yp),count:Math.max((x&&x.count)||0,(y&&y.count)||0)}});
     Object.keys(b.rw.done||{}).forEach(function(k){if(!out.rw.done[k]||String(b.rw.done[k].at)<String(out.rw.done[k].at))out.rw.done[k]=b.rw.done[k]});
     Object.keys(b.rw.got||{}).forEach(function(k){out.rw.got[k]=1});
@@ -1780,7 +1789,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-19a · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-20a · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
@@ -4249,6 +4258,6 @@ render();
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
 <script src="vocab-data-high.js"></script>
-<script src="vocab-module.js?v=20261219d"></script>
+<script src="vocab-module.js?v=20261220a"></script>
 </body>
 </html>
