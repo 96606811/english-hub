@@ -121,6 +121,17 @@ html,body{height:100%;background:#040605;overflow:hidden;
 .room .ri{font-size:20px;filter:grayscale(.5)}
 .room.disc .ri{filter:none}
 .room .rn{font-size:8px;color:var(--dim);letter-spacing:.5px;text-align:center}
+/* 触屏方向键 */
+.dpad{display:grid;grid-template-columns:repeat(3,60px);grid-template-rows:repeat(3,48px);gap:6px;justify-content:center;margin:14px auto 0;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.dbtn{background:linear-gradient(180deg,#162217,#0c130e);border:1px solid var(--green-d);color:var(--green);font-size:20px;line-height:1;border-radius:4px;cursor:pointer;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;padding:0}
+.dbtn:active{background:var(--green);color:#08110a;box-shadow:0 0 18px var(--glow)}
+.dbtn.off{opacity:.25;pointer-events:none}
+.dbtn.up{grid-column:2;grid-row:1}
+.dbtn.left{grid-column:1;grid-row:2}
+.dbtn.right{grid-column:3;grid-row:2}
+.dbtn.down{grid-column:2;grid-row:3}
+.dcenter{grid-column:2;grid-row:2;border:1px dashed rgba(127,216,74,.12);border-radius:4px}
+.dhint{font-size:10px;color:var(--dim);text-align:center;margin-top:8px;letter-spacing:.5px}
 .room.here .rn{color:var(--amber)}
 .room.fog .ri{filter:brightness(.12) blur(2px)}
 .room.fog .rn{opacity:.18}
@@ -338,6 +349,14 @@ html,body{height:100%;background:#040605;overflow:hidden;
         <div class="line" data-page-node-id="zwG44g5vzwEs8gTLEIDn1b"><span data-page-node-id="wx8V6X8Ek631bTsYVEE2Ps">目标</span><b data-page-node-id="VQfgBwJ9hSzS9Fokt7ulma">作答 80 题</b></div>
       </div>
       <div class="mapwrap" data-page-node-id="8U5jLsJREUIDDumS2C1fxC"><div class="mapgrid" id="mapgrid" data-page-node-id="PqtV8kxC0WyDzHFBSG1qm8"></div></div>
+      <div class="dpad" id="dpad">
+        <button class="dbtn up" data-dir="up" aria-label="上">▲</button>
+        <button class="dbtn left" data-dir="left" aria-label="左">◀</button>
+        <div class="dcenter"></div>
+        <button class="dbtn right" data-dir="right" aria-label="右">▶</button>
+        <button class="dbtn down" data-dir="down" aria-label="下">▼</button>
+      </div>
+      <div class="dhint">触屏点方向键移动 · 也可点相邻格子或用键盘 WASD / 方向键</div>
       <div class="legend" data-page-node-id="1ab3mYoUhIwVESjdrkkpUX">
         当前位置 <i style="background:var(--amber)" data-page-node-id="dMccnxP3rwBEj8Luwsv7F3"></i><br data-page-node-id="3Q2RQZXsHJAxlZooBri6SZ">
         可移动 <i style="background:var(--green-d)" data-page-node-id="AsNzwMhVpFASMpr2HGGmdS"></i><br data-page-node-id="gTa08FBh9O3IdGfrcSoDEz">
@@ -1243,7 +1262,30 @@ function buildMap(){
   $('coord').textContent=`${String.fromCharCode(65+c)}-${r+1}`;
   $('zoneName').textContent=BANK_META[selBank].tag||BANK_META[selBank].name.slice(0,8);
   $('threat').textContent=G.rooms[r][c].type==='B'?'极高':G.rooms[r][c].type==='M'?'高':BANK_META[selBank].threat;
+  updateDpad();
 }
+/* 触屏方向键：更新可用状态并绑定移动 */
+function updateDpad(){
+  const pad=$('dpad');if(!pad)return;
+  const[r,c]=idx2rc(G.pos);
+  const can={up:r>0,down:r<4,left:c>0,right:c<4};
+  pad.querySelectorAll('[data-dir]').forEach(b=>{
+    const ok=!!can[b.dataset.dir]&&G.running&&!G.locked;
+    b.classList.toggle('off',!ok);
+  });
+}
+(function(){
+  const pad=$('dpad');if(!pad)return;
+  const go=dir=>{
+    Sfx.init();
+    if(!G.running||G.locked)return;
+    const[r,c]=idx2rc(G.pos);let nr=r,nc=c;
+    if(dir==='up')nr--;else if(dir==='down')nr++;else if(dir==='left')nc--;else if(dir==='right')nc++;
+    if(nr<0||nr>4||nc<0||nc>4)return;
+    moveTo(nr*5+nc);
+  };
+  pad.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-dir]');if(!b||b.classList.contains('off'))return;go(b.dataset.dir)});
+})();
 function moveTo(i){
   if(!G.running||G.locked)return;
   if(i!==G.pos&&!adj(i,G.pos))return;
@@ -1261,7 +1303,7 @@ function moveTo(i){
 
 /* 遭遇 */
 function openEnc(room,type,q){
-  G.locked=true;G.curRoom=room;G.curEncType=type;G.curQ=q;
+  G.locked=true;G.curRoom=room;G.curEncType=type;G.curQ=q;try{updateDpad()}catch(e){}
   if(type==='boss'){G.bossNeed=2;G.bossGot=0;$('encbox').classList.add('boss')}
   else $('encbox').classList.remove('boss');
   const box=$('encbox');box.className='encbox '+type;
@@ -1300,7 +1342,7 @@ function startEncTimer(sec){
 }
 function timeOut(){
   if(!G.locked)return;
-  clearInterval(G.encTimer);G.locked=false;$('enc').classList.remove('on');
+  clearInterval(G.encTimer);G.locked=false;$('enc').classList.remove('on');try{updateDpad()}catch(e){}try{updateDpad()}catch(e){}
   const wasExtract=G.curEncType==='extract';
   damage(14,'时间耗尽，暴露位置！');
   if(G.curRoom&&(G.curRoom.type==='M'||G.curRoom.type==='B'))G.curRoom.cleared=true;
@@ -1374,7 +1416,7 @@ function handleLoot(q){
  buildMap();
 }
 function closeEnc(){
-  clearInterval(G.encTimer);G.locked=false;$('enc').classList.remove('on');
+  clearInterval(G.encTimer);G.locked=false;$('enc').classList.remove('on');try{updateDpad()}catch(e){}try{updateDpad()}catch(e){}
   $('feedback').textContent='';
   if(G.running)buildMap();
 }
@@ -1397,7 +1439,7 @@ function useHint(){
 let exStep=0,exRight=0;
 function startExtraction(){
  // 80 题已完成，撤离点直接结算（不再额外出题，保证恰好 80 题）
- clearInterval(G.encTimer);G.locked=false;$('enc').classList.remove('on');
+ clearInterval(G.encTimer);G.locked=false;$('enc').classList.remove('on');try{updateDpad()}catch(e){}
  radio('撤离信号锁定！正在核验身份并带出战利品……');Sfx.alarm();
  setTimeout(()=>{if(G.running)endGame(true)},900);
 }
@@ -1430,7 +1472,7 @@ function updateHUD(){
   $('hintVal').textContent=G.hints;
 }
 function endGame(success,reason){
-  G.running=false;G.locked=false;
+  G.running=false;G.locked=false;try{updateDpad()}catch(e){}
   clearInterval(G.timer);clearInterval(G.encTimer);
   $('enc').classList.remove('on');
   success?Sfx.win():Sfx.lose();
