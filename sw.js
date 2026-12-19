@@ -6,13 +6,14 @@
    2) 云端接口（/rest/v1/）与第三方站点一律不接管，避免拦截 Supabase 与外链。
    3) install 时逐个预缓存，单个文件失败不影响整体注册。
    4) 页面每次打开强制检查更新（updateViaCache:none），换版后无需手动清缓存。 */
-const CACHE = 'enghub-v88';
+const CACHE = 'enghub-v89';
 const ASSETS = [
   './',
   './daily-content.js',
   './vocab-data.js',
   './vocab-data-adv.js',
   './vocab-data-book.js',
+  './vocab-data-high.js',
   './vocab-module.js',
   './vocab-darkzone.html',
   './vocab-darkzone-pk.html',
