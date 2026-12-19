@@ -128,6 +128,7 @@ input:focus,select:focus{border-color:var(--green)}
 .conn{position:absolute;right:12px;top:10px;font-size:10px;color:var(--dim);z-index:20}
 .conn i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--dim);margin-right:5px}
 .conn.on i{background:var(--green);box-shadow:0 0 8px var(--green)}
+#muteBtn{position:absolute;left:12px;top:8px;z-index:21;font-size:11px;padding:5px 10px;letter-spacing:0}
 .wbitem{border:1px solid var(--line);background:rgba(255,255,255,.02);border-radius:4px;padding:9px 11px;margin-bottom:8px;text-align:left}
 .wbq{font-size:13px;line-height:1.6;color:var(--txt);margin-bottom:6px}
 .wbopts{display:grid;gap:3px;margin-bottom:6px}
@@ -148,6 +149,7 @@ select option:disabled{color:var(--dim);font-style:italic}
 <div id="app">
   <div class="bg-grid"></div><div class="vignette"></div><div class="scan"></div>
   <div class="conn" id="conn"><i></i><span>离线</span></div>
+  <button class="btn sm" id="muteBtn" title="音效开关">♪ 音效 开</button>
 
   <!-- 菜单 -->
   <section id="menu" class="screen on">
@@ -375,6 +377,74 @@ const SYNTAX_Q=[
 ];
 
 "use strict";
+/* ============ 音效引擎（Web Audio，与战役版同款） ============ */
+const Sfx={
+  ctx:null,master:null,muted:false,
+  init(){
+    if(this.ctx){if(this.ctx.state==='suspended'){try{this.ctx.resume()}catch(e){}}return}
+    const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    try{
+      this.ctx=new AC();this.master=this.ctx.createGain();
+      this.master.gain.value=this.muted?0:.35;this.master.connect(this.ctx.destination);this.ambience();
+    }catch(e){this.ctx=null}
+  },
+  t(){return this.ctx?this.ctx.currentTime:0},
+  tone(f,d,type,vol,to){
+    if(!this.ctx||this.muted)return;
+    const t=this.t(),o=this.ctx.createOscillator(),g=this.ctx.createGain();
+    o.type=type||'sine';o.frequency.setValueAtTime(f,t);
+    if(to)o.frequency.exponentialRampToValueAtTime(Math.max(20,to),t+d);
+    g.gain.setValueAtTime(vol||.2,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    o.connect(g);g.connect(this.master);o.start(t);o.stop(t+d+.02);
+  },
+  noise(d,vol,cut){
+    if(!this.ctx||this.muted)return;
+    const t=this.t(),len=Math.max(1,Math.floor(this.ctx.sampleRate*d));
+    const buf=this.ctx.createBuffer(1,len,this.ctx.sampleRate),data=buf.getChannelData(0);
+    for(let i=0;i<len;i++)data[i]=Math.random()*2-1;
+    const s=this.ctx.createBufferSource();s.buffer=buf;
+    const f=this.ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=cut||2000;
+    const g=this.ctx.createGain();g.gain.setValueAtTime(vol||.2,t);
+    g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    s.connect(f);f.connect(g);g.connect(this.master);s.start(t);
+  },
+  ambience(){
+    if(!this.ctx)return;
+    const g=this.ctx.createGain();g.gain.value=.011;
+    [55,55.6,82.5].forEach(f=>{const o=this.ctx.createOscillator();o.type='sawtooth';o.frequency.value=f;o.connect(g);o.start()});
+    g.connect(this.master);
+  },
+  click(){this.tone(680,.045,'square',.12)},
+  hover(){this.tone(420,.03,'sine',.05)},
+  /* 开局：低频推进 + 噪声扫场 */
+  start(){this.tone(70,.5,'sawtooth',.24,180);this.noise(.4,.14,600);
+    setTimeout(()=>this.tone(880,.13,'square',.16),260)},
+  /* 答对：清脆命中；连对越高音调越高 */
+  right(combo){
+    const c=Math.max(0,Math.min(12,(combo||1)-1)),f=660*Math.pow(1.0595,c);
+    this.tone(f,.09,'triangle',.2);setTimeout(()=>this.tone(f*1.5,.16,'triangle',.2),75);
+  },
+  /* 答错：低沉受击 */
+  wrong(){this.tone(230,.28,'sawtooth',.28,70);this.noise(.22,.22,1000)},
+  /* 抢答锁定 */
+  lock(){this.tone(150,.12,'square',.14,90)},
+  /* 倒计时读秒 */
+  tick(){this.tone(1000,.05,'square',.12)},
+  /* 时间告警 */
+  alarm(){for(let i=0;i<3;i++)setTimeout(()=>{this.tone(880,.13,'square',.16);setTimeout(()=>this.tone(620,.13,'square',.16),140)},i*300)},
+  /* 云端房间同步 */
+  radio(){this.noise(.25,.08,1800);this.tone(1180,.06,'square',.05)},
+  error(){this.tone(180,.3,'sawtooth',.2,60)},
+  win(){[392,523,659,784,1047].forEach((f,i)=>setTimeout(()=>this.tone(f,.4,'triangle',.22),i*130))},
+  lose(){[330,262,196,147].forEach((f,i)=>setTimeout(()=>this.tone(f,.38,'sawtooth',.2),i*160))}
+};
+/* 音效开关：记忆到 localStorage */
+try{Sfx.muted=localStorage.getItem('dzpk_muted')==='1'}catch(e){}
+/* 浏览器自动播放策略：首次任意点击/按键时解锁音频上下文 */
+(function(){
+  const unlock=()=>{Sfx.init()};
+  ['pointerdown','keydown','touchstart'].forEach(ev=>window.addEventListener(ev,unlock,{once:true,capture:true}));
+})();
 /* ============ 云端连接（复用英语学习台 Supabase） ============ */
 const CLOUD={url:'https://strpngixbjziivgbttzc.supabase.co',
   key:'sb_publishable_m2pMJxkdHH5NE6g-oNwY3g_c6CSn1k-',table:'students'};
@@ -506,9 +576,11 @@ function nextQuestion(){
 function tickClock(){
   const left=Math.max(0,P.duration-Math.floor((Date.now()-P.startTs)/1000));
   $('bClock').textContent=`${String(Math.floor(left/60)).padStart(2,'0')}:${String(left%60).padStart(2,'0')}`;
-  if(left<=0&&P.mode){clearInterval(P.timer);finishBattle()}
+  /* 最后 10 秒逐秒读秒，最后 3 秒告警 */
+  if(P.mode&&left<=10&&left>0&&P._lastTick!==left){P._lastTick=left;if(left<=3)Sfx.alarm();else Sfx.tick()}
+  if(left<=0&&P.mode){clearInterval(P.timer);Sfx.alarm();finishBattle()}
 }
-function startClock(sec){P.duration=sec;P.startTs=Date.now();clearInterval(P.timer);P.timer=setInterval(tickClock,500);tickClock()}
+function startClock(sec){P.duration=sec;P.startTs=Date.now();P._lastTick=-1;clearInterval(P.timer);P.timer=setInterval(tickClock,500);tickClock()}
 
 /* ============ 模式一：同设备双人抢答 ============ */
 const D={p1:{name:'',sid:'',score:0,combo:0,lockUntil:0,answered:0,correct:0,wrong:[]},
@@ -525,7 +597,7 @@ function startLocal(){
   $('duoBoard').style.display='grid';$('netBoard').style.display='none';
   $('bMode').textContent=`⚔ 同设备双人 · ${ZNAME[lv.zone]} 第${lv.unit+1}关 · 80题`;
   $('pc1n').textContent=D.p1.name;$('pc2n').textContent=D.p2.name;
-  updateDuo();show('battle');renderQ();startClock(80*20);
+  updateDuo();show('battle');renderQ();Sfx.init();Sfx.start();startClock(80*20);
 }
 function updateDuo(){
   $('pc1s').textContent=D.p1.score;$('pc2s').textContent=D.p2.score;
@@ -536,7 +608,7 @@ function localAnswer(who,idx){
   if(P.mode!=='local')return;
   const q=P.questions[P.qi];if(!q)return;
   const pl=D[who],now=Date.now();
-  if(now<pl.lockUntil){toast(`${pl.name} 锁定中，稍后作答`);return}
+  if(now<pl.lockUntil){toast(`${pl.name} 锁定中，稍后作答`);Sfx.lock();return}
   if(P.locked)return;
   P.locked=true; // 一人抢到即锁定本题
  const ok=idx===q.a;
@@ -546,8 +618,9 @@ function localAnswer(who,idx){
  $('fb').textContent=(ok?'✓ 命中考点！\n':'✗ 判断失误。\n')+q.exp;
  pl.answered++;if(ok)pl.correct++;
  if(ok){pl.combo++;const gain=100+Math.min(pl.combo-1,5)*20;pl.score+=gain;
+ Sfx.right(pl.combo);
  toast(`${pl.name} 抢答成功 +${gain}`)}
- else{pl.combo=0;pl.score-=50;pl.lockUntil=now+2000;pl.wrong.push(wbEntry(q,idx));toast(`${pl.name} 抢错 −50，锁定 2 秒`)}
+ else{pl.combo=0;pl.score-=50;pl.lockUntil=now+2000;pl.wrong.push(wbEntry(q,idx));Sfx.wrong();toast(`${pl.name} 抢错 −50，锁定 2 秒`)}
  (who==='p1'?$('pc1'):$('pc2')).classList.add(who==='p1'?'hit1':'hit2');
  setTimeout(()=>{(who==='p1'?$('pc1'):$('pc2')).classList.remove(who==='p1'?'hit1':'hit2')},300);
  updateDuo();
@@ -556,14 +629,14 @@ function localAnswer(who,idx){
 
 /* ============ 模式三：同设备单人作战 ============ */
 function startSolo(){
-  D.solo={name:$('soloName').value.trim()||'考生',sid:$('soloSid').value.trim(),score:0,answered:0,correct:0,wrong:[]};
+  D.solo={name:$('soloName').value.trim()||'考生',sid:$('soloSid').value.trim(),score:0,answered:0,correct:0,wrong:[],combo:0};
   P.mode='solo';P.qi=0;P.locked=false;
   const lv=parseSel($('soloBank').value);P.zone=lv.zone;P.unit=lv.unit;
   P.questions=buildUnitQuestions(lv.zone,lv.unit,80,false,seeded(Math.floor(Math.random()*2**31)));
   $('duoBoard').style.display='none';$('netBoard').style.display='none';
   $('bMode').textContent=`🎯 单人作战 · ${ZNAME[lv.zone]} 第${lv.unit+1}关 · 80题`;
   $('bMyScore').textContent='分数 0';
-  show('battle');renderQ();startClock(80*22);
+  show('battle');renderQ();Sfx.init();Sfx.start();startClock(80*22);
 }
 function soloAnswer(idx){
   if(P.mode!=='solo'||P.locked)return;
@@ -576,6 +649,8 @@ function soloAnswer(idx){
   D.solo.answered++;if(ok)D.solo.correct++;
   if(!ok)D.solo.wrong.push(wbEntry(q,idx));
   D.solo.score+=ok?100:-30;
+  D.solo.combo=ok?((D.solo.combo||0)+1):0;
+  ok?Sfx.right(D.solo.combo):Sfx.wrong();
   $('bMyScore').textContent=`分数 ${D.solo.score} · 正确率 ${acc(D.solo)}%`;
   setTimeout(nextQuestion,1400);
 }
@@ -592,9 +667,9 @@ async function netCreate(){
     setConn(false,'连接中…');
     await cloudUpsert([{sid:ROOM_PREFIX+code,name:code,data:room,updated_at:new Date().toISOString()}]);
     N.code=code;$('roomCodeShow').textContent=code;
-    $('hostOpts').style.display='block';setConn(true,'云端已连接');
+    $('hostOpts').style.display='block';setConn(true,'云端已连接');Sfx.radio();
     pollRoom();toast('房间已创建，把房间码发给同学');
-  }catch(e){err('创建失败：'+e.message);setConn(false,'云端异常')}
+  }catch(e){err('创建失败：'+e.message);setConn(false,'云端异常');Sfx.error()}
 }
 async function netJoin(){
   clearErr();const nick=$('netName').value.trim(),code=$('netCode').value.trim().toUpperCase();
@@ -655,14 +730,14 @@ async function enterNetBattle(){
   P.questions=buildUnitQuestions(lv.zone,lv.unit,N.room.total,false,seeded(N.room.seed||1));
   $('duoBoard').style.display='none';$('netBoard').style.display='block';
   $('bMode').textContent=`🌐 云端战局 ${N.code} · ${ZNAME[lv.zone]} 第${lv.unit+1}关`;
-  show('battle');renderQ();
+  show('battle');renderQ();Sfx.init();Sfx.start();
   const elapsed=Math.floor((Date.now()-N.room.started)/1000);
   startClock(Math.max(30,N.room.total*22-elapsed));
 }
 async function netAnswer(idx){
   if(P.mode!=='net'||P.locked)return;
   const q=P.questions[P.qi];if(!q)return;
-  if(N.ans[P.qi]!==undefined){toast('本题已作答');return}
+  if(N.ans[P.qi]!==undefined){toast('本题已作答');Sfx.lock();return}
   P.locked=true;
   const ok=idx===q.a;
   revealAnswer(idx,q.a);
@@ -670,12 +745,14 @@ async function netAnswer(idx){
   $('fb').textContent=(ok?'✓ 命中考点！\n':'✗ 判断失误。\n')+q.exp;
   N.ans[P.qi]={ok,idx,ts:Date.now()};
   if(!ok)N.wrong.push(wbEntry(q,idx));
+  P.myCombo=ok?((P.myCombo||0)+1):0;
+  ok?Sfx.right(P.myCombo):Sfx.wrong();
   P.myScore+=ok?100:-30;$('bMyScore').textContent='分数 '+P.myScore;
   try{
     await cloudUpsert([{sid:N.sid,name:N.nick,
       data:{score:P.myScore,ans:N.ans,joined:0,bank:N.room.bank},updated_at:new Date().toISOString()}]);
     setConn(true,'分数已同步');
-  }catch(e){setConn(false,'上传失败')}
+  }catch(e){setConn(false,'上传失败');Sfx.error()}
   setTimeout(nextQuestion,1500);
 }
 async function syncBoard(){
@@ -1081,6 +1158,14 @@ async function finishBattle(){
   }
   pt.innerHTML=awardLine||'—';
   pt.style.color=awardLine.indexOf('✅')>=0?'var(--green)':'var(--amber)';
+  /* 结算音效：达标/获胜放胜利音，未达标放失败音 */
+  try{
+    let win=false;
+    if(P.mode==='local')win=Math.max(acc(D.p1),acc(D.p2))>=80;
+    else if(P.mode==='solo')win=acc(D.solo)>=80;
+    else win=awardLine.indexOf('云端本机')>=0;
+    win?Sfx.win():Sfx.lose();
+  }catch(e){}
   // 错题本：各玩家按自己的学号分别存档，并在结算页展示各自错题
   await saveAndShowWrongs();
 }
@@ -1110,6 +1195,26 @@ function clearErr(){$('netErr').textContent=''}
 function err(m){$('netErr').textContent=m}
 
 /* ============ 事件绑定 ============ */
+/* 音效开关按钮 */
+(function(){
+  const b=$('muteBtn');if(!b)return;
+  const paint=()=>{b.textContent=Sfx.muted?'♪ 音效 关':'♪ 音效 开'};
+  paint();
+  b.onclick=()=>{
+    Sfx.init();Sfx.muted=!Sfx.muted;
+    try{localStorage.setItem('dzpk_muted',Sfx.muted?'1':'0')}catch(e){}
+    if(Sfx.master)Sfx.master.gain.value=Sfx.muted?0:.35;
+    paint();if(!Sfx.muted)Sfx.click();
+  };
+})();
+/* 通用按钮点击音（捕获阶段，先于业务逻辑） */
+document.addEventListener('click',e=>{
+  const t=e.target&&e.target.closest&&e.target.closest('.btn,.modecard');
+  if(!t||t.id==='muteBtn')return;
+  Sfx.init();Sfx.click();
+},true);
+/* 选项悬停音 */
+$('opts').addEventListener('mouseover',e=>{if(e.target.closest&&e.target.closest('.opt'))Sfx.hover()});
 $('cardLocal').onclick=()=>{show('localSetup');syncLevelSelect('localBank',($('p1sid').value||'').trim(),'localLpHint')};
 $('cardSolo').onclick=()=>{show('soloSetup');syncLevelSelect('soloBank',($('soloSid').value||'').trim(),'soloLpHint')};
 $('cardNet').onclick=()=>{clearErr();$('hostOpts').style.display='none';$('joinWait').style.display='none';show('netLobby');syncLevelSelect('netBank',($('netSid').value||'').trim(),'netLpHint')};
@@ -1154,8 +1259,9 @@ $('opts').addEventListener('click',e=>{
  }else if(P.mode==='solo')soloAnswer(i);
  else if(P.mode==='net')netAnswer(i);
 });
-// 键盘
+// 键盘（任何按键都顺带解锁音频上下文）
 document.addEventListener('keydown',e=>{
+  Sfx.init();
   if(P.mode==='local'){
     const map1={'1':0,'2':1,'3':2,'4':3},map2={'7':0,'8':1,'9':2,'0':3};
     if(map1[e.key]!==undefined)localAnswer('p1',map1[e.key]);
