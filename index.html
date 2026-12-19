@@ -331,7 +331,12 @@ details[open] summary{margin-bottom:10px}
 .dz-pill{flex:0 0 auto;font-size:11px;background:rgba(127,216,74,.14);color:#9be36a;border:1px solid rgba(127,216,74,.32);padding:4px 10px;border-radius:999px;white-space:nowrap}
 .dz-shell{width:100%;height:70vh;min-height:460px;border-radius:16px;overflow:hidden;border:1px solid #1a2a1e;background:#070a09;box-shadow:var(--shadow)}
 .dz-frame{width:100%;height:100%;border:0;display:block;background:#070a09}
-@media(max-width:767px){.dz-hero{padding:11px 13px;border-radius:14px}.dz-title{font-size:14px}.dz-sub{font-size:10px}.dz-shell{border-radius:14px;min-height:420px}}
+.dz-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.dz-tab{flex:1 1 150px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 12px;border-radius:12px;border:1px solid #243024;background:#101722;color:#cfe0d2;font-size:13px;font-weight:700;cursor:pointer;line-height:1.35;text-align:left;transition:border-color .18s,background .18s}
+.dz-tab small{font-weight:400;font-size:10px;color:#8aa392}
+.dz-tab:hover{border-color:#3a5a3c}
+.dz-tab.on{background:linear-gradient(135deg,#17321c,#1f3d1e);border-color:#7fd84a;color:#eaffdd;box-shadow:0 0 0 1px rgba(127,216,74,.25)}
+@media(max-width:767px){.dz-tab{padding:7px 9px;font-size:12px;border-radius:10px}.dz-tab small{font-size:9px}}@media(max-width:767px){.dz-hero{padding:11px 13px;border-radius:14px}.dz-title{font-size:14px}.dz-sub{font-size:10px}.dz-shell{border-radius:14px;min-height:420px}}
 </style>
 </head>
 <body>
@@ -1680,12 +1685,22 @@ function checkBadges(){
   if(grants.length)toast('🎉 解锁勋章：'+grants.join('、'));
 }
 
-/* ======================= 词汇暗区突围版（内嵌 iframe） ======================= */
+/* ======================= 词汇暗区突围版（内嵌 iframe · 三版切换） ======================= */
+const DZ_GAMES={
+  campaign:{name:'🎯 高考战役版',desc:'三战区 140 关 · 单人推进 · 按学习台口径计分',file:'vocab-darkzone.html',b64:'__DZ_B64__',sync:1},
+  pk:{name:'⚔️ 高考 PK 版',desc:'同设备双人 / 单人 / 云端 1-8 人 · 按学习台口径计分',file:'vocab-darkzone-pk.html',b64:'__DZ_PK_B64__',sync:1},
+  zz:{name:'📗 中招版',desc:'初中词汇撤离 · 独立练习，不写学习台积分',file:'vocab-darkzone-zz.html',b64:'__DZ_ZZ_B64__',sync:0}
+};
+function dzCur(){return DZ_GAMES[window.__dzGame]?window.__dzGame:'campaign';}
 function viewDarkzone(){
-  const sid=(state.identity&&state.identity.sid)||'';
+  const sid=(state.identity&&state.identity.sid)||'',cur=dzCur();
+  let tabs='<div class="dz-tabs">';
+  for(const k in DZ_GAMES){const g=DZ_GAMES[k];tabs+='<button type="button" class="dz-tab'+(k===cur?' on':'')+'" data-dz="'+k+'">'+g.name+'<small>'+g.desc+'</small></button>';}
+  tabs+='</div>';
   return '<div class="dz-hero"><div class="dz-hero-l"><div class="dz-title">🎮 词汇暗区突围版</div>'
     +'<div class="dz-sub">英语词汇撤离行动 · 与「词汇王者版」共用同一学号，积分与关卡进度云端实时互通</div></div>'
     +'<div class="dz-pill">'+(sid?('学号 '+sid):'未登录学号')+'</div></div>'
+    +tabs
     +'<div class="dz-shell"><iframe id="dzFrame" class="dz-frame" title="词汇暗区突围版" allow="autoplay; fullscreen"></iframe></div>';
 }
 function dzFit(){
@@ -1697,18 +1712,31 @@ function dzFit(){
     box.style.height=Math.max(420,Math.floor(window.innerHeight-r.top-tbf-14))+'px';
   }catch(_){}
 }
+function dzFeedSid(f,sid,allow){
+  if(!sid||!allow)return;
+  try{const d=f.contentDocument;if(d){['soldierSid','p1sid','soloSid','netSid','wbSid'].forEach(function(id){const el=d.getElementById(id);if(el&&!el.value)el.value=sid;});}}catch(_){}
+  try{if(f.contentWindow)f.contentWindow.postMessage({type:'dz-set-sid',sid:sid},'*');}catch(_){}
+}
 function mountDarkzone(){
   const f=document.getElementById('dzFrame');if(!f)return;
-  const sid=(state.identity&&state.identity.sid)||'';
+  const sid=(state.identity&&state.identity.sid)||'',g=DZ_GAMES[dzCur()];
   if(!window.__dzResizeBound){window.__dzResizeBound=true;window.addEventListener('resize',dzFit,{passive:true});}
-  f.onload=function(){try{const d=f.contentDocument;if(d){const inp=d.getElementById('soldierSid');if(inp&&sid)inp.value=sid;}}catch(_){}};
-  if(window.__DZ_B64){
-    try{const bin=atob(window.__DZ_B64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);f.srcdoc=new TextDecoder('utf-8').decode(u);}catch(_){}
+  f.onload=function(){dzFeedSid(f,sid,g.sync);};
+  const b64=window[g.b64];
+  if(typeof b64==='string'&&b64.length>100){
+    try{const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);f.srcdoc=new TextDecoder('utf-8').decode(u);}catch(_){}
   }else{
-    f.src='vocab-darkzone.html'+(sid?'?sid='+encodeURIComponent(sid):'');
+    f.removeAttribute('srcdoc');
+    f.src=g.file+(sid&&g.sync?('?sid='+encodeURIComponent(sid)):'');
   }
   setTimeout(dzFit,30);
 }
+document.addEventListener('click',function(e){
+  const b=e.target&&e.target.closest?e.target.closest('.dz-tab'):null;if(!b||!b.dataset.dz||!DZ_GAMES[b.dataset.dz])return;
+  window.__dzGame=b.dataset.dz;
+  document.querySelectorAll('.dz-tab').forEach(function(x){x.classList.toggle('on',x===b);});
+  mountDarkzone();
+});
 
 /* ======================= 各模块渲染 ======================= */
 function render(){
@@ -4219,6 +4247,6 @@ render();
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261219b"></script>
+<script src="vocab-module.js?v=20261219c"></script>
 </body>
 </html>
