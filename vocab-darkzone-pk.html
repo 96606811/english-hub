@@ -107,6 +107,25 @@ input:focus,select:focus{border-color:var(--green)}
   border-left:2px solid var(--line);padding-left:12px;white-space:pre-line}
 .fb.good{border-color:var(--green);color:#bfe59f}
 .fb.bad{border-color:var(--red);color:#f0a49c}
+/* 同设备双人：左右各一套独立答题按钮（互不影响） */
+.duopads{position:absolute;left:0;right:0;bottom:10px;display:none;justify-content:space-between;align-items:flex-end;padding:0 10px;pointer-events:none;z-index:15}
+.duopads.on{display:flex}
+.pad{pointer-events:auto;border:1px solid var(--line);background:rgba(10,16,12,.88);border-radius:8px;padding:8px;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.pad.p1pad{border-color:var(--green-d);box-shadow:0 0 18px rgba(127,216,74,.12)}
+.pad.p2pad{border-color:var(--blue);box-shadow:0 0 18px rgba(95,168,245,.12)}
+.padname{font-size:11px;letter-spacing:2px;text-align:center;margin-bottom:6px}
+.p1pad .padname{color:var(--green)}.p2pad .padname{color:var(--blue)}
+.padgrid{display:grid;grid-template-columns:repeat(2,minmax(74px,22vw));gap:8px}
+.padbtn{border:1px solid var(--line);background:#0c120e;color:var(--txt);padding:12px 8px;font-size:14px;line-height:1.35;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:7px;text-align:left;min-height:54px;word-break:break-word;-webkit-tap-highlight-color:transparent}
+.padbtn .pk{flex:0 0 auto;width:22px;height:22px;border:1px solid var(--green-d);color:var(--green);display:flex;align-items:center;justify-content:center;font-size:12px;border-radius:3px}
+.p2pad .padbtn .pk{border-color:var(--blue);color:var(--blue)}
+.padbtn:active{background:#152014;border-color:var(--green)}
+.p2pad .padbtn:active{background:#101a26;border-color:var(--blue)}
+.padbtn.dis{opacity:.45;pointer-events:none}
+.padbtn.right{border-color:var(--green);background:#1a2c19}
+.padbtn.wrong{border-color:var(--red);background:#2a1412}
+/* 双人模式下中央选项仅作展示，避免两人同时点互相干扰 */
+.opts.duooff{pointer-events:none;opacity:.72}
 
 /* 排行榜 */
 .board{width:min(560px,96vw);border:1px solid var(--line);background:var(--panel);padding:16px 20px}
@@ -276,6 +295,17 @@ select option:disabled{color:var(--dim);font-style:italic}
         <div class="qsub" id="qsub"></div>
         <div class="opts" id="opts"></div>
         <div class="fb" id="fb">等待作答…</div>
+      </div>
+    </div>
+    <!-- 同设备双人：左右各一套独立答题按钮，两人同时按互不影响 -->
+    <div class="duopads" id="duoPads">
+      <div class="pad p1pad">
+        <div class="padname" id="p1padName">P1</div>
+        <div class="padgrid" id="p1pad"></div>
+      </div>
+      <div class="pad p2pad">
+        <div class="padname" id="p2padName">P2</div>
+        <div class="padgrid" id="p2pad"></div>
       </div>
     </div>
   </section>
@@ -558,9 +588,37 @@ function renderQ(){
     b.dataset.i=i;wrap.appendChild(b);
   });
   $('bProgress').textContent=`题目 ${P.qi+1}/${P.questions.length}`;
+  renderDuoPads(q);
+}
+/* 同设备双人：左右两套独立按钮，文本与当前题目同步 */
+function renderDuoPads(q){
+  const pads=$('duoPads');if(!pads)return;
+  const on=P.mode==='local';
+  pads.classList.toggle('on',on);
+  const wrap=$('opts');if(wrap)wrap.classList.toggle('duooff',on);
+  if(!on)return;
+  ['p1','p2'].forEach(who=>{
+    const box=$(who+'pad');if(!box)return;
+    box.innerHTML='';
+    q.opts.forEach((o,i)=>{
+      const b=document.createElement('button');
+      b.type='button';b.className='padbtn';b.dataset.who=who;b.dataset.i=i;
+      b.innerHTML=`<span class="pk">${'ABCD'[i]}</span><span>${o}</span>`;
+      box.appendChild(b);
+    });
+  });
+  const n1=$('p1padName'),n2=$('p2padName');
+  if(n1)n1.textContent=(D.p1&&D.p1.name)||'P1';
+  if(n2)n2.textContent=(D.p2&&D.p2.name)||'P2';
 }
 function revealAnswer(picked,correct){
   document.querySelectorAll('.opt').forEach(b=>{
+    const i=+b.dataset.i;b.classList.add('dis');
+    if(i===correct)b.classList.add('right');
+    else if(i===picked&&picked!==correct)b.classList.add('wrong');
+  });
+  /* 同步左右两套按钮的判定态 */
+  document.querySelectorAll('.padbtn').forEach(b=>{
     const i=+b.dataset.i;b.classList.add('dis');
     if(i===correct)b.classList.add('right');
     else if(i===picked&&picked!==correct)b.classList.add('wrong');
@@ -1343,16 +1401,24 @@ $('overAgain').onclick=()=>{
   else show('netLobby');
 };
 $('overMenu').onclick=()=>{$('overAgain').onclick();show('menu')};
-// 本地双人点击选项：临时按左右半屏判断归属
+// 本地双人点击选项：双人模式改用左右独立按钮，中央选项仅作展示（避免两人同时点互相干扰）
 $('opts').addEventListener('click',e=>{
   const b=e.target.closest('.opt');if(!b)return;const i=+b.dataset.i;
- if(P.mode==='local'){
- // 左半屏点=玩家1，右半屏点=玩家2
- const half=b.getBoundingClientRect().left<innerWidth/2?'p1':'p2';
- localAnswer(half,i);
- }else if(P.mode==='solo')soloAnswer(i);
+ if(P.mode==='local')return;                 /* 双人：只认左右两套按钮 */
+ else if(P.mode==='solo')soloAnswer(i);
  else if(P.mode==='net')netAnswer(i);
 });
+/* 双人独立按钮：各自绑定自己的玩家，互不影响 */
+(function(){
+  const pads=$('duoPads');if(!pads)return;
+  pads.addEventListener('click',e=>{
+    const b=e.target.closest&&e.target.closest('.padbtn');
+    if(!b||b.classList.contains('dis'))return;
+    if(P.mode!=='local')return;
+    Sfx.init();
+    localAnswer(b.dataset.who,+b.dataset.i);
+  });
+})();
 // 键盘（任何按键都顺带解锁音频上下文）
 document.addEventListener('keydown',e=>{
   Sfx.init();
