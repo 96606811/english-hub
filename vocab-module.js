@@ -819,28 +819,28 @@ function vsSlot(x){if(x&&Number.isInteger(x._slot)&&x._slot>=0)return x._slot;re
 function vocab(){
   if(!state.vocab)state.vocab={};
   const sv=state.vocab;
-  if(sv.best){state.vocab={basic:{best:sv.best,bestAcc:sv.bestAcc||{},merit:sv.merit||0,medals:sv.medals||{S:0,A:0,B:0,C:0},hit:sv.hit||0,miss:sv.miss||0,mistakes:sv.mistakes||{},finale:!!sv.finale},adv:null}}
-  const blank=()=>({best:{},bestAcc:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{}});
+  if(sv.best){state.vocab={basic:{best:sv.best,bestAcc:sv.bestAcc||{},merit:sv.merit||0,medals:sv.medals||{S:0,A:0,B:0,C:0},hit:sv.hit||0,miss:sv.miss||0,mistakes:sv.mistakes||{},attempts:sv.attempts||{},passes:sv.passes||{},finale:!!sv.finale},adv:null}}
+  const blank=()=>({best:{},bestAcc:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},attempts:{},passes:{}});
   if(!sv.basic)sv.basic=blank();if(!sv.adv)sv.adv=blank();if(!sv.book)sv.book=blank();
   const v=sv[vVer];
-  if(!v.medals)v.medals={S:0,A:0,B:0,C:0};if(!v.best)v.best={};if(!v.mistakes)v.mistakes={};if(!v.bestAcc)v.bestAcc={};
+  if(!v.medals)v.medals={S:0,A:0,B:0,C:0};if(!v.best)v.best={};if(!v.mistakes)v.mistakes={};if(!v.bestAcc)v.bestAcc={};if(!v.attempts)v.attempts={};if(!v.passes)v.passes={};
   return v;
 }
 function vUnitAcc(v,k){if(v.bestAcc&&typeof v.bestAcc[k]==='number')return v.bestAcc[k];const r=v.best&&v.best[k];return (r==='S'||r==='A')?95:(r==='B'?80:0)}
 function vClearedIn(v){return VERKEYS().filter(k=>vUnitAcc(v,k)>=80).length}
 function vCleared(){return vClearedIn(vocab())}
 /* ---------- 多账号：一人一账号，一人一份进度与积分 ---------- */
-function vBlankBook(){return {best:{},bestAcc:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false}}
+function vBlankBook(){return {best:{},bestAcc:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false,attempts:{},passes:{}}}
 function vocabOfSid(sid){
   if(!sid)return null;
   if(state.identity&&state.identity.sid===sid)return vocab();
   const r=state.roster&&state.roster[sid];if(!r)return null;
   if(!r.vocab)r.vocab={};
   const sv=r.vocab;
-  if(sv.best)r.vocab={basic:{best:sv.best||{},bestAcc:sv.bestAcc||{},merit:sv.merit||0,medals:sv.medals||{S:0,A:0,B:0,C:0},hit:sv.hit||0,miss:sv.miss||0,mistakes:sv.mistakes||{},finale:!!sv.finale},adv:null};
+  if(sv.best)r.vocab={basic:{best:sv.best||{},bestAcc:sv.bestAcc||{},merit:sv.merit||0,medals:sv.medals||{S:0,A:0,B:0,C:0},hit:sv.hit||0,miss:sv.miss||0,mistakes:sv.mistakes||{},attempts:sv.attempts||{},passes:sv.passes||{},finale:!!sv.finale},adv:null};
   if(!sv.basic)sv.basic=vBlankBook();if(!sv.adv)sv.adv=vBlankBook();if(!sv.book)sv.book=vBlankBook();
   const v=sv[vVer];
-  if(!v.medals)v.medals={S:0,A:0,B:0,C:0};if(!v.best)v.best={};if(!v.mistakes)v.mistakes={};if(!v.bestAcc)v.bestAcc={};
+  if(!v.medals)v.medals={S:0,A:0,B:0,C:0};if(!v.best)v.best={};if(!v.mistakes)v.mistakes={};if(!v.bestAcc)v.bestAcc={};if(!v.attempts)v.attempts={};if(!v.passes)v.passes={};
   return v;
 }
 function acctNameOf(sid){const r=state.roster&&state.roster[sid];return (r&&r.identity&&r.identity.name)||r&&r.name||''}
@@ -914,6 +914,17 @@ function vAwardTo(sid,acc,timeMs,total){
   if(!prev||VKEY[rank]>VKEY[prev]){const oldM=prev?VMEDAL[prev].m:0;if(prev)v.medals[prev]--;v.medals[rank]++;v.merit+=VMEDAL[rank].m-oldM;v.best[vUnit]=rank}
   if(acc>=80){const root=vDocRoot(sid);vBonus(root,sid,VC_PASS,'词汇闯关通过一关');try{vClrRecord(sid,v,vVer)}catch(e){}}
   return true;
+}
+/* 每关尝试/通关次数：每次有效结算记一次尝试；准确率 ≥80%（与过关/积分同口径）记一次通关。
+   达成率 = 通关次数 / 尝试次数，按关卡 key 存于当前词库版本，纳入跨设备同步。 */
+function vRecordAttempt(sid,acc){
+  const v=vocabOfSid(sid);if(!v||typeof acc!=='number')return;
+  if(!v.attempts)v.attempts={};if(!v.passes)v.passes={};
+  const k=vUnit;if(!k)return;
+  v.attempts[k]=(v.attempts[k]||0)+1;
+  if(acc>=80)v.passes[k]=(v.passes[k]||0)+1;
+  /* 同设备多账号：非当前登录玩家的进度写在 roster 里，需单独推送到云端（当前账号由 cloudPush 负责） */
+  if(!(state.identity&&state.identity.sid===sid)&&typeof window.__cloudSyncRosterSid==='function')window.__cloudSyncRosterSid(sid);
 }
 function vUnlocked(k){if(window.__teacherAuth==="1")return true;const keys=VERKEYS(),i=keys.indexOf(k);if(i<=0)return true;return vUnitAcc(vocab(),keys[i-1])>=80}
 /* 已解锁的连续关数（第一关无条件计入）：多设备房间按各自账号判断有权限打哪一关 */
@@ -2317,6 +2328,7 @@ function vEnd(win,timedOut,simIndex){
    同一关卡累计 2 个达标短局 → 解锁下一关 + 积分 + 战功/星章。不达标的局不计进度。 */
 function soloFinish(me,elapsed,acc,to){
   const sid=(me&&me.sid)||(state.identity&&state.identity.sid)||'';
+  vRecordAttempt(sid,acc);
   const ok=!to&&acc>=SOLO_ACC;   // 时间由计时器判定（含时间扭转加时），这里只看准确率与是否超时
   let reward=0,unlock=false,fresh=false,pass=soloPassOf(sid,vUnit),need=SOLO_PASS_NEED,done=false;
   if(ok){
@@ -2379,6 +2391,7 @@ function pkFinalize(){
     const sc=pkScoring(r);
     const pkReward=sc.rewardOf(me);
     const myUnlock=sc.unlockOf(me);   // 所有达标者均解锁
+    if(mySid)vRecordAttempt(mySid,me.acc);
     if(myUnlock){
       playWinSfx();
       vAwardTo(mySid,me.acc,me.timeMs,me.total);
@@ -2397,6 +2410,7 @@ function pkFinalize(){
     /* 本机同屏：一人一账号。所有限时内准确率 ≥80% 的玩家均解锁并 +10 分。 */
     const sc=pkScoring(r);
     const rows=r.src.map(p=>{
+      if(p.sid)vRecordAttempt(p.sid,p.acc);
       const idx=r.qualified.indexOf(p);
       const unlock=sc.unlockOf(p);
       const rw=sc.rewardOf(p);
@@ -3443,7 +3457,7 @@ window.vocabAction=vocabAction;
 window._vdbg={VK_COMMS:VK_COMMS,openRulesModal:openRulesModal,openMissionModal:openMissionModal,openRocketModal:openRocketModal,vkRequestHint:vkRequestHint,VERKEYS:VERKEYS,vocab:vocab,vEnd:vEnd,vStart:vStart,vNow:vNow,pkClockOff:()=>pkClockOff,pkClockN:()=>pkClockN,pkLimit:pkLimit,pkLimitText:pkLimitText,pkRanking:pkRanking,pkScoring:pkScoring,testPK:(m,ps)=>{pk={mode:m,players:ps||[],room:m==="net"?"T121":"",mySlot:0,roomData:m==="net"?{players:ps||[]}:null}},testVS:(h,list)=>{vs=h;vsList=list||null},vSoloResultHTML:vSoloResultHTML,soloFinish:soloFinish,PK_LOCAL_TIME_MS:PK_LOCAL_TIME_MS,PK_NET_TIME_MS:PK_NET_TIME_MS,SOLO_TIME_MS:SOLO_TIME_MS,SOLO_ACC:SOLO_ACC,
   pkNetBegin:pkNetBegin,pkWaitTick:pkWaitTick,pkTryStartRound:pkTryStartRound,pkSetReady:pkSetReady,pkReadyPoll:pkReadyPoll,pkLeaveRoom:pkLeaveRoom,pkIsStarter:pkIsStarter,
   pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkRoomPatchAll:pkRoomPatchAll,pkSyncPlayers:pkSyncPlayers,
-  pkBindAcct:pkBindAcct,pkAcctModal:pkAcctModal,pkAcctList:pkAcctList,pkAcctLogin:pkAcctLogin,pkAcctClear:pkAcctClear,pkDraft:()=>pkDraft,pkPullRoster:pkPullRoster,acctNameOf:acctNameOf,vocabOfSid:vocabOfSid,addPointsToSid:addPointsToSid,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,unitKeys:()=>Object.keys(VD()),last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,vAwardTo:vAwardTo,vClrRecord:vClrRecord,vClrCount:vClrCount,vClrAward:vClrAward,vMilestoneAward:vMilestoneAward,vDocRoot:vDocRoot,vWeekKey:vWeekKey,vMonthKey:vMonthKey,vWeekEndKey:vWeekEndKey,VC_WEEK_NEED:VC_WEEK_NEED,VC_PASS:VC_PASS,VC_SET_BONUS:VC_SET_BONUS,VC_MONTH_BONUS:VC_MONTH_BONUS,VC_BOTH_BONUS:VC_BOTH_BONUS,VC_WEEK_BONUS:VC_WEEK_BONUS,VC_MONTH_BONUS:VC_MONTH_BONUS,
+  pkBindAcct:pkBindAcct,pkAcctModal:pkAcctModal,pkAcctList:pkAcctList,pkAcctLogin:pkAcctLogin,pkAcctClear:pkAcctClear,pkDraft:()=>pkDraft,pkPullRoster:pkPullRoster,acctNameOf:acctNameOf,vocabOfSid:vocabOfSid,addPointsToSid:addPointsToSid,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,unitKeys:()=>Object.keys(VD()),last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,vAwardTo:vAwardTo,vRecordAttempt:vRecordAttempt,vClrRecord:vClrRecord,vClrCount:vClrCount,vClrAward:vClrAward,vMilestoneAward:vMilestoneAward,vDocRoot:vDocRoot,vWeekKey:vWeekKey,vMonthKey:vMonthKey,vWeekEndKey:vWeekEndKey,VC_WEEK_NEED:VC_WEEK_NEED,VC_PASS:VC_PASS,VC_SET_BONUS:VC_SET_BONUS,VC_MONTH_BONUS:VC_MONTH_BONUS,VC_BOTH_BONUS:VC_BOTH_BONUS,VC_WEEK_BONUS:VC_WEEK_BONUS,VC_MONTH_BONUS:VC_MONTH_BONUS,
   VK_COMMS:VK_COMMS,VK_LINES:VK_LINES,vkSpeak:vkSpeak,vkVoiceLine:vkVoiceLine,vkPlayAll:vkPlayAll,vkSetVoice:vkSetVoice,vkStopVoice:vkStopVoice,vkAutoWelcome:vkAutoWelcome,vkResetWelcome:vkResetWelcome,vkVoiceOn:()=>vkVoiceOn,vDispEn:vDispEn,vDispCn:vDispCn,setVer:k=>{vVer=k},vTileSizeCls:vTileSizeCls,
   HEROES:HEROES,HERO_CLASSES:HERO_CLASSES,HERO_PRICE:HERO_PRICE,HERO_RANKS:HERO_RANKS,HERO_GATE:HERO_GATE,heroAcct:heroAcct,heroAcctFor:heroAcctFor,heroBuy:heroBuy,heroGiftPick:heroGiftPick,heroEnsureGift:heroEnsureGift,heroNetGrant:heroNetGrant,heroSettle:heroSettle,heroRank:heroRank,heroAvgAcc:heroAvgAcc,heroFreeIds:heroFreeIds,heroShopIds:heroShopIds,heroProfOK:heroProfOK,heroProfOf:heroProfOf,heroMedalSum:heroMedalSum,heroExchangeMedal:heroExchangeMedal,heroClassClaim:heroClassClaim,heroUnlockHidden:heroUnlockHidden,openHeroModal:openHeroModal,openHeroShop:openHeroShop,openHeroGift:openHeroGift,HERO_SKILL:HERO_SKILL,HERO_SKILL_CAP:HERO_SKILL_CAP,HERO_ULT_MAX:HERO_ULT_MAX,ULT_TIME_MS:ULT_TIME_MS,HERO_ULT_MIN_RARITY:HERO_ULT_MIN_RARITY,heroUltTimeWarp:heroUltTimeWarp,pkApplyTimeWarp:pkApplyTimeWarp,vComboHeal:vComboHeal,vComboTimeCut:vComboTimeCut,COMBO_CUT_AT:COMBO_CUT_AT,COMBO_CUT_MS:COMBO_CUT_MS,COMBO_HEAL:COMBO_HEAL,vWrong2TimeCut:vWrong2TimeCut,WRONG2_CUT_MS:WRONG2_CUT_MS,vDuelStageHTML:vDuelStageHTML,vDuelFx:vDuelFx,vDuelSync:vDuelSync,vDuelPop:vDuelPop,vSimWaveCap:vSimWaveCap,vSimReflow:vSimReflow,VWAVE_MAX:VWAVE_MAX,pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkSetReady:pkSetReady,pkTryStartRound:pkTryStartRound,heroSkillHit:heroSkillHit,heroSkillShield:heroSkillShield,heroSkillPayout:heroSkillPayout,heroSkillSlot:heroSkillSlot,heroSkillOwned:heroSkillOwned,vToast:vToast,speakEn:speakEn,vSpeechState:()=>({queued:vSpeechQueued,owner:vSpeechOwner.slot}),setVsList:a=>{vsList=a},vsList:()=>vsList,vNextWave:vNextWave,words:(k)=>{const u=VD()[k||vUnit];return u?u.words:[]},holidayNow:holidayNow,hdAcct:hdAcct,hdDone:hdDone,hdClaim:hdClaim,hdBuy:hdBuy,hdTrackCheck:hdTrackCheck,hdTrackRow:hdTrackRow,hdAccPct:hdAccPct,hdCur:hdCur,vHolidayCardHTML:vHolidayCardHTML,openHoliday:openHoliday,HOLIDAY_TASKS:HOLIDAY_TASKS,HOLIDAY_SHOP:HOLIDAY_SHOP,HOLIDAY_CFG:HOLIDAY_CFG,vHudHTML:vHudHTML,vPickCn:vPickCn,vPickEn:vPickEn,vJudge:vJudge,vPickOpt:vPickOpt,vFxLayer:vFxLayer,vFxBig:vFxBig,vFxHit:vFxHit,vSfx:vSfx,freshBattle:freshBattle,vEnd:vEnd,vStart:vStart,vPaint:vPaint,setVsObj:o=>{vs=o},getVs:()=>vs,vHeroBarHTML:vHeroBarHTML,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,SOLO_TIME_MS:SOLO_TIME_MS,SOLO_ACC:SOLO_ACC,SOLO_WORDS:SOLO_WORDS,SOLO_PASS_NEED:SOLO_PASS_NEED,soloPassOf:soloPassOf,soloSetPass:soloSetPass,soloBestOf:soloBestOf,setUnit:u=>{vUnit=u},getUnit:()=>vUnit,vkeys:()=>VERKEYS().slice(),vver:()=>vVer,unlocked:k=>vUnlocked(k),unlockedStrict:k=>vUnlockedStrict(k),unlockCount:()=>vUnlockCount(),unitIdx:k=>vUnitIdx(k),bestAccOf:k=>vUnitAcc(vocab(),k),vLastGet:()=>vLast,pkLimit:pkLimit,pkLimitText:pkLimitText,PK_LOCAL_TIME_MS:PK_LOCAL_TIME_MS,PK_NET_TIME_MS:PK_NET_TIME_MS,showPkStartFlash:showPkStartFlash,vsLimit:vsLimit,soloClaimedToday:soloClaimedToday,soloMarkToday:soloMarkToday,soloFinish:soloFinish,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio,pkSyncDebug:()=>({off:pkClockOff,n:pkClockN,wait:!!pkWaitTimer,poll:!!pkPollTimer,vnow:vNow(),now:Date.now(),sa:(pk&&pk.roomData&&pk.roomData.startAt)||0})};
 if(!state.vocab)save();
