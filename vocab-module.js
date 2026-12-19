@@ -633,10 +633,11 @@ const VSETS={};
 if(typeof UNITS!=="undefined")VSETS.basic={d:UNITS,n:"基础版",i:"📘",tag:"英汉配对 · 单词识别"};
 if(typeof UNITS_ADV!=="undefined")VSETS.adv={d:UNITS_ADV,n:"进阶版",i:"🔥",tag:"词汇拓展 · 派生链与高频短语"};
 if(typeof UNITS_BOOK!=="undefined")VSETS.book={d:UNITS_BOOK,n:"课本词汇",i:"📗",tag:"课本同步 · 四模块"};
+if(typeof UNITS_HIGH!=="undefined")VSETS.high={d:UNITS_HIGH,n:"高阶版",i:"🏆",tag:"必考3500 · 搭配与考点"};
 let vVer=VSETS.basic?"basic":(VSETS.adv?"adv":"basic");
 const VD=()=>VSETS[vVer].d;
 const VERKEYS=()=>Object.keys(VD());
-const vMeritAll=()=>((state.vocab&&state.vocab.basic?state.vocab.basic.merit:0)+(state.vocab&&state.vocab.adv?state.vocab.adv.merit:0)+(state.vocab&&state.vocab.book?state.vocab.book.merit:0));
+const vMeritAll=()=>((state.vocab&&state.vocab.basic?state.vocab.basic.merit:0)+(state.vocab&&state.vocab.adv?state.vocab.adv.merit:0)+(state.vocab&&state.vocab.book?state.vocab.book.merit:0)+(state.vocab&&state.vocab.high?state.vocab.high.merit:0));
 let AC=null,pkMuted=false,pkBgTimer=null,pkPulseStep=0,pkStartTimers=[];
 function vBeep(f,d=0.08,t="square",v=0.04){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
 /* 王者荣耀真实音效：答对播放技能音，最终胜利播放 Victory 音效 */
@@ -821,7 +822,7 @@ function vocab(){
   const sv=state.vocab;
   if(sv.best){state.vocab={basic:{best:sv.best,bestAcc:sv.bestAcc||{},merit:sv.merit||0,medals:sv.medals||{S:0,A:0,B:0,C:0},hit:sv.hit||0,miss:sv.miss||0,mistakes:sv.mistakes||{},attempts:sv.attempts||{},passes:sv.passes||{},finale:!!sv.finale},adv:null}}
   const blank=()=>({best:{},bestAcc:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},attempts:{},passes:{}});
-  if(!sv.basic)sv.basic=blank();if(!sv.adv)sv.adv=blank();if(!sv.book)sv.book=blank();
+  if(!sv.basic)sv.basic=blank();if(!sv.adv)sv.adv=blank();if(!sv.book)sv.book=blank();if(!sv.high)sv.high=blank();
   const v=sv[vVer];
   if(!v.medals)v.medals={S:0,A:0,B:0,C:0};if(!v.best)v.best={};if(!v.mistakes)v.mistakes={};if(!v.bestAcc)v.bestAcc={};if(!v.attempts)v.attempts={};if(!v.passes)v.passes={};
   return v;
@@ -879,7 +880,7 @@ function vEnsureRoot(root){
   root.rw.p=+root.rw.p||0;root.rw.b=+root.rw.b||0;return root;
 }
 function vClrCount(root,fromDate,toDate){
-  const seen={};['basic','adv','book'].forEach(function(vn){const o=root&&root[vn];if(!o||!o.clr)return;Object.keys(o.clr).forEach(function(d){if(d<fromDate||d>toDate)return;const arr=o.clr[d];if(Array.isArray(arr))arr.forEach(function(t){seen[vn+'|'+t]=1})})});return Object.keys(seen).length;
+  const seen={};['basic','adv','book','high'].forEach(function(vn){const o=root&&root[vn];if(!o||!o.clr)return;Object.keys(o.clr).forEach(function(d){if(d<fromDate||d>toDate)return;const arr=o.clr[d];if(Array.isArray(arr))arr.forEach(function(t){seen[vn+'|'+t]=1})})});return Object.keys(seen).length;
 }
 function vBonus(root,sid,n,why){
   if(!root||!sid||!n)return;vEnsureRoot(root);root.rw.p+=n;root.rw.b+=n;addPointsToSid(sid,n,why);
@@ -891,20 +892,21 @@ function vClrAward(root,sid){
 }
 function vMilestoneAward(root,sid){
   if(!root||!sid)return;vEnsureRoot(root);const today=vDateKey();
-  ['basic','adv'].forEach(function(vn){
-    const v=root[vn],keys=VERKEYS();if(!v||!keys.length||vClearedIn(v)<keys.length)return;
+  ['basic','adv','high'].forEach(function(vn){
+    const v=root[vn],keys=Object.keys(VSETS[vn].d);if(!v||!keys.length||keys.filter(function(k){return vUnitAcc(v,k)>=80}).length<keys.length)return;
     if(!root.rw.done[vn])root.rw.done[vn]={at:today};
     if(!root.rw.got[vn]){root.rw.got[vn]=1;vBonus(root,sid,VC_SET_BONUS,VSETS[vn].n+'整库通关奖励')}
   });
   const a=root.rw.done.basic&&root.rw.done.basic.at,b=root.rw.done.adv&&root.rw.done.adv.at;
   if(a&&!root.rw.got.month_basic){root.rw.got.month_basic=1;vBonus(root,sid,VC_MONTH_BONUS,'同自然月完成基础整库奖励')}
   if(b&&!root.rw.got.month_adv){root.rw.got.month_adv=1;vBonus(root,sid,VC_MONTH_BONUS,'同自然月完成进阶整库奖励')}
+  const c=root.rw.done.high&&root.rw.done.high.at;if(c&&!root.rw.got.month_high){root.rw.got.month_high=1;vBonus(root,sid,VC_MONTH_BONUS,'同自然月完成高阶整库奖励')}
   if(a&&b&&!root.rw.got.both180){const days=Math.round((vAsDate(b)-vAsDate(a))/864e5);if(days>=0&&days<VC_BOTH_DAYS){root.rw.got.both180=1;vBonus(root,sid,VC_BOTH_BONUS,'180天内完成基础与进阶整库奖励')}}
 }
 function vClrRecord(sid,vObj,vn){
   const root=vDocRoot(sid);if(!root)return;const ver=vn||vVer,v=vObj||root[ver];if(!v)return;
   if(!v.clr||typeof v.clr!=='object')v.clr={};const today=vDateKey(),tag=ver+':'+vUnit,cur=Array.isArray(v.clr[today])?v.clr[today]:[];if(cur.indexOf(tag)<0)cur.push(tag);v.clr[today]=cur;
-  const cut=vDateKey(new Date(Date.now()-190*864e5));['basic','adv','book'].forEach(function(k){const o=root[k];if(o&&o.clr)Object.keys(o.clr).forEach(function(d){if(d<cut)delete o.clr[d]})});
+  const cut=vDateKey(new Date(Date.now()-190*864e5));['basic','adv','book','high'].forEach(function(k){const o=root[k];if(o&&o.clr)Object.keys(o.clr).forEach(function(d){if(d<cut)delete o.clr[d]})});
   vClrAward(root,sid);vMilestoneAward(root,sid);
 }
 function vAwardTo(sid,acc,timeMs,total){
@@ -1255,7 +1257,7 @@ function vFitClasses(){
 }
 function viewVocab(){
   vFitClasses();
-  if(typeof UNITS==="undefined"&&typeof UNITS_ADV==="undefined"&&typeof UNITS_BOOK==="undefined")return '<div class="vops"><div class="vo-title">⚔ 词汇峡谷</div><div class="v-hint">词库文件未加载，请检查站点文件。</div></div>';
+  if(typeof UNITS==="undefined"&&typeof UNITS_ADV==="undefined"&&typeof UNITS_BOOK==="undefined"&&typeof UNITS_HIGH==="undefined")return '<div class="vops"><div class="vo-title">⚔ 词汇峡谷</div><div class="v-hint">词库文件未加载，请检查站点文件。</div></div>';
   let h;
   if(vPhase==="lobby")h=vLobbyHTML();
   else if(vPhase==="select")h=vSelectHTML();
