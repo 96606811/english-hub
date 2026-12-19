@@ -776,15 +776,17 @@ const SUMMARY=[
 /* ======================= 状态管理 ======================= */
 const KEY='engHub_v1';
 const DATA_FIELDS=['points','totalEarned','totalSeconds','vocabSeconds','practiceSeconds','daily','badges','redeemed','cardLog','streak','longestStreak','lastCheckDate','totalCheckins','totalCorrect','totalQuestions','practiceByType','readArticles','perfect','createdAt','vocab','practiceRewarded','heroAcct','org','lastLogin','lastLoginBy'];
-function defState(){return{points:0,totalEarned:0,totalSeconds:0,vocabSeconds:0,practiceSeconds:0,daily:{},badges:[],redeemed:[],streak:0,longestStreak:0,lastCheckDate:null,totalCheckins:0,totalCorrect:0,totalQuestions:0,practiceByType:{grammar:0,cloze:0,reading:0},readArticles:[],perfect:false,createdAt:new Date().toISOString(),identity:null,roster:{},practiceRewarded:{},heroAcct:null,cardLog:[],org:{},lastLogin:null,lastLoginBy:'',teacherPin:'1234',vocab:{basic:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false},adv:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false}}}}
+function defState(){return{points:0,totalEarned:0,totalSeconds:0,vocabSeconds:0,practiceSeconds:0,daily:{},badges:[],redeemed:[],streak:0,longestStreak:0,lastCheckDate:null,totalCheckins:0,totalCorrect:0,totalQuestions:0,practiceByType:{grammar:0,cloze:0,reading:0},readArticles:[],perfect:false,createdAt:new Date().toISOString(),identity:null,roster:{},practiceRewarded:{},heroAcct:null,cardLog:[],org:{},lastLogin:null,lastLoginBy:'',teacherPin:'1234',vocab:{basic:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false,attempts:{},passes:{}},adv:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false,attempts:{},passes:{}}}}}
 function vocabAgg(sv){ // 词汇三版本聚合（基础/进阶/课本，兼容旧扁平结构）
   const b=(sv&&sv.basic)||sv||{},a=(sv&&sv.adv)||{},k=(sv&&sv.book)||{};
   const best=Object.assign({},b.best||{},a.best||{},k.best||{});
   const mistakes=Object.assign({},b.mistakes||{},a.mistakes||{},k.mistakes||{});
-  return{best:best,mistakes:mistakes,merit:(b.merit||0)+(a.merit||0)+(k.merit||0),hit:(b.hit||0)+(a.hit||0)+(k.hit||0),miss:(b.miss||0)+(a.miss||0)+(k.miss||0)};
+  const attempts={},passes={};
+  [b,a,k].forEach(function(o){Object.keys((o&&o.attempts)||{}).forEach(function(kk){attempts[kk]=Math.max(attempts[kk]||0,+o.attempts[kk]||0)});Object.keys((o&&o.passes)||{}).forEach(function(kk){passes[kk]=Math.max(passes[kk]||0,+o.passes[kk]||0)})});
+  return{best:best,mistakes:mistakes,attempts:attempts,passes:passes,merit:(b.merit||0)+(a.merit||0)+(k.merit||0),hit:(b.hit||0)+(a.hit||0)+(k.hit||0),miss:(b.miss||0)+(a.miss||0)+(k.miss||0)};
 }
-function vocabUnlockHTML(best){
-  best=best||{};
+function vocabUnlockHTML(best,stats){
+  best=best||{};stats=stats||{};const AT=stats.attempts||{},PS=stats.passes||{};
   const groups=[['基础',typeof UNITS!=='undefined'?UNITS:null],['进阶',typeof UNITS_ADV!=='undefined'?UNITS_ADV:null],['课本',typeof UNITS_BOOK!=='undefined'?UNITS_BOOK:null]];
   const cells=[],stat=[];let order=0,last=0,total=0,openTotal=0;
   groups.forEach(function(g){
@@ -794,7 +796,7 @@ function vocabUnlockHTML(best){
       n++;total++;order++;
       const label=(U[k]&&U[k].cn)||k;
       const publicOpen=(g[0]==='课本'&&idx===0); // 课本第一关全员解锁，不写进 best，故不连锁解锁第二关
-      if(best[k]||publicOpen){unlocked++;openTotal++;last=order;cells.push('<span class="badge g" style="font-size:10px">✓ '+esc(label)+(publicOpen&&!best[k]?'（全员开放）':'')+'</span>')};
+      if(best[k]||publicOpen){unlocked++;openTotal++;last=order;const at=AT[k]||0,ps=PS[k]||0;cells.push('<span class="badge g" style="font-size:10px">✓ '+esc(label)+(publicOpen&&!best[k]?'（全员开放）':'')+(at?' · 过'+ps+'次 达成'+Math.round(ps/at*100)+'%':'')+'</span>')};
     });
     stat.push(g[0]+' '+unlocked+'/'+n);
   });
@@ -892,6 +894,31 @@ async function flushCloudAwards(){
       d.points=(+d.points||0)+n;d.totalEarned=(+d.totalEarned||0)+n;
       const ts=new Date().toISOString();d.updated_at=ts;
       await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?on_conflict=sid',{method:'POST',headers:cloudHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({sid:sid,name:(row&&row.name)||(local.identity&&local.identity.name)||'',data:d,updated_at:ts})});
+    }catch(e){}
+  }
+}
+/* v20261219a：同设备多账号 PK 时，把「非当前登录玩家」的 roster 进度合并式推送到云端。
+   先 GET 云端该 sid 的 data，用 mergeProgress 合并本地 roster 快照（不覆盖其他设备的新数据），再 POST 回去。 */
+let _rosterSyncQ={},_rosterSyncTimer=null;
+function cloudSyncRosterSid(sid){
+  if(!cloudReady()||!sid||badKey(sid))return;
+  _rosterSyncQ[sid]=1;
+  clearTimeout(_rosterSyncTimer);
+  _rosterSyncTimer=setTimeout(flushRosterSync,600);
+}
+window.__cloudSyncRosterSid=cloudSyncRosterSid;
+async function flushRosterSync(){
+  const q=_rosterSyncQ;_rosterSyncQ={};
+  for(const sid of Object.keys(q)){
+    const local=state.roster&&state.roster[sid];if(!local)continue;
+    try{
+      const res=await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?sid=eq.'+encodeURIComponent(sid)+'&select=data,name,updated_at',{headers:cloudHeaders()});
+      if(!res.ok)continue;
+      const row=(await res.json())[0];
+      const cloud=Object.assign({},(row&&row.data)||{});
+      const merged=mergeProgress(cloud,local);       /* 云端为底，本地 roster 合并进来 */
+      const ts=new Date().toISOString();merged.updated_at=ts;
+      await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?on_conflict=sid',{method:'POST',headers:cloudHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({sid:sid,name:(row&&row.name)||(local.identity&&local.identity.name)||'',data:merged,updated_at:ts})});
     }catch(e){}
   }
 }
@@ -1011,6 +1038,9 @@ function mergeVocabAll(a,b){
     Object.keys(y.mistakes||{}).forEach(function(k){x.mistakes[k]=numMax(x.mistakes[k],y.mistakes[k])});
     x.merit=numMax(x.merit,y.merit);
     x.hit=numMax(x.hit,y.hit);x.miss=numMax(x.miss,y.miss);
+    x.attempts=x.attempts||{};x.passes=x.passes||{};
+    Object.keys(y.attempts||{}).forEach(function(k){x.attempts[k]=numMax(x.attempts[k],y.attempts[k])});
+    Object.keys(y.passes||{}).forEach(function(k){x.passes[k]=numMax(x.passes[k],y.passes[k])});
     x.medals=x.medals||{S:0,A:0,B:0,C:0};
     Object.keys(y.medals||{}).forEach(function(k){x.medals[k]=numMax(x.medals[k],y.medals[k])});
     x.finale=!!(x.finale||y.finale);
@@ -1668,7 +1698,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-18b · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-19a · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
@@ -3500,7 +3530,7 @@ function openStudentDetail(sid){
   h+='<div class="card"><div class="section-title">🎯 词汇闯关 <span class="tag">'+Math.round(vb.merit||0)+' 战功 · 基础+进阶+课本</span></div><div class="hint" style="margin-bottom:6px">已通关 '+vSectors.length+'/'+vocabTotal()+' 个区域'+(vSectors?' · '+vSectors:'')+'</div>'+(vMs?'<div class="hint" style="margin-bottom:4px">错词/错题本</div><div class="v-mistakes">'+vMs+'</div>':'<div class="hint">暂无错词记录</div>')+'</div>';
   const pd=(s.daily||{})[today()]||{},pa=pd.practiceAcc||{},mineLv=assignArticles(id.sid||'',today());
   const lvHTML=mineLv.map((a,i)=>{const acc=pa[a.id]||0,un=i===0||((pa[mineLv[i-1].id]||0)>=80);return '<span class="badge" style="margin:3px 5px 3px 0">'+(un?'🔓':'🔒')+' 第'+(i+1)+'关 '+esc(a.title)+(acc?' · '+acc+'%':'')+'</span>'}).join('');
-  h+='<div class="card"><div class="section-title">🔓 已解锁关卡 <span class="tag">练习 / 词汇 · 教师只读</span></div><div class="hint" style="margin-bottom:6px">练习：'+(lvHTML||'暂无今日专属题')+'</div>'+vocabUnlockHTML(vb.best)+'</div>';
+  h+='<div class="card"><div class="section-title">🔓 已解锁关卡 <span class="tag">练习 / 词汇 · 教师只读</span></div><div class="hint" style="margin-bottom:6px">练习：'+(lvHTML||'暂无今日专属题')+'</div>'+vocabUnlockHTML(vb.best,vb)+'</div>';
   const mine=assignArticles(id.sid||'',today());
   h+='<div class="card"><div class="section-title">🎯 今日专属题 <span class="tag">每天更换 · 点击查看内容</span></div>'+(mine.length?mine.map((a,i)=>{
     const acc=practiceAccOf(today(),a.id);
@@ -3512,8 +3542,9 @@ function openStudentDetail(sid){
     const done=list.filter(x=>teacherSectorAcc(s,x.k)>=80).length;
     return '<div style="margin-top:9px"><div class="hint" style="margin-bottom:4px"><b>'+st.ic+' '+st.n+'</b> · 已通关 '+done+'/'+list.length+'</div><div class="row" style="flex-wrap:wrap;gap:6px">'+list.map((sc,idx)=>{
       const acc=teacherSectorAcc(s,sc.k);
+      const vstat=teacherSectorStat(s,sc.k);
       const pubOpen=(st.k==='book'&&idx===0); // 课本第一关全员解锁，展示为 🔓 但成绩仍按真实准确率
-      return '<button class="btn ghost sm" data-lv="vocab" data-lv-id="'+esc(sc.k)+'" data-lv-sid="'+esc(id.sid||'')+'">'+(sc.no?esc(sc.no)+' ':'')+(acc>=80?'✅':(pubOpen?'🔓':'🔒'))+' '+acc+'%'+(pubOpen&&acc<80?'（全员开放）':'')+'</button>';
+      return '<button class="btn ghost sm" data-lv="vocab" data-lv-id="'+esc(sc.k)+'" data-lv-sid="'+esc(id.sid||'')+'">'+(sc.no?esc(sc.no)+' ':'')+(acc>=80?'✅':(pubOpen?'🔓':'🔒'))+' '+acc+'%'+(pubOpen&&acc<80?'（全员开放）':'')+' · 过'+vstat.p+'次 达成'+vstat.r+'%'+'</button>';
     }).join('')+'</div></div>';
   }).join('');
   h+='<div class="card"><div class="section-title">🕹 词汇关卡 <span class="tag">'+secs.length+' 个区域 · 点击看词表与进度</span></div>'+grp+'</div>';
@@ -3642,6 +3673,13 @@ function teacherSectorAcc(s,k){
   if(v.bestAcc&&typeof v.bestAcc[k]==='number')return v.bestAcc[k];
   const r=v.best&&v.best[k];
   return r==='S'||r==='A'?95:(r==='B'?80:0);
+}
+function teacherSectorStat(s,k){
+  if(!s)return {t:0,p:0,r:0};
+  const set=vocabSetList().find(x=>x.d[k]);
+  const v=(s.vocab&&set&&s.vocab[set.k])||s.vocab||{};
+  const t=Math.max(0,+((v.attempts||{})[k])||0),p=Math.max(0,+((v.passes||{})[k])||0);
+  return {t:t,p:p,r:t?Math.round(p/t*100):0};
 }
 function vocabSectorList(){
   const out=[];
@@ -4126,6 +4164,6 @@ render();
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261218f"></script>
+<script src="vocab-module.js?v=20261219a"></script>
 </body>
 </html>
