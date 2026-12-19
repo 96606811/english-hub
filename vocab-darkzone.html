@@ -581,10 +581,70 @@ function weekKey(d){const b=vDate(d),x=new Date(b.getFullYear(),b.getMonth(),b.g
 function weekEndKey(wk){const p=String(wk).split('-').map(Number),x=new Date(p[0],p[1]-1,p[2]);x.setDate(x.getDate()+6);return dayKey(x)}
 function monthKey(d){const x=vDate(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')}
 
+/* ============ 出题去重：同一关重做换题（云端跨设备 + 本机兜底） ============ */
+const DZ_SEEN_KEEP=240;                       /* 每关保留最近 240 道题码（约 3 轮），超出按最久未出淘汰 */
+function dzQHash(s){                          /* 题干 → 6 位 base36 短码 */
+  let h=2166136261;const t=String(s||'');
+  for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}
+  return ((h>>>0)%2176782336).toString(36);
+}
+function dzSeenLsKey(sid,zone,unit){return 'dzseen|'+(String(sid||'').trim()||'anon')+'|'+zone+':'+unit}
+function dzSeenLocalGet(sid,zone,unit){
+  try{const raw=localStorage.getItem(dzSeenLsKey(sid,zone,unit));return raw?raw.split(',').filter(Boolean):[]}catch(e){return []}
+}
+function dzSeenLocalSet(sid,zone,unit,arr){
+  try{localStorage.setItem(dzSeenLsKey(sid,zone,unit),(arr||[]).join(','))}catch(e){}
+}
+function dzSeenParse(v){return Array.isArray(v)?v.filter(Boolean):(typeof v==='string'&&v?v.split(',').filter(Boolean):[])}
+/* 读本关已出题码：云端优先并与本机合并；无学号或网络失败时回退本机 */
+async function dzSeenLoad(sid,zone,unit){
+  sid=String(sid||'').trim();
+  const local=dzSeenLocalGet(sid,zone,unit);
+  if(!sid)return local;
+  try{
+    const row=await wbGet(sid);
+    const cloud=dzSeenParse(((row&&row.data&&row.data.dzSeen)||{})[zone+':'+unit]);
+    const seen=new Set(cloud);
+    local.forEach(h=>{if(!seen.has(h)){seen.add(h);cloud.push(h)}});
+    const arr=cloud.slice(-DZ_SEEN_KEEP);
+    dzSeenLocalSet(sid,zone,unit,arr);
+    return arr;
+  }catch(e){return local}
+}
+/* 记录本局题码：追加 → 最久未出淘汰 → 写本机 + 云端（与云端现有合并，不覆盖其他设备） */
+async function dzSeenSave(sid,zone,unit,hashes){
+  if(!hashes||!hashes.length)return;
+  sid=String(sid||'').trim();
+  const key=zone+':'+unit;
+  let arr=await dzSeenLoad(sid,zone,unit);
+  const seen=new Set(arr);
+  hashes.forEach(h=>{if(h&&!seen.has(h)){seen.add(h);arr.push(h)}});
+  arr=arr.slice(-DZ_SEEN_KEEP);
+  dzSeenLocalSet(sid,zone,unit,arr);
+  if(!sid)return;
+  try{
+    const row=await wbGet(sid);if(!row)return;
+    const d=row.data||{};
+    d.dzSeen=(d.dzSeen&&typeof d.dzSeen==='object')?d.dzSeen:{};
+    const cur=dzSeenParse(d.dzSeen[key]);
+    const m=new Set(cur);
+    arr.forEach(h=>{if(!m.has(h)){m.add(h);cur.push(h)}});
+    d.dzSeen[key]=cur.slice(-DZ_SEEN_KEEP);
+    await writeStudent(sid,row.name||'',d);
+  }catch(e){}
+}
+function dzHashesOf(qs){return (qs||[]).map(q=>dzQHash(q&&q.q)).filter(Boolean)}
+
 /* ---- 从某战区某单元抽 80 题：本单元词 + 高考语法/句法考点，题型混合不全是辨义 ---- */
-function buildUnitQuestions(zone,unitIdx,total,withType,rng){
+function buildUnitQuestions(zone,unitIdx,total,withType,rng,avoid){
   const bank=BANKS[zone],units=bank.units;
   const totalQ=total||80,R=rng||Math.random;
+  /* avoid：本关历史已出题码。优先出没出过的；不够时按「最久未出」补回 */
+  const avoidList=Array.isArray(avoid)?avoid.filter(Boolean):[];
+  const avoidSet=new Set(avoidList);
+  const avoidOrder=new Map();avoidList.forEach((h,i)=>{if(!avoidOrder.has(h))avoidOrder.set(h,i)});
+  const dzPending=[];
+  const ordOf=q=>{const h=dzQHash(String(q&&q.q));return avoidOrder.has(h)?avoidOrder.get(h):1e9};
   const shuf=a=>{const b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b};
   const pick=a=>a[Math.floor(R()*a.length)];
   const own=units[unitIdx]?units[unitIdx].words.slice():[];
@@ -630,7 +690,15 @@ function buildUnitQuestions(zone,unitIdx,total,withType,rng){
   const qs=[];
   /* 语法30% + 句法20%：先按配比取，不足时用另一题库补，保证同一关内题干不重复 */
   const usedStems=new Set();
-  const pushQ=q=>{if(!q)return false;const k=String(q.q);if(usedStems.has(k))return false;usedStems.add(k);qs.push(q);return true};
+  const pushQ=q=>{
+    if(!q)return false;
+    const k=String(q.q);
+    if(usedStems.has(k))return false;
+    usedStems.add(k);
+    /* 出过的题先存进 dzPending，不够时再按「最久未出」补回 */
+    if(avoidSet.has(dzQHash(k))){dzPending.push(q);return false}
+    qs.push(q);return true;
+  };
   let gi=0,si=0;
   while(qs.length<nGram&&gi<gramPool.length)pushQ(mkGram(gramPool[gi++]));
   while(qs.length<nGram+nSyn&&si<synPool.length)pushQ(mkSyn(synPool[si++]));
@@ -688,6 +756,11 @@ function buildUnitQuestions(zone,unitIdx,total,withType,rng){
   while(qs.length<totalQ&&gi<gramPool.length)pushQ(mkGram(gramPool[gi++]));
   while(qs.length<totalQ&&si<synPool.length)pushQ(mkSyn(synPool[si++]));
   for(let g2=0;qs.length<totalQ&&g2<totalQ*4;g2++){qs.push(mkGram(gramPool[gi++%gramPool.length]))}
+  /* 轮换补足：没出过的题不够时，按「最久未出」顺序补回，保证相邻几轮尽量不重复 */
+  if(qs.length<totalQ&&dzPending.length){
+    dzPending.sort((a,b)=>ordOf(a)-ordOf(b));
+    for(const q of dzPending){if(qs.length>=totalQ)break;qs.push(q)}
+  }
   return shuf(qs.slice(0,totalQ)).map(q=>withType?Object.assign({},q,{type:'loot'}):q);
 }
 
@@ -1112,15 +1185,19 @@ function renderUnitGrid(){
 }
 
 /* 开局 */
-function startGame(){
+async function startGame(){
   Sfx.init();Sfx.click();
+  /* 同一关重做换题：先读本关历史已出题码，作为出题排除集 */
+  const _sid=($('soldierSid').value||'').trim();
+  let _avoid=[];
+  try{_avoid=await dzSeenLoad(_sid,selBank,selUnit)}catch(e){}
   Object.assign(G,{
     hp:selPerks.includes('armor')?140:100,intel:0,score:0,
     time:selPerks.includes('clock')?2220:1920,hints:selPerks.includes('hint')?5:0,
     pos:0,answered:0,correct:0,collected:[],wrong:[],running:true,locked:false,
     perks:selPerks.slice(),bankKey:selBank,unitIdx:selUnit,usedGram:new Set(),usedSyn:new Set(),
     bossNeed:0,bossGot:0,extractQueue:[],
-    deck:buildUnitQuestions(selBank,selUnit,80),deckIdx:0
+    deck:buildUnitQuestions(selBank,selUnit,80,false,Math.random,_avoid),deckIdx:0
   });
   G.rooms=LAYOUT.map(row=>row.map(t=>({type:t,cleared:false,done:false,hidden:true})));
   reveal();buildMap();updateHUD();show('game');
@@ -1390,6 +1467,8 @@ function endGame(success,reason){
     const wh=$('rWrongHead');if(wh)wh.textContent='▸ 本局错题回顾（'+wr.msg+'）';
     const full=G.answered>=G.target;
     const zone=G.bankKey||selBank,idx=G.unitIdx||selUnit;
+    /* 记录本局出过的题：下次重做本关时优先换题（未答满也记录） */
+    try{await dzSeenSave(sid,zone,idx,dzHashesOf(G.deck))}catch(e){}
     if(!full){
       pb.innerHTML=`仅作答 ${G.answered}/${G.target} 题，未答满全程，本次不发放积分、不解锁。`;
       pb.style.color='var(--amber)';return;
@@ -1419,7 +1498,7 @@ $('wbLoad').onclick=async()=>{
     $('wbList').innerHTML=wbHTML(book);
   }catch(e){$('wbMeta').textContent='读取失败：'+e.message}
 };
-$('deploy').onclick=startGame;
+$('deploy').onclick=()=>{Sfx.init();startGame().catch(e=>alert('启动失败：'+e.message))};
 $('again').onclick=()=>{Sfx.click();renderLoadout();show('loadout')};
 $('toBoot').onclick=()=>{Sfx.click();typeBrief();show('boot')};
 $('muteBtn').onclick=()=>{
