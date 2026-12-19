@@ -323,6 +323,15 @@ details[open] summary{margin-bottom:10px}
   .q-item{display:grid;grid-template-columns:1fr 1fr;gap:6px}
   .q-item .q-text{grid-column:1/-1}
 }
+/* 词汇暗区突围版内嵌模块 */
+.dz-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(135deg,#0b1220,#1a1f2e 55%,#1f2a1c);color:#e8f0e9;border-radius:16px;padding:14px 16px;margin-bottom:12px;box-shadow:var(--shadow);border:1px solid #243024}
+.dz-hero-l{min-width:0}
+.dz-title{font-size:16px;font-weight:800;letter-spacing:.2px}
+.dz-sub{font-size:11px;color:#9fb3a2;margin-top:3px;line-height:1.6}
+.dz-pill{flex:0 0 auto;font-size:11px;background:rgba(127,216,74,.14);color:#9be36a;border:1px solid rgba(127,216,74,.32);padding:4px 10px;border-radius:999px;white-space:nowrap}
+.dz-shell{width:100%;height:70vh;min-height:460px;border-radius:16px;overflow:hidden;border:1px solid #1a2a1e;background:#070a09;box-shadow:var(--shadow)}
+.dz-frame{width:100%;height:100%;border:0;display:block;background:#070a09}
+@media(max-width:767px){.dz-hero{padding:11px 13px;border-radius:14px}.dz-title{font-size:14px}.dz-sub{font-size:10px}.dz-shell{border-radius:14px;min-height:420px}}
 </style>
 </head>
 <body>
@@ -337,7 +346,8 @@ details[open] summary{margin-bottom:10px}
   </header>
 
   <nav class="tabbar" id="tabbar">
-    <button data-tab="vocab" class="active"><span class="ic">🎯</span><span>词汇闯关</span></button>
+    <button data-tab="vocab" class="active"><span class="ic">🎯</span><span>词汇王者版</span></button>
+    <button data-tab="darkzone"><span class="ic">🎮</span><span>暗区突围</span></button>
     <button data-tab="course"><span class="ic">📚</span><span>课程</span></button>
     <button data-tab="checkin"><span class="ic">✅</span><span>打卡</span></button>
     <button data-tab="practice"><span class="ic">✍️</span><span>练习</span></button>
@@ -775,8 +785,8 @@ const SUMMARY=[
 
 /* ======================= 状态管理 ======================= */
 const KEY='engHub_v1';
-const DATA_FIELDS=['points','totalEarned','totalSeconds','vocabSeconds','practiceSeconds','daily','badges','redeemed','cardLog','streak','longestStreak','lastCheckDate','totalCheckins','totalCorrect','totalQuestions','practiceByType','readArticles','perfect','createdAt','vocab','practiceRewarded','heroAcct','org','lastLogin','lastLoginBy'];
-function defState(){return{points:0,totalEarned:0,totalSeconds:0,vocabSeconds:0,practiceSeconds:0,daily:{},badges:[],redeemed:[],streak:0,longestStreak:0,lastCheckDate:null,totalCheckins:0,totalCorrect:0,totalQuestions:0,practiceByType:{grammar:0,cloze:0,reading:0},readArticles:[],perfect:false,createdAt:new Date().toISOString(),identity:null,roster:{},practiceRewarded:{},heroAcct:null,cardLog:[],org:{},lastLogin:null,lastLoginBy:'',teacherPin:'1234',vocab:{basic:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false,attempts:{},passes:{}},adv:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false,attempts:{},passes:{}}}}}
+const DATA_FIELDS=['points','totalEarned','totalSeconds','vocabSeconds','practiceSeconds','daily','badges','redeemed','cardLog','streak','longestStreak','lastCheckDate','totalCheckins','totalCorrect','totalQuestions','practiceByType','readArticles','perfect','createdAt','vocab','practiceRewarded','heroAcct','org','lastLogin','lastLoginBy','wrongBook'];
+function defState(){return{wrongBook:[],points:0,totalEarned:0,totalSeconds:0,vocabSeconds:0,practiceSeconds:0,daily:{},badges:[],redeemed:[],streak:0,longestStreak:0,lastCheckDate:null,totalCheckins:0,totalCorrect:0,totalQuestions:0,practiceByType:{grammar:0,cloze:0,reading:0},readArticles:[],perfect:false,createdAt:new Date().toISOString(),identity:null,roster:{},practiceRewarded:{},heroAcct:null,cardLog:[],org:{},lastLogin:null,lastLoginBy:'',teacherPin:'1234',vocab:{basic:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false,attempts:{},passes:{}},adv:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false,attempts:{},passes:{}}}}}
 function vocabAgg(sv){ // 词汇三版本聚合（基础/进阶/课本，兼容旧扁平结构）
   const b=(sv&&sv.basic)||sv||{},a=(sv&&sv.adv)||{},k=(sv&&sv.book)||{};
   const best=Object.assign({},b.best||{},a.best||{},k.best||{});
@@ -801,7 +811,7 @@ function vocabUnlockHTML(best,stats){
     stat.push(g[0]+' '+unlocked+'/'+n);
   });
   const list=cells.length?cells.join(' '):'暂无已解锁关卡';
-  return '<div class="hint" style="margin-top:6px">词汇闯关：<b>已解锁到第 '+last+' 关</b>（'+stat.join(' · ')+'；共 '+total+' 关，未解锁 '+(total-openTotal)+' 关，课本第一关全员开放，其余关卡准确率 ≥80% 视为解锁）</div>'
+  return '<div class="hint" style="margin-top:6px">词汇王者版：<b>已解锁到第 '+last+' 关</b>（'+stat.join(' · ')+'；共 '+total+' 关，未解锁 '+(total-openTotal)+' 关，课本第一关全员开放，其余关卡准确率 ≥80% 视为解锁）</div>'
     +'<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">'+list+'</div>';
 }
 function vocabTotal(){let n=0;if(typeof UNITS!=='undefined')n+=Object.keys(UNITS).length;if(typeof UNITS_ADV!=='undefined')n+=Object.keys(UNITS_ADV).length;if(typeof UNITS_BOOK!=='undefined')n+=Object.keys(UNITS_BOOK).length;return n}
@@ -1092,6 +1102,18 @@ function mergeHeroAcctAll(a,b){
   return out;
 }
 /* 把云端快照合并进本地对象，返回新对象（不修改入参） */
+function mergeWrongBook(a,b){
+  const arr=(Array.isArray(a)?a:[]).slice();
+  (Array.isArray(b)?b:[]).forEach(function(it){
+    if(!it||!it.q)return;
+    const i=arr.findIndex(function(x){return x&&x.q===it.q});
+    if(i<0){arr.push(it);return}
+    const x=arr[i];
+    arr[i]=Object.assign({},x,it,{n:Math.max(+x.n||1,+it.n||1),ts:Math.max(+x.ts||0,+it.ts||0)});
+  });
+  arr.sort(function(x,y){return (y.ts||0)-(x.ts||0)});
+  return arr.slice(0,200);
+}
 function mergeProgress(local,cloud){
   const l=Object.assign({},local||{}),c=cloud||{},o=Object.assign({},l);
   DATA_FIELDS.forEach(function(k){
@@ -1100,6 +1122,7 @@ function mergeProgress(local,cloud){
     if(MERGE_MAX.indexOf(k)>=0){o[k]=numMax(lv,cv);return}
     if(k==='daily'){o[k]=mergeDailyMap(lv,cv);return}
     if(k==='vocab'){o[k]=mergeVocabAll(lv,cv);return}
+    if(k==='wrongBook'){o[k]=mergeWrongBook(lv,cv);return}
     if(k==='cardLog'){const m={};[].concat(lv||[],cv||[]).forEach(function(x){if(x&&x.id)m[x.id]=x});o[k]=Object.keys(m).map(function(id){return m[id]}).sort(function(a,b){return String(a.at).localeCompare(String(b.at))});return}
     if(k==='heroAcct'){o[k]=mergeHeroAcctAll(lv,cv);return}
     if(k==='practiceRewarded'){
@@ -1152,7 +1175,7 @@ async function hydrateOrg(sid){
   }catch(e){return false}
 }
 let state=load();
-let activeTab='vocab';/* 默认进入词汇闯关 */
+let activeTab='vocab';/* 默认进入词汇王者版 */
 /* 教师登录态持久化：本机记住，不写入 state（不随云端同步/清空数据清除） */
 const TEACHER_AUTH_KEY='engHub_teacher_auth';
 function loadTeacherAuth(){try{return localStorage.getItem(TEACHER_AUTH_KEY)==='1'}catch(e){return false}}
@@ -1657,6 +1680,36 @@ function checkBadges(){
   if(grants.length)toast('🎉 解锁勋章：'+grants.join('、'));
 }
 
+/* ======================= 词汇暗区突围版（内嵌 iframe） ======================= */
+function viewDarkzone(){
+  const sid=(state.identity&&state.identity.sid)||'';
+  return '<div class="dz-hero"><div class="dz-hero-l"><div class="dz-title">🎮 词汇暗区突围版</div>'
+    +'<div class="dz-sub">英语词汇撤离行动 · 与「词汇王者版」共用同一学号，积分与关卡进度云端实时互通</div></div>'
+    +'<div class="dz-pill">'+(sid?('学号 '+sid):'未登录学号')+'</div></div>'
+    +'<div class="dz-shell"><iframe id="dzFrame" class="dz-frame" title="词汇暗区突围版" allow="autoplay; fullscreen"></iframe></div>';
+}
+function dzFit(){
+  const f=document.getElementById('dzFrame');if(!f||!f.parentNode)return;
+  try{
+    const box=f.parentNode,r=box.getBoundingClientRect();
+    const tb=document.getElementById('tabbar');
+    const tbf=(tb&&getComputedStyle(tb).position==='fixed')?tb.getBoundingClientRect().height:0;
+    box.style.height=Math.max(420,Math.floor(window.innerHeight-r.top-tbf-14))+'px';
+  }catch(_){}
+}
+function mountDarkzone(){
+  const f=document.getElementById('dzFrame');if(!f)return;
+  const sid=(state.identity&&state.identity.sid)||'';
+  if(!window.__dzResizeBound){window.__dzResizeBound=true;window.addEventListener('resize',dzFit,{passive:true});}
+  f.onload=function(){try{const d=f.contentDocument;if(d){const inp=d.getElementById('soldierSid');if(inp&&sid)inp.value=sid;}}catch(_){}};
+  if(window.__DZ_B64){
+    try{const bin=atob(window.__DZ_B64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);f.srcdoc=new TextDecoder('utf-8').decode(u);}catch(_){}
+  }else{
+    f.src='vocab-darkzone.html'+(sid?'?sid='+encodeURIComponent(sid):'');
+  }
+  setTimeout(dzFit,30);
+}
+
 /* ======================= 各模块渲染 ======================= */
 function render(){
   $('#headerPoints').textContent=state.points;
@@ -1675,6 +1728,7 @@ function render(){
   else if(activeTab==='dashboard')m.innerHTML=viewDashboard();
   else if(activeTab==='teacher'){m.innerHTML=viewTeacher();if(staffAuthed()&&cloudReady()&&!window._autoPulled){window._autoPulled=true;cloudPull().then(n=>{if(n>=0)render()})}}
   else if(activeTab==='vocab')m.innerHTML=viewVocab();
+  else if(activeTab==='darkzone'){m.innerHTML=viewDarkzone();mountDarkzone();}
   else m.innerHTML=viewPoints();
   if(activeTab==='points'&&!staffAuthed()&&state.identity)setTimeout(function(){try{paintMyRankBoard()}catch(e){}},0);
 }
@@ -1950,7 +2004,7 @@ function viewDashboard(){
   const pDays=days.filter(k=>(state.daily[k].practice||[]).length>0||(state.daily[k].practiceSeconds||0)>0).length;
   const readSec=Math.max(0,(state.totalSeconds||0)-(state.vocabSeconds||0)-(state.practiceSeconds||0));
   h+='<div class="card"><div class="section-title">🔍 分类统计 <span class="tag">点击行看明细</span></div><div class="hint">词汇、练习、阅读打卡分别统计准确率、用时和天数。</div><table class="sum-table"><tr><th>项目</th><th>准确率</th><th>用时</th><th>打卡/记录天数</th></tr>'
-    +'<tr class="detail-item" data-detail-cat="vocab"><td>🎯 词汇闯关</td><td>'+vAcc+'%</td><td>'+fmtTime(state.vocabSeconds||0)+'</td><td>'+vDays+' 天</td></tr>'
+    +'<tr class="detail-item" data-detail-cat="vocab"><td>🎯 词汇王者版</td><td>'+vAcc+'%</td><td>'+fmtTime(state.vocabSeconds||0)+'</td><td>'+vDays+' 天</td></tr>'
     +'<tr class="detail-item" data-detail-cat="practice"><td>📝 练习答题</td><td>'+pAcc+'%</td><td>'+fmtTime(state.practiceSeconds||0)+'</td><td>'+pDays+' 天</td></tr>'
     +'<tr class="detail-item" data-detail-cat="checkin"><td>📖 阅读打卡</td><td>—</td><td>'+fmtTime(readSec)+'</td><td>'+checkDays+' 天</td></tr>'
     +'</table></div>';
@@ -2034,7 +2088,7 @@ function openDetail(type,val){
     const vb=vocabAgg(state.vocab),vHit=vb.hit||0,vMiss=vb.miss||0;
     const readSec=Math.max(0,(state.totalSeconds||0)-(state.vocabSeconds||0)-(state.practiceSeconds||0));
     if(val==='vocab'){
-      title='🎯 词汇闯关明细';
+      title='🎯 词汇王者版明细';
       const vd=days.filter(k=>(state.daily[k].vocabSeconds||0)>0).reverse();
       body='<div class="kv">累计答对 <b>'+vHit+'</b> 次、答错 <b>'+vMiss+'</b> 次，词汇准确率 <b>'+(vHit+vMiss?Math.round(vHit/(vHit+vMiss)*100):0)+'%</b>；累计用时 <b>'+fmtTime(state.vocabSeconds||0)+'</b>，训练 <b>'+vd.length+'</b> 天。</div>'
         +'<div class="card" style="margin-top:10px"><div class="section-title">按天用时</div>'+(vd.length?vd.map(k=>'<div class="row" style="padding:7px 0;border-bottom:1px dashed var(--line)"><span>'+k+'</span><b>'+fmtTime(state.daily[k].vocabSeconds||0)+'</b></div>').join(''):'<div class="hint">暂无词汇用时记录</div>')+'</div>'
@@ -2242,7 +2296,7 @@ function myRewardHTML(){
   const gotRewards=red.map(function(id){const r=REWARDS.filter(function(x){return x.id===id})[0];return r?(r.ic+' '+r.n):''}).filter(Boolean);
   if(gotBadges.length)h+='<div style="font-size:12px;font-weight:700;margin-top:8px">🏅 已获勋章</div><div class="rw-chips">'+gotBadges.map(function(t){return '<span class="rw-chip">'+esc(t)+'</span>'}).join('')+'</div>';
   if(gotRewards.length)h+='<div style="font-size:12px;font-weight:700;margin-top:8px">🎁 已兑换奖励</div><div class="rw-chips">'+gotRewards.map(function(t){return '<span class="rw-chip">'+esc(t)+'</span>'}).join('')+'</div>';
-  if(!gotBadges.length&&!gotRewards.length)h+='<div class="hint" style="margin-top:6px">还没有获得勋章或兑换奖励，完成打卡、练习和词汇闯关就能解锁。</div>';
+  if(!gotBadges.length&&!gotRewards.length)h+='<div class="hint" style="margin-top:6px">还没有获得勋章或兑换奖励，完成打卡、练习和词汇王者版就能解锁。</div>';
   h+='</div>';
   return h;
 }
@@ -2291,7 +2345,7 @@ function viewPoints(){
   h+='<div class="card"><div class="section-title">🎁 积分兑换 <span class="tag">'+state.points+' 可用</span></div>';
   REWARDS.forEach(r=>{const n=r.card?cardAvailable(r.id):(state.redeemed.includes(r.id)?1:0);h+='<div class="reward">'+rewardAvaHTML(r,n>0,'sm')+'<div class="reward-info"><div class="reward-nm">'+r.n+'</div><div class="reward-desc">'+r.d+'</div></div><button class="btn sm '+(n>0?'ghost':'primary')+'" data-redeem="'+r.id+'">'+(r.card?(n>0?'持有 '+n+' 张 · 再兑换':'兑换 '+r.cost+'⭐'):(n>0?'已兑换':r.cost+'⭐'))+'</button>'+(r.card&&n>0?'<button class="btn ghost sm" data-carduse="'+r.id+'">申请使用</button>':'')+'</div>'});
   h+='</div>';
-  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡一篇文章：<b>+5</b><br>• 课程文章全部打卡且今日专属练习全部 ≥80% 过关：<b>+50</b>（两项缺一不可）<br>• 练习 ≥80% 首次通过：<b>+10</b>（未达 80% 打回重做、不计奖励）<br>• 练习满分：额外 <b>+5</b>（随首次通过发放）<br>• 词汇闯关每达标通过一关：<b>+20</b><br>• 自然周（周一~周日）过 <b>5</b> 个不同关卡：<b>+50</b>；第 <b>6</b> 关起，当周每再过一个不同关卡再 <b>+20</b><br>• 基础或进阶<b>整个词库全部通关</b>：每个词库额外 <b>+200</b><br>• 同一自然月内完成基础或进阶整个词库：每个词库额外 <b>+500</b><br>• 180 天内完成基础与进阶两个词库：再额外 <b>+1000</b><br>• 解锁勋章：按勋章标注积分<br>• 卡片可重复兑换，申请后由教师核销并记录日期与备注</div></div>';
+  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡一篇文章：<b>+5</b><br>• 课程文章全部打卡且今日专属练习全部 ≥80% 过关：<b>+50</b>（两项缺一不可）<br>• 练习 ≥80% 首次通过：<b>+10</b>（未达 80% 打回重做、不计奖励）<br>• 练习满分：额外 <b>+5</b>（随首次通过发放）<br>• 词汇王者版每达标通过一关：<b>+20</b><br>• 自然周（周一~周日）过 <b>5</b> 个不同关卡：<b>+50</b>；第 <b>6</b> 关起，当周每再过一个不同关卡再 <b>+20</b><br>• 基础或进阶<b>整个词库全部通关</b>：每个词库额外 <b>+200</b><br>• 同一自然月内完成基础或进阶整个词库：每个词库额外 <b>+500</b><br>• 180 天内完成基础与进阶两个词库：再额外 <b>+1000</b><br>• 解锁勋章：按勋章标注积分<br>• 卡片可重复兑换，申请后由教师核销并记录日期与备注</div></div>';
   const pending=cardLogOf(state).filter(e=>e.type==='request');
   if(pending.length)h+='<div class="card"><div class="section-title">⏳ 待教师核销</div>'+cardLogHTML({cardLog:pending})+'</div>';
   if(cardLogOf(state).length)h+='<div class="card"><div class="section-title">🎫 我的卡片与核销记录</div>'+cardLogHTML(state)+'</div>';
@@ -3502,7 +3556,7 @@ function openStudentDetail(sid){
   const srDays=days.filter(k=>(s.daily[k].checked||[]).length>0).length;
   const srSec=Math.max(0,(s.totalSeconds||0)-(s.vocabSeconds||0)-(s.practiceSeconds||0));
   h+='<div class="card"><div class="section-title">🔍 分类统计 <span class="tag">词汇 / 练习 / 阅读打卡</span></div><table class="sum-table"><tr><th>项目</th><th>准确率</th><th>用时</th><th>打卡/记录天数</th></tr>'
-    +'<tr><td>🎯 词汇闯关</td><td>'+svAcc+'%</td><td>'+fmtTime(s.vocabSeconds||0)+'</td><td>'+svDays+' 天</td></tr>'
+    +'<tr><td>🎯 词汇王者版</td><td>'+svAcc+'%</td><td>'+fmtTime(s.vocabSeconds||0)+'</td><td>'+svDays+' 天</td></tr>'
     +'<tr><td>📝 练习答题</td><td>'+spAcc+'%</td><td>'+fmtTime(s.practiceSeconds||0)+'</td><td>'+spDays+' 天</td></tr>'
     +'<tr><td>📖 阅读打卡</td><td>—</td><td>'+fmtTime(srSec)+'</td><td>'+srDays+' 天</td></tr></table></div>';
   const bp=pointsBreakdown(s),calc=bp.earned-bp.spent;
@@ -3527,7 +3581,7 @@ function openStudentDetail(sid){
   const vb=vocabAgg(s.vocab);
   const vSectors=Object.entries(vb.best||{}).map(([k,r])=>'<span class="badge" style="margin:3px 5px 3px 0">'+esc(k.toUpperCase())+' '+esc(r)+'</span>').join('');
   const vMs=Object.entries(vb.mistakes||{}).sort((a,b)=>b[1]-a[1]).slice(0,20).map(([w,c])=>'<span>'+esc(w)+' <b>×'+c+'</b></span>').join('');
-  h+='<div class="card"><div class="section-title">🎯 词汇闯关 <span class="tag">'+Math.round(vb.merit||0)+' 战功 · 基础+进阶+课本</span></div><div class="hint" style="margin-bottom:6px">已通关 '+vSectors.length+'/'+vocabTotal()+' 个区域'+(vSectors?' · '+vSectors:'')+'</div>'+(vMs?'<div class="hint" style="margin-bottom:4px">错词/错题本</div><div class="v-mistakes">'+vMs+'</div>':'<div class="hint">暂无错词记录</div>')+'</div>';
+  h+='<div class="card"><div class="section-title">🎯 词汇王者版 <span class="tag">'+Math.round(vb.merit||0)+' 战功 · 基础+进阶+课本</span></div><div class="hint" style="margin-bottom:6px">已通关 '+vSectors.length+'/'+vocabTotal()+' 个区域'+(vSectors?' · '+vSectors:'')+'</div>'+(vMs?'<div class="hint" style="margin-bottom:4px">错词/错题本</div><div class="v-mistakes">'+vMs+'</div>':'<div class="hint">暂无错词记录</div>')+'</div>';
   const pd=(s.daily||{})[today()]||{},pa=pd.practiceAcc||{},mineLv=assignArticles(id.sid||'',today());
   const lvHTML=mineLv.map((a,i)=>{const acc=pa[a.id]||0,un=i===0||((pa[mineLv[i-1].id]||0)>=80);return '<span class="badge" style="margin:3px 5px 3px 0">'+(un?'🔓':'🔒')+' 第'+(i+1)+'关 '+esc(a.title)+(acc?' · '+acc+'%':'')+'</span>'}).join('');
   h+='<div class="card"><div class="section-title">🔓 已解锁关卡 <span class="tag">练习 / 词汇 · 教师只读</span></div><div class="hint" style="margin-bottom:6px">练习：'+(lvHTML||'暂无今日专属题')+'</div>'+vocabUnlockHTML(vb.best,vb)+'</div>';
@@ -3909,7 +3963,8 @@ function doCheckin(id){
 }
 
 /* ======================= 事件绑定 ======================= */
-$('#tabbar').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;activeTab=b.dataset.tab;render();window.scrollTo(0,0)});
+$('#tabbar').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;const _prev=activeTab;activeTab=b.dataset.tab;render();window.scrollTo(0,0);if(_prev==='darkzone'&&activeTab!=='darkzone'&&state.identity&&state.identity.sid){try{cloudPullMe(state.identity.sid,true)}catch(_){}}});
+window.addEventListener('message',function(e){if(!e||!e.data||e.data.type!=='dz-sync')return;const sid=(state.identity&&state.identity.sid)||'';if(!sid||String(e.data.sid)!==String(sid))return;if(activeTab==='darkzone'){window.__dzSyncPending=1;return}try{cloudPullMe(sid,true)}catch(_){}});
 $('#main').addEventListener('click',e=>{
   const vact=e.target.closest('[data-vact]');
   if(vact){vocabAction(vact);return}
@@ -4164,6 +4219,6 @@ render();
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261219a"></script>
+<script src="vocab-module.js?v=20261219b"></script>
 </body>
 </html>
