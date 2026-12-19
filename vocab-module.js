@@ -819,11 +819,13 @@ let simRenderIndex=-1;
 function vsSlot(x){if(x&&Number.isInteger(x._slot)&&x._slot>=0)return x._slot;return vsList?vsList.indexOf(x):-1}
 function vocab(){
   if(!state.vocab)state.vocab={};
+  /* v20261220a：旧扁平结构迁移后必须重新取 sv，否则后续写入落在已被丢弃的旧对象上（进度丢失） */
+  if(state.vocab.best){const o=state.vocab;state.vocab={basic:{best:o.best,bestAcc:o.bestAcc||{},merit:o.merit||0,medals:o.medals||{S:0,A:0,B:0,C:0},hit:o.hit||0,miss:o.miss||0,mistakes:o.mistakes||{},attempts:o.attempts||{},passes:o.passes||{},finale:!!o.finale},adv:null}}
   const sv=state.vocab;
-  if(sv.best){state.vocab={basic:{best:sv.best,bestAcc:sv.bestAcc||{},merit:sv.merit||0,medals:sv.medals||{S:0,A:0,B:0,C:0},hit:sv.hit||0,miss:sv.miss||0,mistakes:sv.mistakes||{},attempts:sv.attempts||{},passes:sv.passes||{},finale:!!sv.finale},adv:null}}
-  const blank=()=>({best:{},bestAcc:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},attempts:{},passes:{}});
+  const blank=()=>({best:{},bestAcc:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},attempts:{},passes:{},finale:false});
   if(!sv.basic)sv.basic=blank();if(!sv.adv)sv.adv=blank();if(!sv.book)sv.book=blank();if(!sv.high)sv.high=blank();
   const v=sv[vVer];
+  if(!v)return null;
   if(!v.medals)v.medals={S:0,A:0,B:0,C:0};if(!v.best)v.best={};if(!v.mistakes)v.mistakes={};if(!v.bestAcc)v.bestAcc={};if(!v.attempts)v.attempts={};if(!v.passes)v.passes={};
   return v;
 }
@@ -837,10 +839,13 @@ function vocabOfSid(sid){
   if(state.identity&&state.identity.sid===sid)return vocab();
   const r=state.roster&&state.roster[sid];if(!r)return null;
   if(!r.vocab)r.vocab={};
+  /* v20261220a：旧扁平结构迁移后必须重新取 sv，否则后续写入落在已被丢弃的旧对象上（进度丢失） */
+  if(r.vocab.best){const o=r.vocab;r.vocab={basic:{best:o.best||{},bestAcc:o.bestAcc||{},merit:o.merit||0,medals:o.medals||{S:0,A:0,B:0,C:0},hit:o.hit||0,miss:o.miss||0,mistakes:o.mistakes||{},attempts:o.attempts||{},passes:o.passes||{},finale:!!o.finale},adv:null}}
   const sv=r.vocab;
-  if(sv.best)r.vocab={basic:{best:sv.best||{},bestAcc:sv.bestAcc||{},merit:sv.merit||0,medals:sv.medals||{S:0,A:0,B:0,C:0},hit:sv.hit||0,miss:sv.miss||0,mistakes:sv.mistakes||{},attempts:sv.attempts||{},passes:sv.passes||{},finale:!!sv.finale},adv:null};
-  if(!sv.basic)sv.basic=vBlankBook();if(!sv.adv)sv.adv=vBlankBook();if(!sv.book)sv.book=vBlankBook();
+  /* v20261220a：补齐 high —— 缺失时 vVer==='high' 会让 v 为 undefined，结算直接 TypeError */
+  if(!sv.basic)sv.basic=vBlankBook();if(!sv.adv)sv.adv=vBlankBook();if(!sv.book)sv.book=vBlankBook();if(!sv.high)sv.high=vBlankBook();
   const v=sv[vVer];
+  if(!v)return null;
   if(!v.medals)v.medals={S:0,A:0,B:0,C:0};if(!v.best)v.best={};if(!v.mistakes)v.mistakes={};if(!v.bestAcc)v.bestAcc={};if(!v.attempts)v.attempts={};if(!v.passes)v.passes={};
   return v;
 }
@@ -866,7 +871,7 @@ function vDocRoot(sid){
   if(!sid)return null;
   if(state.identity&&state.identity.sid===sid){vocab();if(!state.vocab)state.vocab={};return state.vocab}
   const r=state.roster&&state.roster[sid];if(!r)return null;if(!r.vocab)r.vocab={};
-  const sv=r.vocab;if(!sv.basic)sv.basic=vBlankBook();if(!sv.adv)sv.adv=vBlankBook();if(!sv.book)sv.book=vBlankBook();return sv;
+  const sv=r.vocab;if(!sv.basic)sv.basic=vBlankBook();if(!sv.adv)sv.adv=vBlankBook();if(!sv.book)sv.book=vBlankBook();if(!sv.high)sv.high=vBlankBook();return sv;
 }
 function vEnsureRoot(root){
   if(!root)return null;if(!root.rw||typeof root.rw!=='object')root.rw={};
@@ -875,9 +880,28 @@ function vEnsureRoot(root){
   if(!root.rw.got||typeof root.rw.got!=='object')root.rw.got={};
   if(!root.rw.oldw||typeof root.rw.oldw!=='object')root.rw.oldw={};
   if(!root.rw.oldm||typeof root.rw.oldm!=='object')root.rw.oldm={};
+  if(!root.rw.paid||typeof root.rw.paid!=='object')root.rw.paid={};
   Object.keys(root.rw.w).forEach(function(k){if(root.rw.w[k]===true)root.rw.oldw[k]=1});
   if(root.rw.m===true)root.rw.oldm.legacy=1;
   root.rw.p=+root.rw.p||0;root.rw.b=+root.rw.b||0;return root;
+}
+/* ---------- v20261220a：同一关只积一次分 ----------
+   「首次过关」判定 = 该关已有达标成绩（bestAcc ≥80，兼容历史数据）或已记入 paid 账本。
+   首次过关才发奖；重复过关（任何模式、任何次数）只更新成绩与尝试/通关统计，不再发任何积分。
+   自然周 5 关、整库通关、同月整库、180 天双库同样只按「首次过关」计数，重复过关不计入。 */
+function vPaidKey(ver,unit){return (ver||vVer)+'|'+(unit||vUnit)}
+function vLevelPaid(root,ver,unit){
+  const r=vEnsureRoot(root);if(!r)return true;
+  const v=r[ver||vVer];
+  if(v&&vUnitAcc(v,unit||vUnit)>=80)return true;   /* 历史已过关 → 视为已发过奖，迁移无需补账 */
+  return !!r.rw.paid[vPaidKey(ver,unit)];
+}
+function vMarkLevelPaid(root,ver,unit){const r=vEnsureRoot(root);if(!r)return;r.rw.paid[vPaidKey(ver,unit)]=1}
+/* 判定并占用「首次过关」名额：返回 true 表示本次是首次过关（调用方据此发奖） */
+function vLevelFirstPay(sid,ver,unit){
+  const root=vDocRoot(sid);if(!root)return false;
+  if(vLevelPaid(root,ver,unit))return false;
+  vMarkLevelPaid(root,ver,unit);return true;
 }
 function vClrCount(root,fromDate,toDate){
   const seen={};['basic','adv','book','high'].forEach(function(vn){const o=root&&root[vn];if(!o||!o.clr)return;Object.keys(o.clr).forEach(function(d){if(d<fromDate||d>toDate)return;const arr=o.clr[d];if(Array.isArray(arr))arr.forEach(function(t){seen[vn+'|'+t]=1})})});return Object.keys(seen).length;
@@ -909,13 +933,26 @@ function vClrRecord(sid,vObj,vn){
   const cut=vDateKey(new Date(Date.now()-190*864e5));['basic','adv','book','high'].forEach(function(k){const o=root[k];if(o&&o.clr)Object.keys(o.clr).forEach(function(d){if(d<cut)delete o.clr[d]})});
   vClrAward(root,sid);vMilestoneAward(root,sid);
 }
+/* v20261220a：返回 true 表示本次是该关「首次过关」（调用方据此决定是否发 PK / 单人奖励）。
+   成绩（bestAcc / 评级 / 奖牌）每次照常更新，只有积分受「首次」限制。 */
 function vAwardTo(sid,acc,timeMs,total){
   const v=vocabOfSid(sid);if(!v||typeof acc!=='number')return false;
+  /* 必须在写入 bestAcc 之前判定，否则本次过关会把自己判成「历史已过关」 */
+  const root=vDocRoot(sid),wasPaid=vLevelPaid(root,vVer,vUnit);
   if(acc>vUnitAcc(v,vUnit))v.bestAcc[vUnit]=acc;
   const rank=acc>=95?((timeMs<total*4000)?'S':'A'):'B',prev=v.best[vUnit]||'';
   if(!prev||VKEY[rank]>VKEY[prev]){const oldM=prev?VMEDAL[prev].m:0;if(prev)v.medals[prev]--;v.medals[rank]++;v.merit+=VMEDAL[rank].m-oldM;v.best[vUnit]=rank}
-  if(acc>=80){const root=vDocRoot(sid);vBonus(root,sid,VC_PASS,'词汇王者版通过一关');try{vClrRecord(sid,v,vVer)}catch(e){}}
-  return true;
+  if(acc>=80&&!wasPaid){
+    vMarkLevelPaid(root,vVer,vUnit);
+    vBonus(root,sid,VC_PASS,'词汇王者版通过一关');
+    /* 只在首次过关时记 clr：重复过关不再计入自然周 / 整库 / 月 / 180 天等任何里程碑 */
+    try{vClrRecord(sid,v,vVer)}catch(e){}
+    return true;
+  }
+  /* v20261220a：重复过关仍补发「整库通关 / 同月整库 / 180 天双库」里程碑 —— 这些奖励本身已由
+     rw.got 标志保证只发一次；补发是为了让改版前就已通关、但当时未发过里程碑的学生仍能拿到。 */
+  if(acc>=80&&root){try{vMilestoneAward(root,sid)}catch(e){}}
+  return false;
 }
 /* 每关尝试/通关次数：每次有效结算记一次尝试；准确率 ≥80%（与过关/积分同口径）记一次通关。
    达成率 = 通关次数 / 尝试次数，按关卡 key 存于当前词库版本，纳入跨设备同步。 */
@@ -959,64 +996,117 @@ function pkSyncPlayers(){
 }
 const pkRoomPrefix='pkroom_';
 const pkRoomSid=code=>pkRoomPrefix+String(code||'').toUpperCase();
+/* v20261220a：房间请求统一加超时 —— 网络半开时不再无限等待，抛明确错误供上层提示（原来表现为「连接不上/卡死」） */
+const PK_REQ_TIMEOUT=8000;
+async function pkFetch(url,opt){
+  let ctl=null,tm=null;
+  if(typeof AbortController!=='undefined'){ctl=new AbortController();opt=Object.assign({},opt,{signal:ctl.signal});tm=setTimeout(function(){try{ctl.abort()}catch(e){}},PK_REQ_TIMEOUT)}
+  try{return await fetch(url,opt)}
+  catch(e){
+    if(e&&e.name==='AbortError')throw new Error('网络超时（8 秒无响应），请检查网络后重试');
+    throw new Error('网络异常：'+((e&&e.message)||'无法连接服务器'));
+  }finally{if(tm)clearTimeout(tm)}
+}
 async function pkRoomReq(method,code,body){
   if(!CLOUD.url||!CLOUD.key)throw new Error('云端未配置');
   const url=CLOUD.url+'/rest/v1/'+CLOUD.table+'?sid=eq.'+encodeURIComponent(pkRoomSid(code));
   const opt={method,headers:cloudHeaders({'Content-Type':'application/json'})};
   if(body)opt.body=JSON.stringify(body);
   const qt0=Date.now();
-  const r=await fetch(url,opt);
+  const r=await pkFetch(url,opt);
   pkClockFrom(r,qt0,Date.now());
   if(!r.ok)throw new Error('HTTP '+r.status);
   if(method==='GET'){
     const a=await r.json(),row=a[0]||null;
     /* v20261216b：兼容历史坏房间（data 为裸房间对象、缺少 pk 外壳），读时补壳并在下次写入时自愈 */
     if(row&&row.data&&!row.data.pk&&Array.isArray(row.data.players))row.data={pk:row.data};
+    /* v20261220a：players 缺失/非数组时补空数组，避免 findIndex/filter 抛错导致「加入失败」 */
+    if(row&&row.data&&row.data.pk&&!Array.isArray(row.data.pk.players))row.data.pk.players=[];
     return row;
   }
   return true;
 }
+/* v20261220a：房间写回统一走 CAS 乐观锁（rev 字段）。
+   原来所有写回都是「GET 整份 → 改 → PATCH 整份」，两台设备并发时后写的一方会把房主刚写入的
+   startAt 抹回 0、把刚加入的玩家槽位抹掉，全员卡在准备阶段 —— 这正是「多设备不能开始」的根因。
+   现在 PATCH 带 data->pk->>rev 条件：只有 rev 没变才写入，冲突则重新 GET 再改再写（最多 6 次）。
+   同机写操作串行排队，避免自己和自己抢。 */
+let _pkWriteChain=Promise.resolve();
+function pkRoomWrite(code,fn,opts){
+  opts=opts||{};
+  const maxTry=opts.retry||6;
+  const run=async function(){
+    let lastErr=null;
+    for(let i=0;i<maxTry;i++){
+      const row=await pkRoomReq('GET',code);
+      if(!row||!row.data||!row.data.pk)throw new Error('房间不存在');
+      const room=row.data.pk;
+      if(!Array.isArray(room.players))room.players=[];
+      const oldRev=(typeof room.rev==='number')?room.rev:null;
+      const res=fn?fn(room):undefined;
+      if(res===false)return room;                       /* fn 主动放弃写入（无需改动） */
+      room.rev=(oldRev==null?1:oldRev+1);
+      const cond=oldRev==null?'is.null':('eq.'+oldRev);
+      const url=CLOUD.url+'/rest/v1/'+CLOUD.table+'?sid=eq.'+encodeURIComponent(pkRoomSid(code))+'&data->pk->>rev='+cond;
+      const r=await pkFetch(url,{method:'PATCH',headers:cloudHeaders({'Content-Type':'application/json','Prefer':'return=representation'}),body:JSON.stringify({data:row.data,updated_at:new Date().toISOString()})});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      let arr=null;try{arr=await r.json()}catch(e){arr=null}
+      if(Array.isArray(arr)&&arr.length)return room;      /* 写入成功 */
+      lastErr=new Error('房间数据已被其他设备更新');
+      await new Promise(function(rs){setTimeout(rs,120+Math.floor(Math.random()*180))});
+    }
+    throw lastErr||new Error('房间写入冲突，请重试');
+  };
+  const p=_pkWriteChain.then(run,run);
+  _pkWriteChain=p.then(function(){},function(){});
+  return p;
+}
 async function pkRoomCreate(code){
-  const me={slot:0,sid:state.identity.sid,name:state.identity.name,hero:pk.heroes[0],acc:null,ready:false,left:false,started:false,syncOk:null,syncSkew:0};
+  if(!state.identity||!state.identity.sid)throw new Error('请先登录学生身份');
+  const me={slot:0,sid:state.identity.sid,name:state.identity.name,hero:pk.heroes[0],acc:null,ready:false,left:false,started:false,syncOk:null,syncSkew:0,ucl:vUnlockCount()};
   const cap=Math.max(2,Math.min(8,parseInt(pk.count,10)||2));
-  const data={pk:{code:code,unit:vUnit,set:vVer,count:cap,players:[me],createdAt:Date.now(),startAt:0,roundId:''}};
+  const data={pk:{code:code,unit:vUnit,set:vVer,count:cap,players:[me],createdAt:Date.now(),startAt:0,roundId:'',rev:1}};
   const payload={sid:pkRoomSid(code),name:'PK房 '+code,data:data,updated_at:new Date().toISOString()};
-  const r=await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?on_conflict=sid',{method:'POST',headers:cloudHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify(payload)});
+  /* v20261220a：房间号已存在时不能覆盖（会把房间里的人直接踢掉），直接报错让用户重新创建 */
+  const ex=await pkRoomReq('GET',code);
+  if(ex&&ex.data&&ex.data.pk)throw new Error('房间号已被占用，请重新创建');
+  const r=await pkFetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?on_conflict=sid',{method:'POST',headers:cloudHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify(payload)});
   if(!r.ok)throw new Error('HTTP '+r.status);
   pk.count=cap;pk.room=code;pk.roomData=data.pk;pk.mySlot=0;pkSyncPlayers();
 }
 async function pkRoomJoin(code){
   code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);
   if(code.length<4)throw new Error('请输入 4 位房间号');
-  const row=await pkRoomReq('GET',code);
-  if(!row||!row.data||!row.data.pk)throw new Error('房间不存在');
-  const room=row.data.pk;
-  const cap=Math.max(2,Math.min(8,parseInt(room.count,10)||2));
+  /* v20261220a：pk 会话为空时给明确提示，不再抛 TypeError */
+  if(!pk)throw new Error('请先进入多设备对战大厅再加入房间');
+  if(!pk.heroes||!pk.heroes.length)throw new Error('请先选择英雄');
   /* 断线重进：直接恢复自己原来的槽位与英雄，不再占新位置 */
   if(!state.identity||!state.identity.sid)throw new Error('请先用「姓名 + 学号 + 密码」登录学生身份，再加入房间');
   /* v20261213b：不同设备必须各自登录自己的账号。同号断线重进恢复原槽位；不同账号一律占新槽位。 */
   const mySid=state.identity.sid;
-  const mine=room.players.findIndex(p=>p.sid===mySid&&!p.left);
-  if(mine>=0){
-    pk.count=cap;pk.room=code;pk.roomData=room;pk.mySlot=mine;
-    if(room.players[mine].hero)pk.heroes=[room.players[mine].hero];
-    if(room.unit&&VD()[room.unit])vUnit=room.unit;
-    pkSyncPlayers();return;
-  }
-  if(room.startAt)throw new Error('本局已同步开赛，请等下一局');
-  if(room.players.filter(p=>!p.left).length>=cap)throw new Error('房间已满（'+cap+' 人）');
-  room.players.push({slot:room.players.length,sid:mySid,name:state.identity.name,hero:pk.heroes[0],hp:100,acc:null,ready:false,left:false,started:false,syncOk:null,syncSkew:0,ucl:vUnlockCount()});
-  await pkRoomReq('PATCH',code,{data:row.data,updated_at:new Date().toISOString()});
-  pk.count=cap;pk.room=code;pk.roomData=room;pk.mySlot=room.players.length-1;
+  let mySlot=-1,cap=2;
+  const room=await pkRoomWrite(code,function(rm){
+    cap=Math.max(2,Math.min(8,parseInt(rm.count,10)||2));
+    const mine=rm.players.findIndex(function(p){return p&&p.sid===mySid&&!p.left});
+    if(mine>=0){mySlot=mine;return false}          /* 已在房间：无需写入 */
+    if(rm.startAt)throw new Error('本局已同步开赛，请等下一局');
+    if(rm.players.filter(function(p){return !p.left}).length>=cap)throw new Error('房间已满（'+cap+' 人）');
+    rm.players.push({slot:rm.players.length,sid:mySid,name:state.identity.name,hero:pk.heroes[0],hp:100,acc:null,ready:false,left:false,started:false,syncOk:null,syncSkew:0,ucl:vUnlockCount()});
+    mySlot=rm.players.length-1;
+  });
+  pk.count=cap;pk.room=code;pk.roomData=room;pk.mySlot=mySlot;
+  if(room.players[mySlot]&&room.players[mySlot].hero)pk.heroes=[room.players[mySlot].hero];
   if(room.unit&&VD()[room.unit])vUnit=room.unit;
   pkSyncPlayers();
 }
 async function pkRoomSubmit(){
-  if(!pk.room)return;
-  const row=await pkRoomReq('GET',pk.room);if(!row)return;
-  const room=row.data.pk,me=room.players[pk.mode==='net'?pk.mySlot:0],r=pk.players[pk.mode==='net'?pk.mySlot:0];
-  if(me&&r)Object.assign(me,{hero:r.hero,hp:r.hp,acc:r.acc,timeMs:r.timeMs,hit:r.hit,miss:r.miss,done:r.done,total:r.total,win:r.win,timeout:!!r.timeout,seed:r.seed,combo:r.combo,started:!!r.started,syncOk:(typeof r.syncOk==='boolean'?r.syncOk:null),syncSkew:r.syncSkew||0});
-  await pkRoomReq('PATCH',pk.room,{data:row.data,updated_at:new Date().toISOString()});
+  if(!pk||!pk.room)return;
+  const slot=pk.mode==='net'?pk.mySlot:0,r=pk.players[slot];
+  const room=await pkRoomWrite(pk.room,function(rm){
+    const me=rm.players[slot];
+    if(!me||!r)return false;
+    Object.assign(me,{hero:r.hero,hp:r.hp,acc:r.acc,timeMs:r.timeMs,hit:r.hit,miss:r.miss,done:r.done,total:r.total,win:r.win,timeout:!!r.timeout,seed:r.seed,combo:r.combo,started:!!r.started,syncOk:(typeof r.syncOk==='boolean'?r.syncOk:null),syncSkew:r.syncSkew||0});
+  });
   pk.roomData=room;
 }
 async function pkRoomPoll(){
@@ -1118,21 +1208,20 @@ function pkIsStarter(){
 }
 async function pkRoomPatchMe(patch){
   if(!pk||!pk.room)return null;
-  const row=await pkRoomReq('GET',pk.room);if(!row)return null;
-  const room=row.data.pk,me=room.players[pk.mySlot];
-  if(!me)return null;
-  Object.assign(me,patch||{});
-  /* v20261213b：每次上报都把自己账号信息写进房间，防止不同设备不同玩家互相覆盖 */
-  if(state.identity&&state.identity.sid){me.sid=state.identity.sid;me.name=state.identity.name}
-  me.ucl=vUnlockCount();
-  await pkRoomReq('PATCH',pk.room,{data:row.data,updated_at:new Date().toISOString()});
+  const slot=pk.mySlot;
+  const room=await pkRoomWrite(pk.room,function(rm){
+    const me=rm.players[slot];
+    if(!me)return false;
+    Object.assign(me,patch||{});
+    /* v20261213b：每次上报都把自己账号信息写进房间，防止不同设备不同玩家互相覆盖 */
+    if(state.identity&&state.identity.sid){me.sid=state.identity.sid;me.name=state.identity.name}
+    me.ucl=vUnlockCount();
+  });
   pk.roomData=room;pkSyncPlayers();return room;
 }
 async function pkRoomPatchAll(fn){
   if(!pk||!pk.room)return null;
-  const row=await pkRoomReq('GET',pk.room);if(!row)return null;
-  const room=row.data.pk;fn&&fn(room);
-  await pkRoomReq('PATCH',pk.room,{data:row.data,updated_at:new Date().toISOString()});
+  const room=await pkRoomWrite(pk.room,fn);
   pk.roomData=room;pkSyncPlayers();return room;
 }
 async function pkSetReady(v){
@@ -1150,30 +1239,48 @@ async function pkSetReady(v){
   pkStopWait();pkDropCountdown();
   try{await pkRoomPatchMe({ready:!!v})}catch(e){toast('准备状态同步失败：'+e.message);return}
   if(vPhase==='ready')render();
+  pkMarkAllReady(pk.roomData);
   pkWaitTick();pkTryStartRound();
 }
-/* 全员就绪 → 房主写入统一开赛时刻（6 秒后），各设备倒计时同时开打 */
+/* 全员就绪 → 写入统一开赛时刻（6 秒后），各设备倒计时同时开打。
+   v20261220a：不再只允许「房主设备」开赛 —— 房主设备卡住/掉线会让整房永远开不了。
+   现在房主立即开赛；其他设备在观察到「全员就绪且未开赛」持续 4 秒后也可尝试开赛，
+   由 CAS 乐观锁保证只有一个设备写入成功（其余设备读到 startAt 后直接跟随），彻底消除「不能开始」。 */
+let pkAllReadyAt=0;
+function pkMarkAllReady(room){
+  const live=((room&&room.players)||[]).filter(function(p){return !p.left});
+  if(room&&room.startAt){pkAllReadyAt=0;return}
+  if(live.length>=2&&live.every(function(p){return !!p.ready})){if(!pkAllReadyAt)pkAllReadyAt=Date.now()}
+  else pkAllReadyAt=0;
+}
 async function pkTryStartRound(){
   if(!pk||pk.mode!=='net'||!pk.room||!pk.roomData)return;
   if(pk.roomData.startAt)return;
-  const live=(pk.roomData.players||[]).filter(p=>!p.left);
+  const live=(pk.roomData.players||[]).filter(function(p){return !p.left});
   if(live.length<2)return;
-  if(!live.every(p=>!!p.ready))return;
-  if(!pkIsStarter())return;
-  /* v20261213b：不同设备不同账号各自只打自己已解锁的关卡 —— 不再要求全员解锁同一关。
-     房主按「全员最高可打关的下限」自动选关，既保证公平又不卡开赛。 */
-  const keys=VERKEYS(),ucls=live.map(p=>typeof p.ucl==='number'?p.ucl:keys.length).concat([keys.length]);
-  const common=Math.max(1,Math.min.apply(null,ucls));
-  const safeKey=keys[Math.min(common-1,keys.length-1)];
-  if(safeKey&&safeKey!==vUnit&&VD()[safeKey]){vUnit=safeKey;if(pk.room)pk.roomData.unit=vUnit}
-  if(vPhase==='ready')render();
+  if(!live.every(function(p){return !!p.ready}))return;
+  const isStarter=pkIsStarter();
+  const waited=pkAllReadyAt&&(Date.now()-pkAllReadyAt>4000);
+  if(!isStarter&&!waited)return;
   const startAt=vNow()+PK_SYNC_LEAD;
+  let started=false,safeUnit=null;
   try{
-    await pkRoomPatchAll(room=>{
-      room.startAt=startAt;room.roundId=Date.now().toString(36);room.unit=vUnit;room.set=vVer;
-      room.players.forEach(p=>{p.started=false;p.syncOk=null;p.syncSkew=0;p.hp=100;p.acc=null;p.timeMs=0;p.hit=0;p.miss=0;p.done=0;p.total=0;p.win=false;p.timeout=false;p.seed=''});
+    const room=await pkRoomWrite(pk.room,function(rm){
+      if(rm.startAt)return false;                                  /* 其他设备已开赛：直接跟随，不覆盖 */
+      const lv=(rm.players||[]).filter(function(p){return !p.left});
+      if(lv.length<2||!lv.every(function(p){return !!p.ready}))return false;
+      /* v20261213b：按「全员最高可打关的下限」自动选关，既保证公平又不卡开赛 */
+      const keys=VERKEYS(),ucls=lv.map(function(p){return typeof p.ucl==='number'?p.ucl:keys.length}).concat([keys.length]);
+      const common=Math.max(1,Math.min.apply(null,ucls));
+      safeUnit=keys[Math.min(common-1,keys.length-1)]||rm.unit;
+      rm.startAt=startAt;rm.roundId=Date.now().toString(36);rm.unit=safeUnit;rm.set=vVer;
+      rm.players.forEach(function(p){p.started=false;p.syncOk=null;p.syncSkew=0;p.hp=100;p.acc=null;p.timeMs=0;p.hit=0;p.miss=0;p.done=0;p.total=0;p.win=false;p.timeout=false;p.seed=''});
+      started=true;
     });
+    pk.roomData=room;pkSyncPlayers();
   }catch(e){toast('开赛同步失败：'+e.message);return}
+  pkAllReadyAt=0;
+  if(safeUnit&&VD()[safeUnit]&&safeUnit!==vUnit)vUnit=safeUnit;
   if(vPhase==='ready'){render();pkWaitTick()}
 }
 function pkWaitTick(){
@@ -1211,12 +1318,13 @@ function pkReadyPoll(){
   pkPollTimer=setInterval(async()=>{
     if(!pk||pk.mode!=='net'||!pk.room||vPhase!=='ready'){pkStopPoll();return}
     try{
-      const row=await pkRoomReq('GET',pk.room);if(!row)return;
+      const row=await pkRoomReq('GET',pk.room);if(!row||!row.data||!row.data.pk)return;
       const sig=r=>r?(String(r.startAt||0)+'#'+(r.unit||'')+'#'+(r.players||[]).map(p=>[p.ready?1:0,p.left?1:0,p.acc===null||p.acc===undefined?'-':p.acc].join('')).join('|')):'';
       const before=sig(pk.roomData);
       pk.roomData=row.data.pk;pkSyncPlayers();
       const _ru=pk.roomData&&pk.roomData.unit;
       if(_ru&&VD()[_ru]&&_ru!==vUnit)vUnit=_ru;
+      pkMarkAllReady(pk.roomData);   /* v20261220a：记录全员就绪起始时刻，供非房主设备兜底开赛 */
       if(sig(pk.roomData)!==before){if(vPhase==='ready')render();pkWaitTick()}
       if(vPhase==='ready'&&!pk.roomData.startAt)pkTryStartRound();
     }catch(e){}
@@ -1490,7 +1598,7 @@ function vBriefHTML(){
     '<button class="vo-btn ghost" data-vact="backSelect" style="margin-left:auto;padding:6px 12px;font-size:12px">◀ 返回</button></div>'+
     '<div class="v-hint">本关 <b style="color:#8dff9a">'+u.words.length+'</b> 个目标。'+(isAdv?'将「搭配提示」与「正确答案」配对':'将英汉目标精准配对')+'；误判扣血。'+
       (pk&&pk.mode==='solo'
-        ? '<b style="color:#ff9a8a">单人挑战：每局随机 '+SOLO_WORDS+' 词，限时 8 分钟、准确率 ≥85%</b> 才算达标；同一关卡<b>累计 '+SOLO_PASS_NEED+' 个达标短局</b>才解锁下一关并 +10 积分（每关每天计一次）。同一单词错 2 次随机追加 1 个单词。'+(soloPassOf(state.identity&&state.identity.sid,vUnit)?('（本关已完成 <b>'+soloPassOf(state.identity&&state.identity.sid,vUnit)+'/'+SOLO_PASS_NEED+'</b> 个达标短局）'):'')
+        ? '<b style="color:#ff9a8a">单人挑战：每局随机 '+SOLO_WORDS+' 词，限时 8 分钟、准确率 ≥85%</b> 才算达标；同一关卡<b>累计 '+SOLO_PASS_NEED+' 个达标短局</b>才解锁下一关并 +10 积分（每关仅首次过关计分，重复过关不积分）。同一单词错 2 次随机追加 1 个单词。'+(soloPassOf(state.identity&&state.identity.sid,vUnit)?('（本关已完成 <b>'+soloPassOf(state.identity&&state.identity.sid,vUnit)+'/'+SOLO_PASS_NEED+'</b> 个达标短局）'):'')
         : '<b style="color:#ff9a8a">本机同屏限时 10 分钟、多设备限时 12 分钟</b>，超时自动结束、不计入排名；同一单词错 2 次随机追加 1 个单词。多设备房间<strong>全员准备后同一秒开赛</strong>，未同时开赛者本局无效。')+
       '通关评级 S≥95% / A≥95% / B≥80% / 低于80% 打回。</div>'+
     '<div class="v-opts-bar"><button class="vo-btn '+(vMode==="match"?"on":"ghost")+'" data-vact="mode" data-m="match">'+m1+'</button>'+
@@ -2340,15 +2448,14 @@ function soloFinish(me,elapsed,acc,to){
     if(pass>=need){
       done=true;unlock=true;
       const best=Math.max(acc,soloBestOf(sid,vUnit)||0);
-      vAwardTo(sid,best,elapsed,me.total);   // 第 2 个达标短局写入最佳成绩与评级 → 下一关解锁
-      if(!SOLO_DAILY_ONLY||!soloClaimedToday(sid,vUnit)){
-        reward=SOLO_REWARD;fresh=true;if(SOLO_DAILY_ONLY)soloMarkToday(sid,vUnit);
-      }
+      /* v20261220a：仅首次过关发积分；重复过关只更新成绩与解锁，不再发任何积分 */
+      const first=vAwardTo(sid,best,elapsed,me.total);
+      if(first){reward=SOLO_REWARD;fresh=true}
       if(reward)addPointsToSid(sid,reward,'单人挑战达标');
       heroSettle([{sid:sid,name:me.name,hero:me.hero,acc:best,timeMs:elapsed,reward:reward,unlock:true,ok:true,rank:1,hit:me.hit,miss:me.miss,timeout:false}]);
       soloSetPass(sid,vUnit,0);soloClearBest(sid,vUnit);
       try{playWinSfx()}catch(e){}
-      toast('🏆 两个短局全部达标：'+acc+'% / '+vfmt(elapsed)+'，下一关已解锁'+(reward?('，+'+reward+' 积分'):'（今日积分已领）'));
+      toast('🏆 两个短局全部达标：'+acc+'% / '+vfmt(elapsed)+'，下一关已解锁'+(reward?('，+'+reward+' 积分'):'（本关已积过分，重复过关不再积分）'));
     }else{
       toast('✅ 第 '+pass+'/'+need+' 个达标短局已记录（'+acc+'% / '+vfmt(elapsed)+'），再达标一次即解锁下一关');
     }
@@ -2370,7 +2477,7 @@ function vSoloResultHTML(){
      '⚡ 单人挑战：每局随机 <b>'+SOLO_WORDS+'</b> 词、限时 <b>8 分钟</b>、准确率 <b>≥85%</b> 才算达标；同一关卡累计 <b>'+need+' 个达标短局</b>才解锁下一关（本局 '+acc+'% / '+vfmt(ms)+'）。<br>'+
      '<span style="opacity:.85">本关达标进度：<b>'+pass+' / '+need+'</b></span><br>'+
      (d.done
-       ? ('🏆 <b>两个短局全部达标，下一关已解锁</b>！'+(d.reward?('✨ 积分 <b>+'+d.reward+' 分</b>'):'✨ 今日该关达标积分已领取，本次只记成绩与解锁')+'<br><span style="opacity:.85">另计入英雄战功 +10；本关首次达标额外 +1 星章；最佳准确率与评级已更新。</span>')
+       ? ('🏆 <b>两个短局全部达标，下一关已解锁</b>！'+(d.reward?('✨ 积分 <b>+'+d.reward+' 分</b>'):'✨ 本关已积过分：重复过关只记成绩与解锁，不再积分')+'<br><span style="opacity:.85">另计入英雄战功 +10；本关首次达标额外 +1 星章；最佳准确率与评级已更新。</span>')
        : (ok
          ? ('✅ 本局达标，进度 <b>'+pass+'/'+need+'</b>：<b>再通过 '+Math.max(0,need-pass)+' 个达标短局</b>即可解锁下一关并领取奖励。')
          : ((acc<SOLO_ACC?('准确率还差 <b>'+(SOLO_ACC-acc)+'</b> 个百分点'):'用时超过 <b>8 分钟</b>')+'：本局未达标、<b>不计进度</b>，也不加积分。')))+
@@ -2391,41 +2498,42 @@ function pkFinalize(){
     const myRank=r.winners.findIndex(w=>w.sid===mySid);
     const myOk=!!(me&&!me.left&&me.syncOk!==false&&typeof me.acc==='number'&&me.acc>=80&&me.win!==false&&!me.timeout);
     const sc=pkScoring(r);
-    const pkReward=sc.rewardOf(me);
     const myUnlock=sc.unlockOf(me);   // 所有达标者均解锁
     if(mySid)vRecordAttempt(mySid,me.acc);
+    /* v20261220a：PK 达标奖励同样只在「首次过关」时发放 */
+    let pkReward=0,firstPay=false;
     if(myUnlock){
       playWinSfx();
-      vAwardTo(mySid,me.acc,me.timeMs,me.total);
+      firstPay=vAwardTo(mySid,me.acc,me.timeMs,me.total);
       const v=vocabOfSid(mySid),total=VERKEYS().length;
       if(v&&vClearedIn(v)>=total&&!v.finale){v.finale=true;v.merit+=5000;toast('👑 '+VSETS[vVer].n+'全区域肃清！荣耀王者 +5000 战功')}
+      if(firstPay)pkReward=sc.rewardOf(me);
       if(pkReward)addPoints(pkReward,"词汇PK达标奖励");
     }
     const rows=r.src.map((p,i)=>{
       const unlock=sc.unlockOf(p);
       const ok=!!(p&&!p.left&&p.syncOk!==false&&typeof p.acc==='number'&&p.acc>=80&&p.win!==false&&!p.timeout);
-      return {sid:p.sid,name:p.name,hero:p.hero,acc:p.acc,timeMs:p.timeMs,reward:sc.rewardOf(p),unlock:unlock,ok:ok,rank:r.qualified.findIndex(q=>q.sid===p.sid)+1,hit:p.hit||0,miss:p.miss||0,timeout:!!p.timeout,left:!!p.left};
+      const rw=(p.sid&&p.sid===mySid)?pkReward:0;
+      return {sid:p.sid,name:p.name,hero:p.hero,acc:p.acc,timeMs:p.timeMs,reward:rw,unlock:unlock,ok:ok,rank:r.qualified.findIndex(q=>q.sid===p.sid)+1,hit:p.hit||0,miss:p.miss||0,timeout:!!p.timeout,left:!!p.left};
     });
     heroSettle(rows);
-    vLast={ranking:r,iWin:myUnlock,reward:pkReward,rows:rows,allFast:sc.allFast,duo:sc.duo};
+    vLast={ranking:r,iWin:myUnlock,reward:pkReward,rows:rows,allFast:sc.allFast,duo:sc.duo,firstPay:firstPay};
   }else{
-    /* 本机同屏：一人一账号。所有限时内准确率 ≥80% 的玩家均解锁并 +10 分。 */
+    /* 本机同屏：一人一账号。所有限时内准确率 ≥80% 的玩家均解锁；积分仅首次过关发放。 */
     const sc=pkScoring(r);
     const rows=r.src.map(p=>{
       if(p.sid)vRecordAttempt(p.sid,p.acc);
       const idx=r.qualified.indexOf(p);
       const unlock=sc.unlockOf(p);
-      const rw=sc.rewardOf(p);
-      if(p.sid&&(unlock||rw)){
-        if(unlock){
-          vAwardTo(p.sid,p.acc,p.timeMs,p.total);
-          const v=vocabOfSid(p.sid),total=VERKEYS().length;
-          if(v&&vClearedIn(v)>=total&&!v.finale){v.finale=true;v.merit+=5000}
-        }
-        if(rw)addPointsToSid(p.sid,rw,'词汇PK达标奖励');
+      let rw=0,firstPay=false;
+      if(p.sid&&unlock){
+        firstPay=vAwardTo(p.sid,p.acc,p.timeMs,p.total);
+        const v=vocabOfSid(p.sid),total=VERKEYS().length;
+        if(v&&vClearedIn(v)>=total&&!v.finale){v.finale=true;v.merit+=5000}
+        if(firstPay){rw=sc.rewardOf(p);if(rw)addPointsToSid(p.sid,rw,'词汇PK达标奖励')}
       }
       const ok=!!(p&&!p.left&&p.syncOk!==false&&typeof p.acc==='number'&&p.acc>=80&&p.win!==false&&!p.timeout);
-      return {sid:p.sid,name:p.name,hero:p.hero,acc:p.acc,timeMs:p.timeMs,reward:rw,unlock:unlock,ok:ok,rank:idx>=0?idx+1:0,hit:p.hit||0,miss:p.miss||0,timeout:!!p.timeout,left:!!p.left};
+      return {sid:p.sid,name:p.name,hero:p.hero,acc:p.acc,timeMs:p.timeMs,reward:rw,unlock:unlock,ok:ok,rank:idx>=0?idx+1:0,hit:p.hit||0,miss:p.miss||0,timeout:!!p.timeout,left:!!p.left,firstPay:firstPay};
     });
     heroSettle(rows);
     const mySid=state.identity&&state.identity.sid;
@@ -2434,7 +2542,8 @@ function pkFinalize(){
     if(iWin)playWinSfx();
     const got=rows.filter(x=>x.reward);
     if(got.length)toast('🎖 '+got.map(x=>(x.name||'玩家')+' +'+x.reward).join('、')+' 已记入各自账号');
-    vLast={ranking:r,iWin:iWin,reward:myRow?myRow.reward:0,rows:rows,canUnlock:rows.some(x=>x.unlock),allFast:false,duo:sc.duo};
+    else if(rows.some(x=>x.unlock))toast('✅ 本关已积过分：重复过关只更新成绩与解锁，不再积分');
+    vLast={ranking:r,iWin:iWin,reward:myRow?myRow.reward:0,rows:rows,canUnlock:rows.some(x=>x.unlock),allFast:false,duo:sc.duo,firstPay:!!(myRow&&myRow.firstPay)};
   }
   save();vPhase='result';render();window.scrollTo(0,0);vGuardDrop();
 }
@@ -3459,6 +3568,8 @@ window.vocabAction=vocabAction;
 window._vdbg={VK_COMMS:VK_COMMS,openRulesModal:openRulesModal,openMissionModal:openMissionModal,openRocketModal:openRocketModal,vkRequestHint:vkRequestHint,VERKEYS:VERKEYS,vocab:vocab,vEnd:vEnd,vStart:vStart,vNow:vNow,pkClockOff:()=>pkClockOff,pkClockN:()=>pkClockN,pkLimit:pkLimit,pkLimitText:pkLimitText,pkRanking:pkRanking,pkScoring:pkScoring,testPK:(m,ps)=>{pk={mode:m,players:ps||[],room:m==="net"?"T121":"",mySlot:0,roomData:m==="net"?{players:ps||[]}:null}},testVS:(h,list)=>{vs=h;vsList=list||null},vSoloResultHTML:vSoloResultHTML,soloFinish:soloFinish,PK_LOCAL_TIME_MS:PK_LOCAL_TIME_MS,PK_NET_TIME_MS:PK_NET_TIME_MS,SOLO_TIME_MS:SOLO_TIME_MS,SOLO_ACC:SOLO_ACC,
   pkNetBegin:pkNetBegin,pkWaitTick:pkWaitTick,pkTryStartRound:pkTryStartRound,pkSetReady:pkSetReady,pkReadyPoll:pkReadyPoll,pkLeaveRoom:pkLeaveRoom,pkIsStarter:pkIsStarter,
   pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkRoomPatchAll:pkRoomPatchAll,pkSyncPlayers:pkSyncPlayers,
+  pkRoomWrite:pkRoomWrite,pkRoomReq:pkRoomReq,pkRoomCreate:pkRoomCreate,pkRoomSubmit:pkRoomSubmit,pkFetch:pkFetch,PK_REQ_TIMEOUT:PK_REQ_TIMEOUT,pkMarkAllReady:pkMarkAllReady,
+  vLevelPaid:vLevelPaid,vMarkLevelPaid:vMarkLevelPaid,vLevelFirstPay:vLevelFirstPay,vPaidKey:vPaidKey,vEnsureRoot:vEnsureRoot,
   pkBindAcct:pkBindAcct,pkAcctModal:pkAcctModal,pkAcctList:pkAcctList,pkAcctLogin:pkAcctLogin,pkAcctClear:pkAcctClear,pkDraft:()=>pkDraft,pkPullRoster:pkPullRoster,acctNameOf:acctNameOf,vocabOfSid:vocabOfSid,addPointsToSid:addPointsToSid,vs:()=>vs,setUnit:k=>{vUnit=k},getUnit:()=>vUnit,unitKeys:()=>Object.keys(VD()),last:()=>vLast,setVs:(k,v)=>{if(vs)vs[k]=v},vUnlocked:vUnlocked,vAwardTo:vAwardTo,vRecordAttempt:vRecordAttempt,vClrRecord:vClrRecord,vClrCount:vClrCount,vClrAward:vClrAward,vMilestoneAward:vMilestoneAward,vDocRoot:vDocRoot,vWeekKey:vWeekKey,vMonthKey:vMonthKey,vWeekEndKey:vWeekEndKey,VC_WEEK_NEED:VC_WEEK_NEED,VC_PASS:VC_PASS,VC_SET_BONUS:VC_SET_BONUS,VC_MONTH_BONUS:VC_MONTH_BONUS,VC_BOTH_BONUS:VC_BOTH_BONUS,VC_WEEK_BONUS:VC_WEEK_BONUS,VC_MONTH_BONUS:VC_MONTH_BONUS,
   VK_COMMS:VK_COMMS,VK_LINES:VK_LINES,vkSpeak:vkSpeak,vkVoiceLine:vkVoiceLine,vkPlayAll:vkPlayAll,vkSetVoice:vkSetVoice,vkStopVoice:vkStopVoice,vkAutoWelcome:vkAutoWelcome,vkResetWelcome:vkResetWelcome,vkVoiceOn:()=>vkVoiceOn,vDispEn:vDispEn,vDispCn:vDispCn,setVer:k=>{vVer=k},vTileSizeCls:vTileSizeCls,
   HEROES:HEROES,HERO_CLASSES:HERO_CLASSES,HERO_PRICE:HERO_PRICE,HERO_RANKS:HERO_RANKS,HERO_GATE:HERO_GATE,heroAcct:heroAcct,heroAcctFor:heroAcctFor,heroBuy:heroBuy,heroGiftPick:heroGiftPick,heroEnsureGift:heroEnsureGift,heroNetGrant:heroNetGrant,heroSettle:heroSettle,heroRank:heroRank,heroAvgAcc:heroAvgAcc,heroFreeIds:heroFreeIds,heroShopIds:heroShopIds,heroProfOK:heroProfOK,heroProfOf:heroProfOf,heroMedalSum:heroMedalSum,heroExchangeMedal:heroExchangeMedal,heroClassClaim:heroClassClaim,heroUnlockHidden:heroUnlockHidden,openHeroModal:openHeroModal,openHeroShop:openHeroShop,openHeroGift:openHeroGift,HERO_SKILL:HERO_SKILL,HERO_SKILL_CAP:HERO_SKILL_CAP,HERO_ULT_MAX:HERO_ULT_MAX,ULT_TIME_MS:ULT_TIME_MS,HERO_ULT_MIN_RARITY:HERO_ULT_MIN_RARITY,heroUltTimeWarp:heroUltTimeWarp,pkApplyTimeWarp:pkApplyTimeWarp,vComboHeal:vComboHeal,vComboTimeCut:vComboTimeCut,COMBO_CUT_AT:COMBO_CUT_AT,COMBO_CUT_MS:COMBO_CUT_MS,COMBO_HEAL:COMBO_HEAL,vWrong2TimeCut:vWrong2TimeCut,WRONG2_CUT_MS:WRONG2_CUT_MS,vDuelStageHTML:vDuelStageHTML,vDuelFx:vDuelFx,vDuelSync:vDuelSync,vDuelPop:vDuelPop,vSimWaveCap:vSimWaveCap,vSimReflow:vSimReflow,VWAVE_MAX:VWAVE_MAX,pkRoomJoin:pkRoomJoin,pkRoomPatchMe:pkRoomPatchMe,pkSetReady:pkSetReady,pkTryStartRound:pkTryStartRound,heroSkillHit:heroSkillHit,heroSkillShield:heroSkillShield,heroSkillPayout:heroSkillPayout,heroSkillSlot:heroSkillSlot,heroSkillOwned:heroSkillOwned,vToast:vToast,speakEn:speakEn,vSpeechState:()=>({queued:vSpeechQueued,owner:vSpeechOwner.slot}),setVsList:a=>{vsList=a},vsList:()=>vsList,vNextWave:vNextWave,words:(k)=>{const u=VD()[k||vUnit];return u?u.words:[]},holidayNow:holidayNow,hdAcct:hdAcct,hdDone:hdDone,hdClaim:hdClaim,hdBuy:hdBuy,hdTrackCheck:hdTrackCheck,hdTrackRow:hdTrackRow,hdAccPct:hdAccPct,hdCur:hdCur,vHolidayCardHTML:vHolidayCardHTML,openHoliday:openHoliday,HOLIDAY_TASKS:HOLIDAY_TASKS,HOLIDAY_SHOP:HOLIDAY_SHOP,HOLIDAY_CFG:HOLIDAY_CFG,vHudHTML:vHudHTML,vPickCn:vPickCn,vPickEn:vPickEn,vJudge:vJudge,vPickOpt:vPickOpt,vFxLayer:vFxLayer,vFxBig:vFxBig,vFxHit:vFxHit,vSfx:vSfx,freshBattle:freshBattle,vEnd:vEnd,vStart:vStart,vPaint:vPaint,setVsObj:o=>{vs=o},getVs:()=>vs,vHeroBarHTML:vHeroBarHTML,pk:()=>pk,setPk:o=>{pk=o},pkNew:pkNew,pkRanking:pkRanking,phase:()=>vPhase,setPhase:p=>{vPhase=p},render:()=>render(),pkFinalize:pkFinalize,PK_TIME_MS:PK_TIME_MS,PK_FAST_MS:PK_FAST_MS,pkScoring:pkScoring,SOLO_TIME_MS:SOLO_TIME_MS,SOLO_ACC:SOLO_ACC,SOLO_WORDS:SOLO_WORDS,SOLO_PASS_NEED:SOLO_PASS_NEED,soloPassOf:soloPassOf,soloSetPass:soloSetPass,soloBestOf:soloBestOf,setUnit:u=>{vUnit=u},getUnit:()=>vUnit,vkeys:()=>VERKEYS().slice(),vver:()=>vVer,unlocked:k=>vUnlocked(k),unlockedStrict:k=>vUnlockedStrict(k),unlockCount:()=>vUnlockCount(),unitIdx:k=>vUnitIdx(k),bestAccOf:k=>vUnitAcc(vocab(),k),vLastGet:()=>vLast,pkLimit:pkLimit,pkLimitText:pkLimitText,PK_LOCAL_TIME_MS:PK_LOCAL_TIME_MS,PK_NET_TIME_MS:PK_NET_TIME_MS,showPkStartFlash:showPkStartFlash,vsLimit:vsLimit,soloClaimedToday:soloClaimedToday,soloMarkToday:soloMarkToday,soloFinish:soloFinish,playHitSfx:playHitSfx,playWinSfx:playWinSfx,vPenaltyWord:vPenaltyWord,sims:()=>vsList,setSim:i=>{if(vsList&&vsList[i])vs=vsList[i]},isLocalSim:isLocalSim,setMode:m=>{vMode=m},audioActive:()=>!!pkBgTimer,muted:()=>pkMuted,startAudio:startPkBattleAudio,stopAudio:stopPkBattleAudio,pkSyncDebug:()=>({off:pkClockOff,n:pkClockN,wait:!!pkWaitTimer,poll:!!pkPollTimer,vnow:vNow(),now:Date.now(),sa:(pk&&pk.roomData&&pk.roomData.startAt)||0})};
