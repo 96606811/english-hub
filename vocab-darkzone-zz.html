@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>词汇暗区突围版 · 中招版</title>
+<style>
+:root{
+  --bg:#080b0a; --panel:#0e1411; --panel2:#141c17;
+  --line:#2a3a2f; --green:#8fd14f; --green-d:#5a8f2e;
+  --amber:#e8b923; --red:#e0483a; --cyan:#5fc9c0;
+  --txt:#c9d6c9; --dim:#76887a; --glow:rgba(143,209,79,.35);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#050706;overflow:hidden;
+  font-family:"Consolas","SFMono-Regular","Courier New","Microsoft YaHei",monospace;
+  color:var(--txt);user-select:none;-webkit-user-select:none}
+#app{position:relative;width:100vw;height:100vh;overflow:hidden;transform-origin:center center}
+
+/* ---------- 背景层 ---------- */
+.bg-grid{position:absolute;inset:0;opacity:.35;
+  background-image:linear-gradient(rgba(143,209,79,.06) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(143,209,79,.06) 1px,transparent 1px);
+  background-size:44px 44px;animation:gridpan 24s linear infinite}
+@keyframes gridpan{to{background-position:44px 44px}}
+.vignette{position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 45%,transparent 40%,rgba(0,0,0,.78) 100%)}
+.scan{position:absolute;inset:0;pointer-events:none;opacity:.22;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.55) 0px,rgba(0,0,0,.55) 1px,transparent 1px,transparent 3px)}
+.scan:after{content:"";position:absolute;left:0;right:0;height:90px;
+  background:linear-gradient(180deg,transparent,rgba(143,209,79,.07),transparent);
+  animation:scanmove 6s linear infinite}
+@keyframes scanmove{0%{top:-100px}100%{top:100%}}
+#fx{position:absolute;inset:0;pointer-events:none;z-index:60}
+
+/* ---------- 通用组件 ---------- */
+.screen{position:absolute;inset:0;display:none;z-index:10}
+.screen.on{display:flex}
+.btn{background:linear-gradient(180deg,#1b2a1e,#101a13);border:1px solid var(--green-d);
+  color:var(--green);font:inherit;font-size:14px;letter-spacing:2px;padding:11px 22px;
+  cursor:pointer;position:relative;transition:.15s;text-transform:uppercase}
+.btn:hover{background:var(--green);color:#08110a;box-shadow:0 0 22px var(--glow)}
+.btn:active{transform:translateY(1px)}
+.btn.sm{font-size:12px;padding:8px 14px;letter-spacing:1px}
+.btn.red{border-color:#8b322a;color:#ef7c70}
+.btn.red:hover{background:var(--red);color:#fff;box-shadow:0 0 20px rgba(224,72,58,.4)}
+.tag{display:inline-block;border:1px solid var(--line);padding:2px 8px;font-size:11px;
+  color:var(--dim);letter-spacing:1px}
+.label{font-size:10px;letter-spacing:3px;color:var(--dim);text-transform:uppercase}
+.hr{height:1px;background:linear-gradient(90deg,var(--green-d),transparent);margin:14px 0}
+
+/* ---------- 启动简报 ---------- */
+#boot{align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#111a13,#050706 75%)}
+.brief{width:min(760px,92vw);border:1px solid var(--line);background:rgba(10,16,12,.92);
+  padding:34px 40px;position:relative;box-shadow:0 0 70px rgba(0,0,0,.9)}
+.brief:before,.brief:after{content:"";position:absolute;width:18px;height:18px;border:2px solid var(--green)}
+.brief:before{top:-1px;left:-1px;border-right:0;border-bottom:0}
+.brief:after{bottom:-1px;right:-1px;border-left:0;border-top:0}
+.stamp{position:absolute;right:26px;top:24px;border:2px solid var(--red);color:var(--red);
+  padding:5px 12px;font-size:12px;letter-spacing:3px;transform:rotate(11deg);opacity:.8}
+.brief h1{font-size:40px;letter-spacing:10px;color:var(--green);text-shadow:0 0 24px var(--glow);font-weight:700}
+.brief h2{font-size:13px;letter-spacing:5px;color:var(--amber);margin:6px 0 4px;font-weight:400}
+.type{min-height:104px;font-size:13px;line-height:1.9;color:var(--txt);margin:18px 0}
+.type .k{color:var(--amber)}
+.cursor{display:inline-block;width:8px;background:var(--green);animation:blink .8s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.brief-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap}
+.keys{font-size:11px;color:var(--dim);line-height:2}
+.keys b{color:var(--green);font-weight:400}
+.bootbar{height:3px;background:#1c2a20;margin:16px 0;overflow:hidden}
+.bootbar i{display:block;height:100%;width:0;background:var(--green);box-shadow:0 0 12px var(--green)}
+
+/* ---------- 装备选择 ---------- */
+#loadout{align-items:center;justify-content:center;background:rgba(5,8,6,.9)}
+.load{width:min(900px,94vw);max-height:92vh;overflow:auto;border:1px solid var(--line);
+  background:var(--panel);padding:26px 30px}
+.load h3{font-size:20px;letter-spacing:6px;color:var(--green);margin-bottom:4px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:18px}
+@media(max-width:680px){.cols{grid-template-columns:1fr}}
+.box{border:1px solid var(--line);background:var(--panel2);padding:14px}
+.box h4{font-size:12px;letter-spacing:3px;color:var(--amber);margin-bottom:12px}
+.perks{display:flex;flex-direction:column;gap:8px}
+.perk{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);padding:9px 11px;
+  cursor:pointer;transition:.15s;background:#0c120e}
+.perk:hover{border-color:var(--green-d);background:#111b14}
+.perk.sel{border-color:var(--green);background:#162216;box-shadow:inset 0 0 18px rgba(143,209,79,.09)}
+.perk .ic{font-size:18px;line-height:1}
+.perk b{display:block;font-size:13px;color:var(--txt);font-weight:600}
+.perk span{font-size:11px;color:var(--dim);line-height:1.5}
+.maps{display:flex;flex-direction:column;gap:8px}
+.mapitem{border:1px solid var(--line);padding:9px 11px;cursor:pointer;transition:.15s;background:#0c120e}
+.mapitem:hover{border-color:var(--green-d)}
+.mapitem.sel{border-color:var(--amber);background:#1c1a0e}
+.mapitem b{font-size:13px;color:var(--amber)}
+.mapitem span{display:block;font-size:11px;color:var(--dim);margin-top:2px}
+.load-foot{display:flex;justify-content:space-between;align-items:center;margin-top:20px;gap:12px;flex-wrap:wrap}
+.selinfo{font-size:11px;color:var(--dim)}
+
+/* ---------- 游戏主界面 ---------- */
+#game{flex-direction:column;background:radial-gradient(ellipse at 50% 50%,#0d140f,#050706 80%)}
+.hud-top{display:flex;justify-content:space-between;align-items:center;padding:10px 18px;
+  border-bottom:1px solid var(--line);background:rgba(8,13,9,.9);z-index:20;gap:16px}
+.hud-l,.hud-r{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.stat{display:flex;flex-direction:column;gap:4px;min-width:96px}
+.stat .label{font-size:9px}
+.val{font-size:17px;color:var(--green);letter-spacing:1px}
+.val.red{color:var(--red)} .val.amber{color:var(--amber)}
+.bar{height:5px;background:#1d2a20;width:110px}
+.bar i{display:block;height:100%;background:var(--green);transition:width .3s;box-shadow:0 0 8px var(--green)}
+.bar.hp i{background:var(--red);box-shadow:0 0 8px var(--red)}
+.compass{flex:1;max-width:340px;height:22px;border:1px solid var(--line);position:relative;
+  overflow:hidden;background:#0b110d;display:flex;align-items:center;justify-content:center;
+  font-size:10px;color:var(--dim);letter-spacing:4px}
+.compass:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--green)}
+
+.arena{flex:1;position:relative;display:flex;align-items:center;justify-content:center;padding:16px;min-height:0}
+.mapwrap{position:relative;width:min(540px,86vw);aspect-ratio:1}
+.mapgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;width:100%;height:100%}
+.room{position:relative;border:1px solid #223027;background:linear-gradient(145deg,#101812,#0a0f0c);
+  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;
+  transition:.25s;cursor:default;overflow:hidden}
+.room:before{content:"";position:absolute;inset:3px;border:1px dashed rgba(143,209,79,.08)}
+.room.disc{border-color:#39563f;box-shadow:inset 0 0 24px rgba(143,209,79,.05)}
+.room.adj{border-color:var(--green-d);cursor:pointer;box-shadow:inset 0 0 26px rgba(143,209,79,.12)}
+.room.adj:hover{border-color:var(--green);background:#172317}
+.room.here{border-color:var(--amber);box-shadow:0 0 24px rgba(232,185,35,.3),inset 0 0 30px rgba(232,185,35,.14)}
+.room.done{opacity:.48}
+.room .ri{font-size:22px;filter:grayscale(.5)}
+.room.disc .ri{filter:none}
+.room .rn{font-size:9px;color:var(--dim);letter-spacing:1px}
+.room.here .rn{color:var(--amber)}
+.room.fog .ri{filter:brightness(.12) blur(2px)}
+.room.fog .rn{opacity:.2}
+.room.exitready{border-color:var(--green);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 26px var(--glow),inset 0 0 30px rgba(143,209,79,.2)}}
+.player-dot{position:absolute;width:9px;height:9px;background:var(--amber);border-radius:50%;
+  box-shadow:0 0 14px var(--amber);z-index:5;display:none}
+
+.sidepanel{position:absolute;left:14px;top:14px;width:170px;font-size:11px;z-index:15;pointer-events:none}
+.sidepanel .line{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(143,209,79,.1);color:var(--dim)}
+.sidepanel .line b{color:var(--txt);font-weight:400}
+.legend{position:absolute;right:14px;bottom:14px;font-size:10px;color:var(--dim);line-height:1.9;text-align:right;z-index:15}
+.legend i{display:inline-block;width:8px;height:8px;margin-left:6px;vertical-align:middle}
+.radio{height:64px;border-top:1px solid var(--line);background:rgba(8,13,9,.94);padding:8px 18px;
+  z-index:20;display:flex;flex-direction:column;justify-content:center;gap:4px}
+.radio .label{font-size:9px}
+.radio .msg{font-size:12px;color:var(--cyan);min-height:16px}
+.radio .msg:before{content:"[RADIO] ";color:var(--dim)}
+
+/* ---------- 遭遇 / 搜刮弹层 ---------- */
+#enc{position:absolute;inset:0;z-index:40;display:none;align-items:center;justify-content:center;
+  background:rgba(3,6,4,.86);backdrop-filter:blur(3px)}
+#enc.on{display:flex}
+.encbox{width:min(720px,94vw);border:1px solid var(--line);background:var(--panel);position:relative;
+  box-shadow:0 0 60px rgba(0,0,0,.9);overflow:hidden}
+.encbox.enemy{border-color:#7a2d26}
+.enchead{padding:12px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;
+  background:linear-gradient(90deg,rgba(224,72,58,.12),transparent)}
+.encbox.loot .enchead{background:linear-gradient(90deg,rgba(143,209,79,.12),transparent)}
+.enchead .who{font-size:15px;letter-spacing:3px;color:var(--red)}
+.encbox.loot .enchead .who{color:var(--green)}
+.enchead .round{font-size:11px;color:var(--dim)}
+.timer{height:4px;background:#202a22}
+.timer i{display:block;height:100%;width:100%;background:var(--red);transition:width .1s linear}
+.encbox.loot .timer i{background:var(--green)}
+.encbody{padding:22px 26px}
+.qmeta{font-size:10px;letter-spacing:2px;color:var(--amber);margin-bottom:10px}
+.qtext{font-size:17px;line-height:1.7;color:#e6efe6;margin-bottom:8px}
+.qcn{font-size:12px;color:var(--dim);margin-bottom:18px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.opts{grid-template-columns:1fr}}
+.opt{border:1px solid var(--line);background:#0c120e;padding:12px 14px;cursor:pointer;
+  display:flex;gap:10px;align-items:center;font-size:14px;color:var(--txt);transition:.12s;text-align:left}
+.opt:hover:not(.dis){border-color:var(--green);background:#152014;transform:translateX(2px)}
+.opt .key{width:22px;height:22px;border:1px solid var(--green-d);color:var(--green);
+  display:flex;align-items:center;justify-content:center;font-size:11px;flex:none}
+.opt.right{border-color:var(--green);background:#1a2c19;color:#dfffc7}
+.opt.wrong{border-color:var(--red);background:#2a1412;color:#ffb3ac}
+.opt.dis{pointer-events:none;opacity:.55}
+.feedback{min-height:46px;margin-top:16px;font-size:12px;line-height:1.7;color:var(--dim);
+  border-left:2px solid var(--line);padding-left:12px}
+.feedback.good{border-color:var(--green);color:#bfe59f}
+.feedback.bad{border-color:var(--red);color:#f0a49c}
+.encfoot{padding:10px 18px;border-top:1px solid var(--line);display:flex;justify-content:space-between;
+  align-items:center;font-size:11px;color:var(--dim)}
+.muzzle{position:absolute;inset:0;pointer-events:none;opacity:0;background:
+  radial-gradient(circle at 78% 42%,rgba(255,220,120,.85),rgba(255,150,40,.25) 12%,transparent 30%)}
+.muzzle.on{animation:flash .16s ease-out}
+@keyframes flash{0%{opacity:1}100%{opacity:0}}
+.enemyfig{position:absolute;right:8%;top:56%;width:120px;height:190px;opacity:.16;pointer-events:none;
+  transform:translateY(-50%)}
+
+/* ---------- 结算 ---------- */
+#result{align-items:center;justify-content:center;background:rgba(4,7,5,.94)}
+.resbox{width:min(700px,94vw);max-height:92vh;overflow:auto;border:1px solid var(--line);background:var(--panel);padding:28px 32px}
+.resbox h2{font-size:32px;letter-spacing:8px;color:var(--green);text-shadow:0 0 22px var(--glow)}
+.resbox.fail h2{color:var(--red);text-shadow:0 0 22px rgba(224,72,58,.35)}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0}
+@media(max-width:560px){.grid4{grid-template-columns:repeat(2,1fr)}}
+.cell{border:1px solid var(--line);background:var(--panel2);padding:12px;text-align:center}
+.cell .label{font-size:9px}
+.cell .big{font-size:22px;color:var(--amber);margin-top:6px}
+.lootlist{border:1px solid var(--line);background:var(--panel2);padding:14px;max-height:210px;overflow:auto;margin-bottom:18px}
+.lootlist h4{font-size:11px;letter-spacing:2px;color:var(--amber);margin-bottom:10px}
+.lw{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed rgba(143,209,79,.12);font-size:12px}
+.lw b{color:var(--green);font-weight:400}
+.lw span{color:var(--dim);flex:1;text-align:right}
+.resfoot{display:flex;gap:12px;flex-wrap:wrap}
+
+/* ---------- 提示 ---------- */
+.toast{position:absolute;left:50%;top:16%;transform:translateX(-50%);z-index:70;
+  border:1px solid var(--line);background:rgba(10,16,12,.95);padding:10px 20px;
+  font-size:13px;color:var(--amber);letter-spacing:1px;opacity:0;transition:.25s;pointer-events:none}
+.toast.on{opacity:1;top:12%}
+.mute{position:absolute;right:14px;top:12px;z-index:80;font-size:11px;color:var(--dim);
+  border:1px solid var(--line);padding:4px 9px;cursor:pointer;background:rgba(8,13,9,.8)}
+.mute:hover{color:var(--green);border-color:var(--green-d)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="bg-grid"></div>
+
+  <!-- 启动简报 -->
+  <section id="boot" class="screen on">
+    <div class="brief">
+      <div class="stamp">机密 · 考生专用</div>
+      <div class="label">OPERATION BRIEFING / 行动简报</div>
+      <div class="hr"></div>
+      <h1>词汇暗区突围版</h1>
+      <h2>中招版 · 初中英语词汇撤离行动</h2>
+      <div style="font-size:11px;color:var(--dim);margin-top:6px;line-height:1.6">初中词汇 · 独立练习模式（本版不写入学习台积分，积分闯关请用「高考战役版 / 高考 PK 版」）</div>
+      <div class="bootbar"><i id="bootbar"></i></div>
+      <div class="type" id="type"></div>
+      <div class="brief-foot">
+        <div class="keys">
+          <b>[W A S D]</b> 或方向键 移动　<b>[1-4]</b> 选择答案<br>
+          <b>[目标]</b> 搜刮考点物资 → 激活撤离点 → 通过撤离验证<br>
+          <b>[注意]</b> 答错将受到伤害；生命归零或超时即行动失败
+        </div>
+        <button class="btn" id="goLoad">接受任务 ▸</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 装备选择 -->
+  <section id="loadout" class="screen">
+    <div class="load">
+      <div class="label">PRE-DEPLOY / 出发前准备</div>
+      <h3>配置你的装备</h3>
+      <div class="cols">
+        <div class="box">
+          <h4>▸ 战术道具（选 2 件）</h4>
+          <div class="perks" id="perkList"></div>
+        </div>
+        <div class="box">
+          <h4>▸ 作战区域（选 1 个）</h4>
+          <div class="maps" id="mapList"></div>
+          <div class="hr"></div>
+          <div class="label">情报摘要</div>
+          <div style="font-size:12px;line-height:1.8;color:var(--dim);margin-top:6px" id="zoneInfo"></div>
+        </div>
+      </div>
+      <div class="load-foot">
+        <div class="selinfo" id="selInfo"></div>
+        <div style="display:flex;gap:10px">
+          <button class="btn sm" id="backBoot">◂ 返回</button>
+          <button class="btn" id="deploy">进入战区 ▸</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 游戏 -->
+  <section id="game" class="screen">
+    <div class="hud-top">
+      <div class="hud-l">
+        <div class="stat"><span class="label">生命 STATUS</span><span class="val red" id="hpVal">100</span><div class="bar hp"><i id="hpBar" style="width:100%"></i></div></div>
+        <div class="stat"><span class="label">情报 INTEL</span><span class="val amber" id="intelVal">0 / 5</span><div class="bar"><i id="intelBar" style="width:0%"></i></div></div>
+        <div class="stat"><span class="label">战利品价值 LOOT</span><span class="val" id="scoreVal">0</span></div>
+      </div>
+      <div class="compass" id="compass">N · 中招战区 · SECTOR 07</div>
+      <div class="hud-r">
+        <div class="stat"><span class="label">剩余时间</span><span class="val amber" id="timeVal">08:00</span></div>
+        <div class="stat"><span class="label">线索 HINTS</span><span class="val" id="hintVal">0</span></div>
+      </div>
+    </div>
+
+    <div class="arena">
+      <div class="sidepanel">
+        <div class="line"><span>区域</span><b id="zoneName">--</b></div>
+        <div class="line"><span>坐标</span><b id="coord">A-1</b></div>
+        <div class="line"><span>威胁等级</span><b id="threat">中</b></div>
+        <div class="line"><span>目标</span><b>搜集 5 份情报</b></div>
+      </div>
+
+      <div class="mapwrap"><div class="mapgrid" id="mapgrid"></div><div class="player-dot" id="pdot"></div></div>
+
+      <div class="legend">
+        当前位置 <i style="background:var(--amber)"></i><br>
+        可移动 <i style="background:var(--green-d)"></i><br>
+        情报物资 <i style="background:var(--green)"></i><br>
+        敌对考点 <i style="background:var(--red)"></i><br>
+        撤离点 <i style="background:var(--cyan)"></i>
+      </div>
+
+      <!-- 遭遇界面 -->
+      <div id="enc">
+        <div class="encbox" id="encbox">
+          <div class="muzzle" id="muzzle"></div>
+          <svg class="enemyfig" id="enemyfig" viewBox="0 0 120 190" xmlns="http://www.w3.org/2000/svg">
+            <path fill="#e0483a" d="M60 8c11 0 19 9 19 20s-8 20-19 20-19-9-19-20 8-20 19-20zm-27 52h54l10 26-9 8-6-12v42h-10v74H48v-74H38v12l-9-8 4-26z"/>
+          </svg>
+          <div class="enchead">
+            <div class="who" id="encWho">敌对考点</div>
+            <div class="round" id="encRound"></div>
+          </div>
+          <div class="timer"><i id="encTimer"></i></div>
+          <div class="encbody">
+            <div class="qmeta" id="qmeta"></div>
+            <div class="qtext" id="qtext"></div>
+            <div class="qcn" id="qcn"></div>
+            <div class="opts" id="opts"></div>
+            <div class="feedback" id="feedback"></div>
+          </div>
+          <div class="encfoot">
+            <span id="encTip">点击选项或按 1-4 作答</span>
+            <span id="encHint"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="radio"><div class="label">TACTICAL CHANNEL / 战术频道</div><div class="msg" id="radio">信号接入中……</div></div>
+  </section>
+
+  <!-- 结算 -->
+  <section id="result" class="screen">
+    <div class="resbox" id="resbox">
+      <div class="label" id="resLabel">MISSION REPORT / 行动报告</div>
+      <div class="hr"></div>
+      <h2 id="resTitle">撤离成功</h2>
+      <div class="grid4">
+        <div class="cell"><div class="label">总价值</div><div class="big" id="rScore">0</div></div>
+        <div class="cell"><div class="label">正确率</div><div class="big" id="rAcc">0%</div></div>
+        <div class="cell"><div class="label">收集考点</div><div class="big" id="rLoot">0</div></div>
+        <div class="cell"><div class="label">评价</div><div class="big" id="rRank" style="font-size:17px">--</div></div>
+      </div>
+      <div class="lootlist"><h4>▸ 本次带回的战利品 / 考点清单</h4><div id="rWords"></div></div>
+      <div class="resfoot">
+        <button class="btn" id="again">再来一局 ▸</button>
+        <button class="btn sm" id="toBoot">返回基地</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+  <div class="mute" id="muteBtn">♪ 音效 开</div>
+  <div class="vignette"></div><div class="scan"></div>
+  <canvas id="fx"></canvas>
+</div>
+
+<script>
+"use strict";
+/* =========================================================
+   词汇暗区突围版 · 中招版（初中英语词汇撤离行动）
+   所有内容数据在 CONTENT 区，替换为教材原文即可复用游戏机制
+   ========================================================= */
+
+/* ---------------- 音效引擎（Web Audio 合成，无外部素材） ---------------- */
+const Sfx={
+  ctx:null,master:null,muted:false,amb:null,
+  init(){
+    if(this.ctx){if(this.ctx.state==='suspended')this.ctx.resume();return;}
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return;
+    this.ctx=new AC();
+    this.master=this.ctx.createGain();
+    this.master.gain.value=0.35;
+    this.master.connect(this.ctx.destination);
+    this.ambience();
+  },
+  t(){return this.ctx?this.ctx.currentTime:0},
+  tone(f,d,type,vol,to){
+    if(!this.ctx||this.muted)return;
+    const t=this.t(),o=this.ctx.createOscillator(),g=this.ctx.createGain();
+    o.type=type||'sine';o.frequency.setValueAtTime(f,t);
+    if(to)o.frequency.exponentialRampToValueAtTime(Math.max(20,to),t+d);
+    g.gain.setValueAtTime(vol||0.2,t);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+    o.connect(g);g.connect(this.master);o.start(t);o.stop(t+d+0.02);
+  },
+  noise(d,vol,cut){
+    if(!this.ctx||this.muted)return;
+    const t=this.t(),len=Math.max(1,Math.floor(this.ctx.sampleRate*d));
+    const buf=this.ctx.createBuffer(1,len,this.ctx.sampleRate),data=buf.getChannelData(0);
+    for(let i=0;i<len;i++)data[i]=Math.random()*2-1;
+    const s=this.ctx.createBufferSource();s.buffer=buf;
+    const f=this.ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=cut||2000;
+    const g=this.ctx.createGain();g.gain.setValueAtTime(vol||0.2,t);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+    s.connect(f);f.connect(g);g.connect(this.master);s.start(t);
+  },
+  ambience(){
+    if(!this.ctx)return;
+    const g=this.ctx.createGain();g.gain.value=0.012;
+    [55,55.6,82.5].forEach(f=>{const o=this.ctx.createOscillator();o.type='sawtooth';o.frequency.value=f;o.connect(g);o.start()});
+    g.connect(this.master);this.amb=g;
+  },
+  click(){this.tone(680,0.045,'square',0.12)},
+  hover(){this.tone(420,0.03,'sine',0.05)},
+  step(){this.noise(0.13,0.10,380);this.tone(80,0.10,'sine',0.08,50)},
+  shoot(){this.noise(0.13,0.38,4200);this.tone(180,0.13,'sawtooth',0.22,55)},
+  hit(){this.tone(230,0.28,'sawtooth',0.28,70);this.noise(0.22,0.22,1000)},
+  loot(){[523,659,784,1047].forEach((f,i)=>setTimeout(()=>this.tone(f,0.18,'triangle',0.20),i*75))},
+  alarm(){for(let i=0;i<3;i++){setTimeout(()=>{this.tone(880,0.13,'square',0.16);setTimeout(()=>this.tone(620,0.13,'square',0.16),140)},i*300)}},
+  radio(){this.noise(0.25,0.08,1800);this.tone(1180,0.06,'square',0.05)},
+  spawn(){this.tone(70,0.5,'sawtooth',0.24,180);this.noise(0.4,0.14,600)},
+  win(){[392,523,659,784,1047].forEach((f,i)=>setTimeout(()=>this.tone(f,0.4,'triangle',0.22),i*130))},
+  lose(){[330,262,196,147].forEach((f,i)=>setTimeout(()=>this.tone(f,0.38,'sawtooth',0.20),i*160))}
+};
+
+/* ---------------- Canvas 粒子特效 ---------------- */
+const FX={
+  c:null,x:null,parts:[],run:false,
+  init(){
+    this.c=document.getElementById('fx');this.x=this.c.getContext('2d');
+    this.resize();window.addEventListener('resize',()=>this.resize());
+    if(!this.run){this.run=true;requestAnimationFrame(()=>this.loop())}
+  },
+  resize(){this.c.width=innerWidth;this.c.height=innerHeight},
+  burst(px,py,color,n,spd){
+    for(let i=0;i<n;i++){
+      const a=Math.random()*Math.PI*2,s=(0.3+Math.random())*spd;
+      this.parts.push({x:px,y:py,vx:Math.cos(a)*s,vy:Math.sin(a)*s,
+        life:1,dec:0.014+Math.random()*0.02,color,r:1+Math.random()*2.6});
+    }
+  },
+  tracer(x1,y1,x2,y2){
+    this.parts.push({line:[x1,y1,x2,y2],life:1,dec:0.09,color:'#ffe08a',r:2});
+  },
+  loop(){
+    const x=this.x;x.clearRect(0,0,this.c.width,this.c.height);
+    this.parts=this.parts.filter(p=>{
+      p.life-=p.dec;
+      if(p.line){x.strokeStyle=p.color;x.globalAlpha=Math.max(0,p.life);x.lineWidth=p.r;
+        x.beginPath();x.moveTo(p.line[0],p.line[1]);x.lineTo(p.line[2],p.line[3]);x.stroke();x.globalAlpha=1;return p.life>0}
+      p.x+=p.vx;p.y+=p.vy;p.vy+=0.06;p.vx*=0.99;
+      x.globalAlpha=Math.max(0,p.life);x.fillStyle=p.color;
+      x.beginPath();x.arc(p.x,p.y,p.r,0,Math.PI*2);x.fill();x.globalAlpha=1;
+      return p.life>0;
+    });
+    requestAnimationFrame(()=>this.loop());
+  }
+};
+
+/* =========================================================
+   CONTENT 区 —— 替换为科普社 2026 版九年级教材原文/单词即可
+   ========================================================= */
+
+// 中招高频核心词：w=单词 m=释义 ex=英文例句 cn=例句翻译
+const WORDS=[
+  {w:'achieve',m:'v. 达到；实现',ex:'Nothing can be achieved without effort.',cn:'不努力一事无成。'},
+  {w:'affect',m:'v. 影响',ex:'The weather greatly affects our mood.',cn:'天气极大影响我们的心情。'},
+  {w:'avoid',m:'v. 避免；回避',ex:'We should avoid making the same mistake.',cn:'我们应避免犯同样的错误。'},
+  {w:'believe',m:'v. 相信；认为',ex:'I believe that hard work pays off.',cn:'我相信努力会有回报。'},
+  {w:'borrow',m:'v. 借入',ex:'Can I borrow your dictionary for a moment?',cn:'我能借你的词典用一下吗？'},
+  {w:'change',m:'v./n. 改变；变化',ex:'Reading has changed the way I think.',cn:'阅读改变了我的思维方式。'},
+  {w:'choose',m:'v. 选择',ex:'It is not easy to choose between the two.',cn:'在两者之间选择并不容易。'},
+  {w:'compare',m:'v. 比较',ex:'Don\'t compare yourself with others too often.',cn:'不要太频繁地拿自己和别人比较。'},
+  {w:'consider',m:'v. 考虑；认为',ex:'We are considering buying a new computer.',cn:'我们正在考虑买一台新电脑。'},
+  {w:'continue',m:'v. 继续',ex:'Please continue reading the next paragraph.',cn:'请继续读下一段。'},
+  {w:'control',m:'v./n. 控制',ex:'You must control your temper in public.',cn:'在公共场合必须控制脾气。'},
+  {w:'create',m:'v. 创造；创建',ex:'The company creates many new jobs.',cn:'这家公司创造了许多新岗位。'},
+  {w:'decide',m:'v. 决定',ex:'She decided to study abroad.',cn:'她决定出国留学。'},
+  {w:'develop',m:'v. 发展；培养',ex:'Schools should develop students\' interests.',cn:'学校应培养学生的兴趣。'},
+  {w:'discover',m:'v. 发现',ex:'Scientists discovered a new way to save energy.',cn:'科学家发现了一种节能新方法。'},
+  {w:'encourage',m:'v. 鼓励',ex:'My teacher encouraged me not to give up.',cn:'老师鼓励我不要放弃。'},
+  {w:'expect',m:'v. 期待；预料',ex:'We expect to finish the project on time.',cn:'我们预计按时完成项目。'},
+  {w:'explain',m:'v. 解释；说明',ex:'Can you explain this word in English?',cn:'你能用英语解释这个单词吗？'},
+  {w:'express',m:'v. 表达',ex:'He expressed his thanks with a smile.',cn:'他用微笑表达谢意。'},
+  {w:'follow',m:'v. 跟随；遵循',ex:'You should follow the school rules.',cn:'你应当遵守校规。'},
+  {w:'grow',m:'v. 生长；变得',ex:'The boy has grown into a young man.',cn:'男孩已长成青年。'},
+  {w:'include',m:'v. 包括',ex:'The price includes breakfast.',cn:'价格包含早餐。'},
+  {w:'increase',m:'v./n. 增加',ex:'The number of readers has increased.',cn:'读者数量增加了。'},
+  {w:'introduce',m:'v. 介绍；引进',ex:'Let me introduce our new classmate.',cn:'让我介绍我们的新同学。'},
+  {w:'invent',m:'v. 发明',ex:'Who invented the telephone?',cn:'谁发明了电话？'},
+  {w:'manage',m:'v. 设法完成；管理',ex:'We managed to finish the work in time.',cn:'我们设法按时完成了工作。'},
+  {w:'mention',m:'v. 提到；说起',ex:'He mentioned your name in the meeting.',cn:'他在会上提到了你的名字。'},
+  {w:'notice',m:'v./n. 注意；通知',ex:'Did you notice anything unusual?',cn:'你注意到什么异常了吗？'},
+  {w:'offer',m:'v./n. 提供；主动提出',ex:'She offered to help me with my English.',cn:'她主动提出帮我学英语。'},
+  {w:'organize',m:'v. 组织',ex:'We organized a charity sale last week.',cn:'上周我们组织了一次义卖。'},
+  {w:'prefer',m:'v. 更喜欢',ex:'I prefer reading to watching TV.',cn:'比起看电视我更喜欢读书。'},
+  {w:'prepare',m:'v. 准备',ex:'We are preparing for the final exam.',cn:'我们正在为期末考试做准备。'},
+  {w:'prevent',m:'v. 阻止；防止',ex:'Nothing can prevent us from moving forward.',cn:'没有什么能阻止我们前进。'},
+  {w:'provide',m:'v. 提供',ex:'The school provides free books for students.',cn:'学校为学生提供免费书籍。'},
+  {w:'realize',m:'v. 意识到；实现',ex:'I realized my mistake at once.',cn:'我立刻意识到了自己的错误。'},
+  {w:'receive',m:'v. 收到；接待',ex:'I received a letter from my pen pal.',cn:'我收到了笔友的来信。'},
+  {w:'refuse',m:'v. 拒绝',ex:'He refused to answer the question.',cn:'他拒绝回答这个问题。'},
+  {w:'remember',m:'v. 记得',ex:'Remember to turn off the lights.',cn:'记得关灯。'},
+  {w:'require',m:'v. 需要；要求',ex:'This job requires great patience.',cn:'这份工作需要极大耐心。'},
+  {w:'return',m:'v. 归还；返回',ex:'Please return the book before Friday.',cn:'请在周五前还书。'},
+  {w:'spread',m:'v. 传播；展开',ex:'The news spread quickly through the town.',cn:'消息很快传遍全镇。'},
+  {w:'suggest',m:'v. 建议；表明',ex:'I suggest taking a walk after dinner.',cn:'我建议饭后散步。'},
+  {w:'support',m:'v./n. 支持',ex:'My family always supports my decision.',cn:'家人总是支持我的决定。'},
+  {w:'understand',m:'v. 理解',ex:'I can\'t understand this long sentence.',cn:'我看不懂这个长句。'},
+  {w:'warn',m:'v. 警告',ex:'The doctor warned him to stop smoking.',cn:'医生警告他戒烟。'},
+  {w:'wonder',m:'v. 想知道；纳闷',ex:'I wonder whether he will come.',cn:'我想知道他是否会来。'},
+  {w:'improve',m:'v. 改进；提高',ex:'You can improve your English by reading more.',cn:'你可以通过多阅读提高英语。'},
+  {w:'influence',m:'v./n. 影响',ex:'Books have a deep influence on children.',cn:'书籍对儿童有深远影响。'},
+  {w:'succeed',m:'v. 成功',ex:'He succeeded in passing the exam.',cn:'他成功通过了考试。'},
+  {w:'protect',m:'v. 保护',ex:'We must protect the environment.',cn:'我们必须保护环境。'}
+];
+
+// 中招常考语法 / 考点题：q=题干 opts=选项 a=正确下标 exp=解析
+const GRAMMAR=[
+  {topic:'现在完成时 · have gone to / have been to',q:'— Where is your father? — He ____ to Beijing. He will come back next week.',opts:['has gone','has been','went','goes'],a:0,exp:'has gone to 表示“去了某地还没回来”；has been to 表示“去过已回”。答语说下周才回，故选 has gone。'},
+  {topic:'被动语态',q:'The classroom ____ every day by the students.',opts:['cleans','is cleaned','cleaned','is cleaning'],a:1,exp:'主语 classroom 是动作承受者，用被动语态 be + 过去分词；every day 用一般现在时 → is cleaned。'},
+  {topic:'定语从句 · 关系代词',q:'The girl ____ won the speech contest is my cousin.',opts:['which','whom','who','what'],a:2,exp:'先行词 the girl 指人，从句缺主语，用关系代词 who。what 不能引导定语从句。'},
+  {topic:'宾语从句 · 语序与时态',q:'Could you tell me ____?',opts:['where does he live','where he lives','where did he live','where he live'],a:1,exp:'宾语从句用陈述语序“连接词+主语+谓语”；主句为委婉语气，从句按需要用一般现在时 where he lives。'},
+  {topic:'状语从句 · so...that',q:'The box was ____ heavy ____ I could hardly move it.',opts:['too; to','so; that','such; that','very; that'],a:1,exp:'so + 形容词/副词 + that 从句，表示“如此……以至于”。too...to 后接动词不定式，不接从句。'},
+  {topic:'比较级 · the+比较级',q:'____ you work, ____ progress you will make.',opts:['The harder; the more','Harder; more','The harder; the most','The more hard; the more'],a:0,exp:'“the + 比较级..., the + 比较级...”表示“越……就越……”。hard 的比较级是 harder，much 的比较级是 more。'},
+  {topic:'情态动词表推测',q:'The lights are on. Someone ____ be in the room.',opts:['can\'t','must','needn\'t','would'],a:1,exp:'must 表示肯定推测“一定”；can\'t 表示否定推测“不可能”。灯亮着说明一定有人。'},
+  {topic:'非谓语动词 · decide / enjoy',q:'He decided ____ abroad and enjoys ____ there.',opts:['to study; to live','studying; living','to study; living','study; live'],a:2,exp:'decide to do sth. 决定做某事；enjoy doing sth. 喜欢做某事。两个固定搭配需分清。'},
+  {topic:'感叹句 · What / How',q:'____ interesting book it is!',opts:['What an','What a','How an','How'],a:0,exp:'book 是可数名词单数，且 interesting 以元音音素开头 → What an + adj. + 可数名词单数！'},
+  {topic:'反意疑问句',q:'Few students were late for class, ____?',opts:['were they','weren\'t they','did they','are they'],a:0,exp:'few 表否定含义，前否后肯；were 对应 were they。'},
+  {topic:'代词辨析 · it / one / that',q:'I lost my pen. I need to buy ____ new ____.',opts:['a; one','the; one','a; it','the; it'],a:0,exp:'泛指“一支新的（钢笔）”用 a new one；one 指代同类不同物，it 指代同一物。'},
+  {topic:'连词 · neither...nor',q:'Neither Tom nor his parents ____ interested in the movie.',opts:['is','are','was','has'],a:1,exp:'neither...nor 遵循就近原则，靠近谓语的是 his parents（复数）→ are。'},
+  {topic:'介词 · in / on / at',q:'We usually have a sports meeting ____ October.',opts:['in','on','at','for'],a:0,exp:'月份前用 in；具体某一天用 on；具体时刻用 at。in October 在十月。'},
+  {topic:'主谓一致 · together with',q:'The teacher together with his students ____ visiting the museum now.',opts:['are','is','were','have been'],a:1,exp:'A together with B 作主语时谓语与 A 保持一致；The teacher 是单数 → is。'},
+  {topic:'过去进行时',q:'I ____ my homework when the telephone rang.',opts:['do','did','was doing','have done'],a:2,exp:'when 引导的短暂动作发生时，主句动作正在进行 → 过去进行时 was doing。'},
+  {topic:'情态动词 · must 的回答',q:'— Must I finish it now? — No, you ____.',opts:['mustn\'t','needn\'t','can\'t','shouldn\'t'],a:1,exp:'Must 开头的一般疑问句否定回答用 needn\'t / don\'t have to（不必）；mustn\'t 意为“禁止”。'},
+  {topic:'宾语从句 · 语序',q:'I don\'t know ____ he will agree with us.',opts:['that','whether','what','which'],a:1,exp:'表示“是否”且从句成分完整，用 whether / if 引导宾语从句。'},
+  {topic:'不定冠词 a / an',q:'We will have ____ one-hour rest after lunch.',opts:['a','an','the','/'],a:0,exp:'one 虽以元音字母开头，但发音以辅音音素 /w/ 开头，用 a。'},
+  {topic:'现在完成时 · since / for',q:'He has lived here ____ 2010.',opts:['for','since','in','from'],a:1,exp:'since + 时间点；for + 时间段。2010 是时间点 → since。'},
+  {topic:'定语从句 · whose',q:'The boy ____ father is a doctor studies very hard.',opts:['who','whose','which','that'],a:1,exp:'先行词与从句中 father 是所属关系“男孩的父亲”，用 whose。'}
+];
+
+// 撤离验证（混合快速题）
+const EXTRACT_Q=[
+  {q:'The water ____ clean before we drink it.',opts:['must be boiled','must boil','boiled','is boiling'],a:0,exp:'水是被煮沸的，用含情态动词的被动语态 must be boiled。'},
+  {q:'— How long have you ____ the bike? — For two years.',opts:['bought','had','buy','have'],a:1,exp:'how long 与延续性动词连用；buy 是瞬间动词，换成 have had。'},
+  {q:'Not only the students but also the teacher ____ excited.',opts:['are','is','were','have'],a:1,exp:'not only...but also 就近原则，靠近 the teacher（单数）→ is。'},
+  {q:'It is important ____ us ____ learn English well.',opts:['for; to','of; to','for; for','to; to'],a:0,exp:'It is + adj. + for sb. + to do sth.；形容人的品质时用 of sb.。'},
+  {q:'The song reminds me ____ my childhood.',opts:['with','of','to','for'],a:1,exp:'remind sb. of sth. 使某人想起某事，固定搭配。'}
+];
+
+/* ---------------- 工具函数 ---------------- */
+const $=id=>document.getElementById(id);
+const shuffle=a=>{const b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const fmt=s=>`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+let toastT;
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1900)}
+function shake(px=8,ms=260){
+  const app=$('app');let n=0;
+  const id=setInterval(()=>{
+    app.style.transform=`translate(${((Math.random()-.5)*px).toFixed(1)}px,${((Math.random()-.5)*px).toFixed(1)}px)`;
+    if(++n>ms/28){clearInterval(id);app.style.transform=''}
+  },28);
+}
+function radio(msg){$('radio').textContent=msg;Sfx.radio()}
+function centerOf(el){const r=el.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]}
+
+/* ---------------- 游戏状态 ---------------- */
+const G={
+  hp:100,intel:0,target:5,score:0,time:480,hints:0,
+  pos:0,rooms:[],answered:0,correct:0,collected:[],
+  timer:null,encTimer:null,curQ:null,curRoom:null,curEncType:null,curRound:0,curNeed:1,extractQueue:[],
+  running:false,locked:false,perks:[],zone:0,
+  usedWords:new Set(),usedGram:new Set(),extractQueued:false
+};
+const PERKS=[
+  {id:'armor',ic:'🛡',name:'复合护甲',desc:'生命上限 +40，抗打击能力增强'},
+  {id:'scope',ic:'🔭',name:'考点扫描仪',desc:'进入战区时揭示全部房间类型'},
+  {id:'med',ic:'💉',name:'急救包',desc:'每次答错仅扣 8 点生命（原 18）'},
+  {id:'hint',ic:'🔑',name:'情报分析员',desc:'额外获得 2 次"排除一个错误选项"线索'},
+  {id:'ammo',ic:'💰',name:'高价值背包',desc:'搜刮到的考点价值 +50%'},
+  {id:'clock',ic:'⏱',name:'延时引信',desc:'行动时间 +120 秒'}
+];
+const ZONES=[
+  {name:'UNIT 01 · 基础战区',desc:'词汇与基础语法密集，敌对考点较弱，适合热身。',threat:'低'},
+  {name:'UNIT 02 · 语法封锁区',desc:'时态、从句、被动语态重兵把守，需谨慎推进。',threat:'中'},
+  {name:'MIXED · 中招全域',desc:'全考点混合分布，敌对目标强，撤离验证难度最高。',threat:'高'}
+];
+const ICONS={S:'🎯',E:'⬛',L:'📦',M:'⚔️',X:'🚁'};
+const ROOM_NAMES={S:'空投点',E:'空置房间',L:'情报物资',M:'敌对考点',X:'撤离点'};
+const LAYOUT=[
+  ['S','L','E','L'],
+  ['E','M','L','E'],
+  ['L','E','M','L'],
+  ['E','L','E','X']
+];
+
+/* ---------------- 出题 ---------------- */
+function wordQuestion(){
+  const pool=WORDS.map((w,i)=>i).filter(i=>!G.usedWords.has(i));
+  const idx=pool.length?pick(pool):Math.floor(Math.random()*WORDS.length);
+  const w=WORDS[idx];G.usedWords.add(idx);
+  const wrong=shuffle(WORDS.filter(x=>x.w!==w.w&&x.m!==w.m)).slice(0,3).map(x=>x.m);
+  const opts=shuffle([w.m,...wrong]);
+  return {
+    type:'loot',topic:'词汇搜刮 · VOCAB INTEL',q:`单词「 ${w.w} 》的正确释义是？`,cn:'Choose the correct meaning.',
+    opts,a:opts.indexOf(w.m),exp:`「${w.w}」${w.m}\n例句：${w.ex}\n${w.cn}`, loot:w
+  };
+}
+function gramQuestion(){
+  const pool=GRAMMAR.map((g,i)=>i).filter(i=>!G.usedGram.has(i));
+  const idx=pool.length?pick(pool):Math.floor(Math.random()*GRAMMAR.length);
+  const g=GRAMMAR[idx];G.usedGram.add(idx);
+  return {type:'enemy',topic:g.topic,q:g.q,cn:'Select the best answer.',opts:g.opts.slice(),a:g.a,exp:g.exp};
+}
+
+/* ---------------- 界面切换 ---------------- */
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));$(id).classList.add('on')}
+
+/* 启动打字机 */
+const BRIEF=[
+  '> 建立加密频道 ................ <span class="k">OK</span>',
+  '> 载入中招考纲数据 ............ <span class="k">OK</span>',
+  '> 任务代号：<span class="k">OPERATION EXTRACTION</span>',
+  '> 深入九层考点战区，搜刮高频词汇与语法情报，',
+  '> 抵达撤离点并完成验证，将战利品带回基地。',
+  '> 警告：答错将暴露位置并受到伤害。祝你好运，考生。'
+];
+function typeBrief(){
+  const box=$('type');box.innerHTML='';let li=0,ci=0;
+  function step(){
+    if(li>=BRIEF.length)return;
+    const line=BRIEF[li];
+    if(ci===0){const d=document.createElement('div');box.appendChild(d)}
+    const d=box.lastChild;
+    const plain=line.replace(/<[^>]+>/g,'');
+    if(ci<plain.length){
+      let html='',cnt=0;
+      for(let i=0;i<line.length&&cnt<=ci;i++){
+        if(line[i]==='<'){const j=line.indexOf('>',i);html+=line.slice(i,j+1);i=j;continue}
+        html+=line[i];cnt++;
+      }
+      d.innerHTML=html+'<span class="cursor"></span>';ci++;setTimeout(step,16);
+    }else{d.innerHTML=line;li++;ci=0;setTimeout(step,90)}
+  }
+  step();
+}
+
+/* ---------------- 装备选择 ---------------- */
+let selPerks=[],selZone=0;
+function renderLoadout(){
+  const pl=$('perkList');pl.innerHTML='';
+  PERKS.forEach(p=>{
+    const d=document.createElement('div');d.className='perk'+(selPerks.includes(p.id)?' sel':'');
+    d.innerHTML=`<div class="ic">${p.ic}</div><div><b>${p.name}</b><span>${p.desc}</span></div>`;
+    d.onclick=()=>{
+      Sfx.click();
+      if(selPerks.includes(p.id))selPerks=selPerks.filter(x=>x!==p.id);
+      else if(selPerks.length<2)selPerks.push(p.id);
+      else{toast('最多携带 2 件道具，请先卸下一件');return}
+      renderLoadout();
+    };
+    pl.appendChild(d);
+  });
+  const ml=$('mapList');ml.innerHTML='';
+  ZONES.forEach((z,i)=>{
+    const d=document.createElement('div');d.className='mapitem'+(selZone===i?' sel':'');
+    d.innerHTML=`<b>${z.name}</b><span>威胁等级 ${z.threat}　·　${z.desc}</span>`;
+    d.onclick=()=>{Sfx.click();selZone=i;renderLoadout()};
+    ml.appendChild(d);
+  });
+  $('zoneInfo').textContent=ZONES[selZone].desc;
+  $('selInfo').textContent=`已选道具：${selPerks.length?selPerks.map(id=>PERKS.find(p=>p.id===id).name).join(' + '):'无'}　|　区域：${ZONES[selZone].name}`;
+  $('deploy').disabled=selPerks.length!==2;
+  $('deploy').style.opacity=selPerks.length===2?'1':'.45';
+}
+
+/* ---------------- 开局 ---------------- */
+function startGame(){
+  Sfx.init();Sfx.click();
+  Object.assign(G,{hp:selPerks.includes('armor')?140:100,intel:0,score:0,
+    time:selPerks.includes('clock')?600:480,hints:selPerks.includes('hint')?2:0,
+    pos:0,answered:0,correct:0,collected:[],running:true,locked:false,
+    perks:selPerks.slice(),zone:selZone,extractQueued:false,
+    usedWords:new Set(),usedGram:new Set()});
+  G.rooms=LAYOUT.map((row,r)=>row.map((t,c)=>({type:t,cleared:false,done:false,rounds:0,
+    q:null,hidden:true})));
+  // 为每个可交互房间预置题目
+  G.rooms.forEach(row=>row.forEach(room=>{
+    if(room.type==='L')room.q=wordQuestion();
+    if(room.type==='M')room.q=gramQuestion();
+  }));
+  reveal();
+  buildMap();updateHUD();show('game');
+  radio('已进入作战区域。搜寻情报物资，注意敌对考点。');
+  Sfx.spawn();
+  clearInterval(G.timer);
+  G.timer=setInterval(()=>{
+    if(!G.running)return;
+    G.time--;updateHUD();
+    if(G.time<=0)endGame(false,'行动超时');
+    if(G.time===60)radio('警告：剩余时间 60 秒，立即向撤离点移动！'),Sfx.alarm();
+  },1000);
+}
+
+/* ---------------- 地图 ---------------- */
+function adj(i,j){
+  const[r1,c1]=idx2rc(i),[r2,c2]=idx2rc(j);
+  return Math.abs(r1-r2)+Math.abs(c1-c2)===1;
+}
+function idx2rc(i){return[Math.floor(i/4),i%4]}
+function reveal(){
+  const[r,c]=idx2rc(G.pos);
+  const cells=[[r,c],[r-1,c],[r+1,c],[r,c-1],[r,c+1]];
+  cells.forEach(([rr,cc])=>{
+    if(rr<0||rr>3||cc<0||cc>3)return;
+    G.rooms[rr][cc].hidden=false;
+    if(G.rooms[rr][cc].type==='M'||G.rooms[rr][cc].type==='L'){
+      // 扫描仪道具：揭示敌人具体类型（此处直接显示图标）
+    }
+  });
+}
+function buildMap(){
+  const grid=$('mapgrid');grid.innerHTML='';
+  G.rooms.forEach((row,r)=>row.forEach((room,c)=>{
+    const i=r*4+c,d=document.createElement('div');
+    let cls='room '+(room.hidden||(!selPerks.includes('scope')&&room.hidden)?'fog':'disc');
+    if(!room.hidden&&adj(i,G.pos))cls+=' adj';
+    if(i===G.pos)cls+=' here';
+    if(room.done)cls+=' done';
+    if(room.type==='X'&&G.intel>=G.target)cls+=' exitready';
+    d.className=cls;d.dataset.i=i;
+    const known=!room.hidden||selPerks.includes('scope');
+    d.innerHTML=`<div class="ri">${known?ICONS[room.type]:'❔'}</div>
+                 <div class="rn">${known?ROOM_NAMES[room.type]:'未探明'}</div>`;
+    if(!room.hidden&&adj(i,G.pos)&&!G.locked){
+      d.onmouseenter=()=>Sfx.hover();
+      d.onclick=()=>moveTo(i);
+    }
+    grid.appendChild(d);
+  }));
+  const[r,c]=idx2rc(G.pos);
+  $('coord').textContent=`${String.fromCharCode(65+c)}-${r+1}`;
+  const zones=['UNIT 01','UNIT 02','MIXED'];
+  $('zoneName').textContent=zones[G.zone];
+  $('threat').textContent=G.rooms[r][c].type==='M'?'高':ZONES[G.zone].threat;
+}
+function moveTo(i){
+  if(!G.running||G.locked)return;
+  if(i!==G.pos&&!adj(i,G.pos))return;
+  Sfx.step();G.pos=i;reveal();buildMap();
+  const room=G.rooms[Math.floor(i/4)][i%4];
+  if(room.type==='L'&&!room.cleared)openEnc(room,'loot');
+  else if(room.type==='M'&&!room.cleared)openEnc(room,'enemy');
+  else if(room.type==='X'){
+    if(G.intel<G.target){radio('撤离点尚未激活——还需 '+(G.target-G.intel)+' 份情报。');toast('撤离点未激活');}
+    else startExtraction();
+  }else{
+    radio('区域安全。继续搜索。');
+  }
+}
+
+/* ---------------- 遭遇战 ---------------- */
+function openEnc(room,type,fixedQ){
+  G.locked=true;G.curRoom=room;G.curEncType=type;G.curQ=fixedQ||room.q;
+  const box=$('encbox');
+  box.className='encbox '+type;
+  $('encWho').textContent=type==='enemy'?'⚔ 敌对考点 · 遭遇':(type==='extract'?'🚁 撤离验证 · 终检':'📦 情报物资 · 搜刮');
+  $('enemyfig').style.display=type==='enemy'?'block':'none';
+  $('hintVal').textContent=G.hints;
+  renderQuestion();
+  $('enc').classList.add('on');
+  type==='enemy'?Sfx.spawn():type==='loot'?Sfx.loot():Sfx.alarm();
+  startEncTimer(type==='enemy'?22:type==='extract'?16:26);
+}
+function renderQuestion(){
+  const q=G.curQ;
+  $('qmeta').textContent=q.topic||'ENEMY CONTACT / 考点遭遇';
+  $('qtext').textContent=q.q;
+  $('qcn').textContent=q.cn||'';
+  $('feedback').className='feedback';$('feedback').textContent='';
+  const wrap=$('opts');wrap.innerHTML='';
+  q.opts.forEach((o,i)=>{
+    const b=document.createElement('div');b.className='opt';
+    b.innerHTML=`<span class="key">${'ABCD'[i]}</span><span>${o}</span>`;
+    b.onclick=()=>answer(i,b);wrap.appendChild(b);
+  });
+  $('encHint').textContent=G.hints>0?`[H] 使用线索 ×${G.hints}`:'';
+  $('encRound').textContent=q.round||'';
+}
+function startEncTimer(sec){
+  clearInterval(G.encTimer);
+  let t=sec;
+  const max=sec;
+  $('encTimer').style.width='100%';
+  G.encTimer=setInterval(()=>{
+    t--;$('encTimer').style.width=(t/max*100)+'%';
+    if(t<=0){clearInterval(G.encTimer);timeOut()}
+  },1000);
+}
+function timeOut(){
+  if(!G.locked)return;
+  clearInterval(G.encTimer);G.locked=false;$('enc').classList.remove('on');
+  const wasExtract=G.curEncType==='extract';
+  damage(14,'时间耗尽，暴露位置！');
+  if(G.curRoom&&G.curRoom.type==='M')G.curRoom.cleared=true;
+  if(G.running)buildMap();
+  if(wasExtract&&G.running)setTimeout(nextExtract,600);
+}
+function answer(i,btn){
+  if(!G.locked||btn.classList.contains('dis'))return;
+  clearInterval(G.encTimer);
+  const q=G.curQ,ok=i===q.a;
+  document.querySelectorAll('.opt').forEach(b=>b.classList.add('dis'));
+  const opts=[...document.querySelectorAll('.opt')];
+  const fxCanvas=$('fx'),r=fxCanvas.getBoundingClientRect();
+  const tx=r.width*0.72,ty=r.height*0.44;
+  if(ok){
+    btn.classList.add('right');
+    Sfx.shoot();FX.tracer(r.width*0.5,r.height*0.95,tx,ty);
+    FX.burst(tx,ty,'#ffd76a',28,5);
+    $('muzzle').classList.add('on');setTimeout(()=>$('muzzle').classList.remove('on'),170);
+    shake(5,180);
+    $('feedback').className='feedback good';
+    $('feedback').textContent='✓ 命中考点！\n'+q.exp;
+    G.correct++;
+    if(G.curEncType==='loot')handleLoot(q);
+    else if(G.curEncType==='extract')handleExtractHit();
+    else{
+      G.score+=80;G.curRoom.cleared=true;G.curRoom.done=true;
+      $('scoreVal').textContent=G.score;
+      radio('敌对考点已清除。+' + 80 + ' 战利品价值。');
+    }
+    setTimeout(()=>{
+      closeEnc();
+      if(G.curEncType==='extract'&&G.running)nextExtract();
+    },1900);
+  }else{
+    btn.classList.add('wrong');opts[q.a].classList.add('right');
+    Sfx.hit();FX.burst(tx,ty,'#e0483a',22,4);shake(12,400);
+    $('feedback').className='feedback bad';
+    $('feedback').textContent='✗ 判断失误，遭到反击！\n'+q.exp;
+    setTimeout(()=>{
+      closeEnc();
+      damage(G.perks.includes('med')?8:18,'遭到敌对考点反击！');
+      if(G.curRoom&&G.curRoom.type==='M'){G.curRoom.cleared=true;buildMap()}
+      if(G.curEncType==='extract'&&G.running)nextExtract();
+    },2100);
+  }
+  G.answered++;
+}
+function handleLoot(q){
+  const mult=G.perks.includes('ammo')?1.5:1;
+  const val=Math.round(120*mult);
+  G.score+=val;G.intel++;
+  G.collected.push(q.loot);
+  $('scoreVal').textContent=G.score;
+  if(G.curRoom){G.curRoom.cleared=true;G.curRoom.done=true}
+  radio(`情报已入库：${q.loot.w}　+${val} 价值　(${G.intel}/${G.target})`);
+  if(G.intel>=G.target){
+    setTimeout(()=>{Sfx.alarm();radio('情报收集完成！撤离点已激活，前往 🚁 撤离。');toast('撤离点已激活')},600);
+  }
+  buildMap();
+}
+function closeEnc(){
+  clearInterval(G.encTimer);G.locked=false;$('enc').classList.remove('on');
+  $('feedback').textContent='';
+  if(G.running)buildMap();
+}
+function damage(n,msg){
+  G.hp=Math.max(0,G.hp-n);Sfx.hit();shake(10,300);updateHUD();
+  radio(msg+' 生命 -'+n);
+  if(G.hp<=0)endGame(false,'生命归零 · 行动失败');
+}
+function useHint(){
+  if(!G.locked||G.hints<=0)return;
+  G.hints--;
+  const wrong=[...document.querySelectorAll('.opt')].map((b,i)=>({b,i})).filter(o=>o.i!==G.curQ.a);
+  const r=pick(wrong);r.b.style.opacity='.18';r.b.classList.add('dis');
+  $('hintVal').textContent=G.hints;$('encHint').textContent=G.hints>0?`[H] 使用线索 ×${G.hints}`:'';
+  Sfx.radio();toast('线索：已排除一个错误选项');
+}
+
+/* ---------------- 撤离验证 ---------------- */
+let exStep=0,exRight=0;
+function startExtraction(){
+  exStep=0;exRight=0;
+  const qs=shuffle(EXTRACT_Q).slice(0,3).map((q,i)=>({...q,type:'extract',topic:`撤离验证 ${i+1}/3 · FINAL CHECK`,round:`${i+1} / 3`}));
+  G.extractQueue=qs;
+  radio('撤离信号锁定！通过 3 项终检即可带出全部战利品。');
+  nextExtract();
+}
+function nextExtract(){
+  if(exStep>=G.extractQueue.length){
+    if(exRight>=2)endGame(true);
+    else{closeEnc();damage(30,'撤离验证失败，遭遇火力！');if(G.running)radio('验证未通过，仍需 2 次正确。重新尝试。');setTimeout(()=>{if(G.running)startExtraction()},900)}
+    return;
+  }
+  const q=G.extractQueue[exStep];exStep++;
+  openEnc(null,'extract',q);
+}
+function handleExtractHit(){
+  exRight++;G.score+=150;$('scoreVal').textContent=G.score;
+  radio(`终检通过 ${exRight}/3，+150 价值。`);
+}
+
+/* ---------------- HUD / 结算 ---------------- */
+function updateHUD(){
+  $('hpVal').textContent=G.hp;
+  $('hpBar').style.width=(G.hp/(G.perks.includes('armor')?140:100)*100)+'%';
+  $('intelVal').textContent=`${G.intel} / ${G.target}`;
+  $('intelBar').style.width=Math.min(100,G.intel/G.target*100)+'%';
+  $('scoreVal').textContent=G.score;
+  $('timeVal').textContent=fmt(Math.max(0,G.time));
+  $('timeVal').className='val '+(G.time<=60?'red':'amber');
+  $('hintVal').textContent=G.hints;
+}
+function endGame(success,reason){
+  G.running=false;G.locked=false;
+  clearInterval(G.timer);clearInterval(G.encTimer);
+  $('enc').classList.remove('on');
+  success?Sfx.win():Sfx.lose();
+  const acc=G.answered?Math.round(G.correct/G.answered*100):0;
+  const box=$('resbox');box.className='resbox'+(success?'':' fail');
+  $('resLabel').textContent=success?'MISSION COMPLETE / 行动完成':'MISSION FAILED / 行动失败';
+  $('resTitle').textContent=success?'撤离成功':'行动失败';
+  $('rScore').textContent=success?G.score:Math.round(G.score*0.4);
+  $('rAcc').textContent=acc+'%';
+  $('rLoot').textContent=G.collected.length;
+  const total=G.score+acc;
+  $('rRank').textContent=!success?'阵亡':total>1600?'传奇':total>1100?'精英':total>700?'老手':'新兵';
+  const wl=$('rWords');wl.innerHTML='';
+  if(!G.collected.length)wl.innerHTML='<div style="color:var(--dim);font-size:12px">未带回任何考点物资。</div>';
+  G.collected.forEach(w=>{
+    const d=document.createElement('div');d.className='lw';
+    d.innerHTML=`<b>${w.w}</b><span>${w.m}　·　${w.ex}</span>`;
+    wl.appendChild(d);
+  });
+  if(reason)$('resLabel').textContent+=' — '+reason;
+  setTimeout(()=>show('result'),500);
+}
+
+/* ---------------- 事件绑定 ---------------- */
+$('goLoad').onclick=()=>{Sfx.init();Sfx.click();renderLoadout();show('loadout')};
+$('backBoot').onclick=()=>{Sfx.click();show('boot')};
+$('deploy').onclick=startGame;
+$('again').onclick=()=>{Sfx.click();renderLoadout();show('loadout')};
+$('toBoot').onclick=()=>{Sfx.click();typeBrief();show('boot')};
+$('muteBtn').onclick=()=>{
+  Sfx.init();Sfx.muted=!Sfx.muted;
+  $('muteBtn').textContent=Sfx.muted?'♪ 音效 关':'♪ 音效 开';
+  if(Sfx.master)Sfx.master.gain.value=Sfx.muted?0:0.35;
+};
+document.addEventListener('keydown',e=>{
+  if(!G.running)return;
+  if(G.locked){
+    if(['1','2','3','4'].includes(e.key)){
+      const i=+e.key-1,b=document.querySelectorAll('.opt')[i];
+      if(b)b.click();
+    }
+    if(e.key.toLowerCase()==='h')useHint();
+    return;
+  }
+  const[r,c]=idx2rc(G.pos);
+  let nr=r,nc=c;
+  if(['w','ArrowUp'].includes(e.key))nr--;
+  else if(['s','ArrowDown'].includes(e.key))nr++;
+  else if(['a','ArrowLeft'].includes(e.key))nc--;
+  else if(['d','ArrowRight'].includes(e.key))nc++;
+  else return;
+  e.preventDefault();
+  if(nr<0||nr>3||nc<0||nc>3)return;
+  moveTo(nr*4+nc);
+});
+
+/* ---------------- 启动 ---------------- */
+FX.init();typeBrief();
+(function bar(){let w=0;const b=$('bootbar');const id=setInterval(()=>{w+=2;b.style.width=w+'%';if(w>=100)clearInterval(id)},22)})();
+</script>
+</body>
+</html>
