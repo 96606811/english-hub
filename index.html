@@ -802,7 +802,7 @@ function vocabAgg(sv){ // 词汇三版本聚合（基础/进阶/课本，兼容�
 }
 function vocabUnlockHTML(best,stats){
   best=best||{};stats=stats||{};const AT=stats.attempts||{},PS=stats.passes||{};
-  const groups=[['基础',typeof UNITS!=='undefined'?UNITS:null],['进阶',typeof UNITS_ADV!=='undefined'?UNITS_ADV:null],['课本',typeof UNITS_BOOK!=='undefined'?UNITS_BOOK:null]];
+  const groups=[['基础',typeof UNITS!=='undefined'?UNITS:null],['进阶',typeof UNITS_ADV!=='undefined'?UNITS_ADV:null],['课本',typeof UNITS_BOOK!=='undefined'?UNITS_BOOK:null],['高阶',typeof UNITS_HIGH!=='undefined'?UNITS_HIGH:null]];
   const cells=[],stat=[];let order=0,last=0,total=0,openTotal=0;
   groups.forEach(function(g){
     const U=g[1];if(!U)return;
@@ -819,7 +819,7 @@ function vocabUnlockHTML(best,stats){
   return '<div class="hint" style="margin-top:6px">词汇王者版：<b>已解锁到第 '+last+' 关</b>（'+stat.join(' · ')+'；共 '+total+' 关，未解锁 '+(total-openTotal)+' 关，课本第一关全员开放，其余关卡准确率 ≥80% 视为解锁）</div>'
     +'<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">'+list+'</div>';
 }
-function vocabTotal(){let n=0;if(typeof UNITS!=='undefined')n+=Object.keys(UNITS).length;if(typeof UNITS_ADV!=='undefined')n+=Object.keys(UNITS_ADV).length;if(typeof UNITS_BOOK!=='undefined')n+=Object.keys(UNITS_BOOK).length;return n}
+function vocabTotal(){let n=0;if(typeof UNITS!=='undefined')n+=Object.keys(UNITS).length;if(typeof UNITS_ADV!=='undefined')n+=Object.keys(UNITS_ADV).length;if(typeof UNITS_BOOK!=='undefined')n+=Object.keys(UNITS_BOOK).length;if(typeof UNITS_HIGH!=='undefined')n+=Object.keys(UNITS_HIGH).length;return n}
 function load(){try{const r=localStorage.getItem(KEY);const s=r?Object.assign(defState(),JSON.parse(r)):defState();if(!s.roster||typeof s.roster!=='object')s.roster={};if(!s.teacherPin)s.teacherPin='1234';return s}catch(e){return defState()}}
 /* 每次保存时把当前学生的学习数据快照写入班级花名册 */
 function syncRoster(){
@@ -1040,7 +1040,7 @@ function mergeDailyMap(a,b){
 }
 function mergeVocabAll(a,b){
   const out=JSON.parse(JSON.stringify(a||{}));
-  ['basic','adv','book'].forEach(function(v){
+  ['basic','adv','book','high'].forEach(function(v){
     const y=b&&b[v];if(!y)return;
     if(!out[v]){out[v]=JSON.parse(JSON.stringify(y));return}
     const x=out[v];
@@ -3746,6 +3746,7 @@ function vocabSetList(){
   if(typeof UNITS!=='undefined')out.push({k:'basic',ic:'📘',n:'基础版',d:UNITS});
   if(typeof UNITS_ADV!=='undefined')out.push({k:'adv',ic:'🔥',n:'进阶版',d:UNITS_ADV});
   if(typeof UNITS_BOOK!=='undefined')out.push({k:'book',ic:'📗',n:'课本词汇',d:UNITS_BOOK});
+  if(typeof UNITS_HIGH!=='undefined')out.push({k:'high',ic:'🏆',n:'高阶版',d:UNITS_HIGH});
   return out;
 }
 function teacherSectorAcc(s,k){
@@ -4247,6 +4248,7 @@ render();
 <script src="vocab-data.js"></script>
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
-<script src="vocab-module.js?v=20261219c"></script>
+<script src="vocab-data-high.js"></script>
+<script src="vocab-module.js?v=20261219d"></script>
 </body>
 </html>
