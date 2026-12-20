@@ -823,7 +823,18 @@ function shardExchange(cardId){
 }
 function speakZh(text,opts){
   if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window))return;
-  try{const u=new SpeechSynthesisUtterance(text);u.lang='zh-CN';u.rate=(opts&&opts.rate)||1;u.pitch=(opts&&opts.pitch)||1;u.volume=(opts&&opts.volume!=null)?opts.volume:1;speechSynthesis.speak(u)}catch(e){}
+  try{
+    const male=!!(opts&&opts.male);
+    const u=new SpeechSynthesisUtterance(text);u.lang='zh-CN';
+    u.rate=(opts&&opts.rate)||(male?1.15:1);
+    u.pitch=(opts&&opts.pitch)||(male?0.82:1);
+    u.volume=(opts&&opts.volume!=null)?opts.volume:1;
+    const vs=speechSynthesis.getVoices()||[];
+    let v=vs.find(x=>/zh[-_]CN|cmn/i.test(x.lang||'')&&/male|男|yunjian|yunyang|kangkang|kangjian|yunxi|yunye|zhiru/i.test(x.name||''));
+    if(!v)v=vs.find(x=>/zh[-_]CN|zh[-_]Hans|cmn/i.test(x.lang||''));
+    if(v)u.voice=v;
+    speechSynthesis.speak(u);
+  }catch(e){}
 }
 let _eggOpen=false;
 function openShardEgg(rare,ordinal){
@@ -1109,7 +1120,7 @@ function vocabUnlockHTML(best,stats){
     +'<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">'+list+'</div>';
 }
 function vocabTotal(){let n=0;if(typeof UNITS!=='undefined')n+=Object.keys(UNITS).length;if(typeof UNITS_ADV!=='undefined')n+=Object.keys(UNITS_ADV).length;if(typeof UNITS_BOOK!=='undefined')n+=Object.keys(UNITS_BOOK).length;if(typeof UNITS_HIGH!=='undefined')n+=Object.keys(UNITS_HIGH).length;return n}
-function load(){try{const r=localStorage.getItem(KEY);const s=r?Object.assign(defState(),JSON.parse(r)):defState();if(!s.roster||typeof s.roster!=='object')s.roster={};if(!s.teacherPin)s.teacherPin='1234';if(!s.shards||typeof s.shards!=='object')s.shards={common:0,rare:0};if(typeof s.shards.common!=='number')s.shards.common=0;if(typeof s.shards.rare!=='number')s.shards.rare=0;if(!s.shardDropped||typeof s.shardDropped!=='object')s.shardDropped={};if(!Array.isArray(s.shardLog))s.shardLog=[];return s}catch(e){return defState()}}
+function load(){try{const r=localStorage.getItem(KEY);const s=r?Object.assign(defState(),JSON.parse(r)):defState();if(!s.roster||typeof s.roster!=='object')s.roster={};if(!s.teacherPin)s.teacherPin='1234';if(!s.shards||typeof s.shards!=='object')s.shards={common:0,rare:0};if(typeof s.shards.common!=='number')s.shards.common=0;if(typeof s.shards.rare!=='number')s.shards.rare=0;if(!s.shardDropped||typeof s.shardDropped!=='object')s.shardDropped={};if(!Array.isArray(s.shardLog))s.shardLog=[];reconcileBadgePoints(s);return s}catch(e){const d=defState();reconcileBadgePoints(d);return d}}
 /* 每次保存时把当前学生的学习数据快照写入班级花名册 */
 function syncRoster(){
   const sid=state.identity&&state.identity.sid;
@@ -1472,6 +1483,7 @@ function mergeProgress(local,cloud){
     Object.keys(rfL).forEach(function(id){if(rfC[id]===undefined)pC+=rfL[id]});  /* 本端已赎回、对端旧值 → 对端也补回 */
     o.points=Math.max(0,Math.max(pL,pC));
   }
+  reconcileBadgePoints(o);
   return o;
 }
 function pickFields(obj){
@@ -2025,10 +2037,19 @@ function checkDailyBundleBonus(k){
 function qFailsOf(aid,qk){const d=state.daily[today()];const m=d&&d.practiceQFails&&d.practiceQFails[aid];return (m&&m[qk])||0}
 function practiceSwappedTo(id){const d=state.daily[today()];return (d&&d.practiceSwap&&d.practiceSwap[id])||null}
 
-/* 勋章判定 */
+/* 勋章判定：勋章仅作荣誉展示，不再折算计入总积分 */
+function badgePointSum(x){return (x.badges||[]).reduce(function(n,id){const b=BADGES.find(y=>y.id===id);return n+(b?b.p:0)},0)}
+/* 历史对账：把旧口径已计入总分的勋章分一次性扣回（幂等标记，不重复扣） */
+function reconcileBadgePoints(x){
+  if(!x||typeof x!=='object')return x;
+  if(x._badgeRec==='h1')return x;
+  const bs=badgePointSum(x);
+  if(bs>0){x.points=Math.max(0,(+x.points||0)-bs);x.totalEarned=Math.max(0,(+x.totalEarned||0)-bs)}
+  x._badgeRec='h1';return x;
+}
 function checkBadges(){
   const grants=[];
-  const give=id=>{if(!state.badges.includes(id)){state.badges.push(id);const b=BADGES.find(x=>x.id===id);grants.push(b.n);addPoints(b.p,'解锁勋章 · '+b.n)}};
+  const give=id=>{if(!state.badges.includes(id)){state.badges.push(id);const b=BADGES.find(x=>x.id===id);grants.push(b.n)}};
   if(state.totalCheckins>=1)give('first');
   if(state.streak>=3)give('streak3');
   if(state.streak>=7)give('streak7');
@@ -2087,9 +2108,9 @@ function mountDarkzone(){
   }
   setTimeout(dzFit,30);
 }
-/* 暗区入场：播报台词（中文语音），并附带一段入场号角音效 */
+/* 暗区入场：播报台词（男声、节奏紧迫），并附带一段入场号角音效 */
 function announceDarkzone(){
-  const line='2026年12月19日词汇战火重燃，期待你有良好的表现';
+  const line='12月19日词汇战火升级，期待你能够顺利突围，勇者加油。';
   try{if('speechSynthesis' in window){speechSynthesis.cancel();}}catch(_){}
   try{
     const AC=window.AudioContext||window.webkitAudioContext;
@@ -2099,7 +2120,7 @@ function announceDarkzone(){
       [392,523,659].forEach((f,i)=>{const o=ctx.createOscillator();o.type='triangle';o.frequency.value=f;o.connect(g);o.start(now+i*0.13);o.stop(now+i*0.13+0.25)});
     }
   }catch(_){}
-  setTimeout(function(){speakZh(line,{rate:1.1,pitch:1.2,volume:1});},300);
+  setTimeout(function(){speakZh(line,{male:true,rate:1.18,pitch:0.82,volume:1});},300);
 }
 document.addEventListener('click',function(e){
   const b=e.target&&e.target.closest?e.target.closest('.dz-tab'):null;if(!b||!b.dataset.dz||!DZ_GAMES[b.dataset.dz])return;
@@ -2173,7 +2194,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21h · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21i · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；勋章仅荣誉不计分；排名仅班级 / 学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
@@ -2650,10 +2671,10 @@ function rankSectionHTML(){
   }
   return h;
 }
-/* ===== 学生端：我在各范围的排名（班级 / 学校 / 县 / 市 / 省 / 全国） ===== */
+/* ===== 学生端：我在各范围的排名（仅班级 / 学校） ===== */
 function myRankBoardHTML(){
-  if(!state.identity)return '<div class="card"><div class="section-title">🏆 我的排名</div><div class="hint">登录学生身份后，这里会显示你在<b>班级 / 学校 / 县区 / 市 / 省 / 全国</b>的名次、积分，以及和第一名的差距。</div></div>';
-  return '<div class="card" id="myRankCard"><div class="section-title">🏆 我的排名 <span class="tag">班级 · 学校 · 县 · 市 · 省 · 全国</span></div>'
+  if(!state.identity)return '<div class="card"><div class="section-title">🏆 我的排名</div><div class="hint">登录学生身份后，这里会显示你在<b>班级 / 学校</b>的名次、积分，以及和第一名的差距。</div></div>';
+  return '<div class="card" id="myRankCard"><div class="section-title">🏆 我的排名 <span class="tag">班级 · 学校</span></div>'
     +'<div id="myRankBody"><div class="hint">正在统计你在各范围的名次…</div></div>'
     +'<div class="row" style="gap:6px;margin-top:8px"><button class="btn ghost sm" data-sectrank="school" style="flex:1">📚 词汇风云榜（按学校分组）</button></div>'
     +'<div class="hint" style="font-size:11px;margin-top:6px">点任意格子可看该范围完整榜单（前 30 名 + 我在第几）。名次按云端所有学生的当前积分统计，云端未配置时用本机数据。</div></div>';
@@ -2671,11 +2692,7 @@ async function paintMyRankBoard(){
   const org=myOrg(),cid=classOf(sid)||'';
   const order=[
     ['class','班级',className(cid)||classLabelOf(sid)||'未分班'],
-    ['school','学校',org.school||'未填写学校'],
-    ['county','县/区',org.county||'未填写县/区'],
-    ['city','市',org.city||'未填写市'],
-    ['province','省',org.province||'未填写省'],
-    ['nation','全国','全国']
+    ['school','学校',org.school||'未填写学校']
   ];
   const myPts=state.points||0;
   let h='<div class="rk-grid">';
@@ -2732,7 +2749,7 @@ function myRewardHTML(){
     if(vd&&vd.HEROES)heroAll=vd.HEROES.length;
   }catch(e){}
   /* 积分构成（与教师端口径一致） */
-  const ck=days.reduce(function(n,k){return n+(((state.daily[k]||{}).checked||[]).length||0)*5},0)+days.filter(function(k){return (state.daily[k]||{}).bonus}).length*10;
+  const ck=days.reduce(function(n,k){return n+(((state.daily[k]||{}).checked||[]).length||0)*5},0)+days.filter(function(k){return (state.daily[k]||{}).bonus}).length*50;
   const pr=Object.keys(state.practiceRewarded||{}).reduce(function(n,k){return n+(state.practiceRewarded[k]==='P'?15:10)},0);
   const VP={S:15,A:10,B:8};
   const vg=Object.keys(va.best||{}).reduce(function(n,k){return n+(VP[va.best[k]]||0)},0);
@@ -2752,7 +2769,7 @@ function myRewardHTML(){
     +'<tr><td>✍️ 练习通过 / 满分</td><td>+'+pr+'</td></tr>'
     +'<tr><td>🎯 词汇评级（S+15 / A+10 / B+8）</td><td>+'+vg+'</td></tr>'
     +'<tr><td>🕹 过关 / 周月 / 整库奖励</td><td>+'+(vocabBonusTotal(state)||0)+'</td></tr>'
-    +'<tr><td>🏅 勋章</td><td>+'+bd+'</td></tr>'
+    +'<tr><td>🏅 勋章（仅荣誉，不计分）</td><td>0</td></tr>'
     +'<tr><td>🧾 兑换扣除</td><td style="color:var(--accent)">-'+(rd||0)+'</td></tr>'
     +'<tr><td><b>当前可用</b></td><td><b>'+myPtsFmt(state.points)+'⭐</b></td></tr></table>';
   h+='<div class="hint" style="font-size:11px;margin-top:6px">积分明细口径与教师端一致；词汇奖牌：基础 S/A/B/C '+medalN(mb)+' 枚 · 进阶 '+medalN(ma)+' 枚 · 战功 '+coin+' · 星章 '+stars+(heroAll?(' · 英雄 '+heroOwned+'/'+heroAll):'')+'</div>';
@@ -2799,27 +2816,26 @@ function viewPoints(){
     const rows=visibleRoster().map(x=>{
       const days=Object.keys(x.daily||{});
       const ck=days.reduce((n,k)=>n+((x.daily[k].checked||[]).length||0),0)*5;
-      const bo=days.filter(k=>x.daily[k].bonus).length*10;
+      const bo=days.filter(k=>x.daily[k].bonus).length*50;
       const pr=Object.values(x.practiceRewarded||{}).reduce((n,v)=>n+(v==='P'?15:10),0);
       const vg=Object.values(vocabAgg(x.vocab).best||{}).reduce((n,r)=>n+(VP[r]||0),0);
-      const bd=(x.badges||[]).reduce((n,bid)=>{const b=BADGES.find(y=>y.id===bid);return n+(b?b.p:0)},0);
       const rd=(x.redeemed||[]).reduce((n,rid)=>{const r=REWARDS.find(y=>y.id===rid&&!y.card);return n+(r?r.cost:0)},0)+cardSpend(x);
-      return{nm:x.identity.name||'未命名',sid:x.identity.sid||'',cls:classLabelOf(x.identity.sid||''),p:x.points||0,ck:ck+bo,pr:pr,vg:vg,bd:bd,rd:rd};
+      return{nm:x.identity.name||'未命名',sid:x.identity.sid||'',cls:classLabelOf(x.identity.sid||''),p:x.points||0,ck:ck+bo,pr:pr,vg:vg,rd:rd};
     }).sort((a,b)=>b.p-a.p);
-    const tot=rows.reduce((a,r)=>({p:a.p+r.p,ck:a.ck+r.ck,pr:a.pr+r.pr,vg:a.vg+r.vg,bd:a.bd+r.bd,rd:a.rd+r.rd}),{p:0,ck:0,pr:0,vg:0,bd:0,rd:0});
-    h+='<div class="card"><div class="section-title">📊 班级积分总览 <span class="tag">'+rows.length+' 名学生 · '+esc(adminAuthed?'全部班级':(classFilter==='all'?'全部可见班级':(classFilter==='none'?'未分班':className(classFilter))))+'</span></div><div class="hint" style="margin-bottom:8px">积分项目：打卡（每篇+5，当天全完成再+10）· 练习（首次通过+10，首次满分再+5）· 词汇通关（S+15 / A+10 / B+8）· 勋章 · 兑换扣除。点击学生行查看详情。</div>';
-    h+='<table class="sum-table"><tr><th>学生</th><th>班级</th><th>当前积分</th><th>打卡</th><th>练习</th><th>词汇</th><th>勋章</th><th>兑换</th></tr>';
+    const tot=rows.reduce((a,r)=>({p:a.p+r.p,ck:a.ck+r.ck,pr:a.pr+r.pr,vg:a.vg+r.vg,rd:a.rd+r.rd}),{p:0,ck:0,pr:0,vg:0,rd:0});
+    h+='<div class="card"><div class="section-title">📊 班级积分总览 <span class="tag">'+rows.length+' 名学生 · '+esc(adminAuthed?'全部班级':(classFilter==='all'?'全部可见班级':(classFilter==='none'?'未分班':className(classFilter))))+'</span></div><div class="hint" style="margin-bottom:8px">积分项目：打卡（每篇+5，当天阅读打卡+练习捆绑全完成再+50）· 练习（首次通过+10，首次满分再+5）· 词汇通关（S+15 / A+10 / B+8）· 兑换扣除；勋章仅作荣誉，不计入积分。点击学生行查看详情。</div>';
+    h+='<table class="sum-table"><tr><th>学生</th><th>班级</th><th>当前积分</th><th>打卡</th><th>练习</th><th>词汇</th><th>兑换</th></tr>';
     rows.forEach(r=>{
-      h+='<tr class="stu-row" data-student="'+esc(r.sid)+'" style="cursor:pointer"><td><b>'+esc(r.nm)+'</b> <span class="muted" style="font-size:11px">'+esc(r.sid)+'</span></td><td style="font-size:11px">'+esc(r.cls)+'</td><td><b>'+r.p+'</b>⭐</td><td>+'+r.ck+'</td><td>+'+r.pr+'</td><td>+'+r.vg+'</td><td>+'+r.bd+'</td><td style="color:var(--accent)">'+(r.rd?'-'+r.rd:'0')+'</td></tr>';
+      h+='<tr class="stu-row" data-student="'+esc(r.sid)+'" style="cursor:pointer"><td><b>'+esc(r.nm)+'</b> <span class="muted" style="font-size:11px">'+esc(r.sid)+'</span></td><td style="font-size:11px">'+esc(r.cls)+'</td><td><b>'+r.p+'</b>⭐</td><td>+'+r.ck+'</td><td>+'+r.pr+'</td><td>+'+r.vg+'</td><td style="color:var(--accent)">'+(r.rd?'-'+r.rd:'0')+'</td></tr>';
     });
-    if(!rows.length)h+='<tr><td colspan="8"><span class="hint">当前范围暂无学生数据</span></td></tr>';
-    else h+='<tr><td><b>合计</b></td><td></td><td><b>'+tot.p+'</b>⭐</td><td>+'+tot.ck+'</td><td>+'+tot.pr+'</td><td>+'+tot.vg+'</td><td>+'+tot.bd+'</td><td style="color:var(--accent)">-'+tot.rd+'</td></tr>';
+    if(!rows.length)h+='<tr><td colspan="7"><span class="hint">当前范围暂无学生数据</span></td></tr>';
+    else h+='<tr><td><b>合计</b></td><td></td><td><b>'+tot.p+'</b>⭐</td><td>+'+tot.ck+'</td><td>+'+tot.pr+'</td><td>+'+tot.vg+'</td><td style="color:var(--accent)">-'+tot.rd+'</td></tr>';
     h+='</table></div>';
   }else{
-    h+='<div class="card"><div class="hint">👩‍🏫 教师 / 管理员登录后，可在此查看班级每个学生的积分与积分项目明细（打卡 / 练习 / 词汇通关 / 勋章 / 兑换）。</div></div>';
+    h+='<div class="card"><div class="hint">👩‍🏫 教师 / 管理员登录后，可在此查看班级每个学生的积分与积分项目明细（打卡 / 练习 / 词汇通关 / 兑换；勋章仅荣誉不计分）。</div></div>';
   }
   h+='<div class="card"><div class="section-title">🏅 勋章墙 <span class="tag">'+state.badges.length+'/'+BADGES.length+'</span></div><div class="badge-grid">';
-  BADGES.forEach(b=>{const got=state.badges.includes(b.id);h+='<div class="badge-item '+(got?'':'locked')+'" title="'+b.d+'"><div class="badge-ic">'+b.ic+'</div><div class="badge-nm">'+b.n+'</div><div class="muted" style="font-size:10px">'+(got?'已获得':'+'+b.p+'⭐')+'</div></div>'});
+  BADGES.forEach(b=>{const got=state.badges.includes(b.id);h+='<div class="badge-item '+(got?'':'locked')+'" title="'+b.d+'"><div class="badge-ic">'+b.ic+'</div><div class="badge-nm">'+b.n+'</div><div class="muted" style="font-size:10px">'+(got?'已获得 · 荣誉勋章':'未获得')+'</div></div>'});
   h+='</div></div>';
   h+='<div class="card"><div class="section-title">🏆 奖励头像墙 <span class="tag">'+state.redeemed.length+'/'+REWARDS.length+' 已获得</span></div><div class="hint" style="margin-bottom:8px">每个奖励都是一枚专属虚拟头像，点亮即代表已获得；点击头像可查看详情，后期可上传真实照片替换虚拟形象。</div><div class="rw-wall">';
   REWARDS.forEach(r=>{const got=state.redeemed.includes(r.id);h+='<div class="rw-item '+(got?'got':'')+'" data-rwid="'+r.id+'">'+rewardAvaHTML(r,got,'')+'<div class="rw-nm">'+r.n+'</div><div class="muted" style="font-size:10px">'+(got?'已获得':'未获得')+'</div></div>'});
@@ -2835,7 +2851,7 @@ function viewPoints(){
     }
   });
   h+='</div>';
-  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡一篇文章：<b>+5</b><br>• 课程文章全部打卡且今日专属练习全部 ≥80% 过关：<b>+50</b>（两项缺一不可）<br>• 练习 ≥80% 首次通过：<b>+10</b>（未达 80% 打回重做、不计奖励）<br>• 练习满分：额外 <b>+5</b>（随首次通过发放）<br>• 词汇王者版每达标通过一关：<b>+20</b><br>• 自然周（周一~周日）过 <b>5</b> 个不同关卡：<b>+50</b>；第 <b>6</b> 关起，当周每再过一个不同关卡再 <b>+20</b><br>• 基础或进阶<b>整个词库全部通关</b>：每个词库额外 <b>+200</b><br>• 同一自然月内完成基础或进阶整个词库：每个词库额外 <b>+500</b><br>• 180 天内完成基础与进阶两个词库：再额外 <b>+1000</b><br>• 解锁勋章：按勋章标注积分<br>• 减免卡不能自行兑换：提交申请后到教师处核销时才扣积分并发卡并记录日期与备注，教师驳回不扣分；免留校卡/免叫家长卡 <b>400</b> 分/张，免扫地卡/免作业卡 <b>280</b> 分/张；旧版已兑换但未使用的卡自动还原成积分</div></div>';
+  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡：读完一篇文章并打卡（阅读时长超 4 分钟），每篇 <b>+5</b><br>• 捆绑全完成（阅读 + 打卡 + 练习）：当日课程文章全部打卡 <b>且</b> 今日专属练习全部 ≥80% 过关，<b>+50</b>（三项缺一不可，未全部完成不发捆绑分）<br>• 练习 ≥80% 首次通过：<b>+10</b>（未达 80% 打回重做、不计奖励）<br>• 练习满分：额外 <b>+5</b>（随首次通过发放）<br>• 词汇王者版每达标通过一关：<b>+20</b><br>• <b>周奖励</b>：自然周（周一~周日）过 <b>5</b> 个不同关卡 <b>+50</b>；第 <b>6</b> 关起，当周每再过一个不同关卡再 <b>+20</b><br>• <b>整库奖励</b>：基础或进阶整个词库全部通关，每个词库额外 <b>+200</b><br>• <b>月奖励</b>：同一自然月内完成基础或进阶整个词库，每个词库再额外 <b>+500</b>；180 天内完成基础与进阶两个词库，再额外 <b>+1000</b><br>• 勋章：仅作荣誉展示，<b>不计入总积分</b><br>• 减免卡不能自行兑换：提交申请后到教师处核销时才扣积分并发卡并记录日期与备注，教师驳回不扣分；免留校卡/免叫家长卡 <b>400</b> 分/张，免扫地卡/免作业卡 <b>280</b> 分/张；旧版已兑换但未使用的卡自动还原成积分</div></div>';
   const pending=cardPendingList(state);
   if(pending.length)h+='<div class="card"><div class="section-title">⏳ 待教师核销</div>'+cardLogHTML({cardLog:pending})+'</div>';
   if(cardLogOf(state).length)h+='<div class="card"><div class="section-title">🎫 我的卡片与核销记录</div>'+cardLogHTML(state)+'</div>';
@@ -3371,7 +3387,7 @@ function classRankHTML(){
   const scope=classFilter==='all'?'全部可见班级':(classFilter==='none'?'未分班':className(classFilter));
   const top=list.slice(0,10);
   let h='<div class="card"><div class="section-title">🏆 班级积分榜 <span class="tag">'+esc(scope)+' · 前 '+top.length+' 名</span></div>';
-  h+='<div class="hint" style="margin-bottom:8px">按学生当前积分排序（打卡、练习、词汇通关、勋章、兑换后余额）；点「👁 查看」可看该生全部明细。</div>';
+  h+='<div class="hint" style="margin-bottom:8px">按学生当前积分排序（打卡、练习、词汇通关、兑换后余额；勋章仅荣誉不计分）；点「👁 查看」可看该生全部明细。</div>';
   h+='<div style="display:flex;flex-direction:column;gap:6px">';
   top.forEach(function(s,i){
     const id=s.identity||{},rk=(i+1)+'.';
@@ -3418,7 +3434,7 @@ function openClassPanel(cid){
   Array.prototype.forEach.call(m.querySelectorAll('[data-cpstu]'),function(b){b.onclick=function(){openStudentDetail(b.dataset.cpstu)}});
 }
 
-/* ===== 区域积分榜：学校 / 县 / 市 / 省 / 全国 ===== */
+/* ===== 积分榜：仅班级 / 学校 ===== */
 let _rankRows=null,_rankAt=0,_rankKind='stu';
 /* 班级归属随时可能被删班 / 建班 / 重新筛选改动：每次读取都用本机花名册校正一遍，避免 45 秒缓存里的旧班级 id 让班级榜为空 */
 function rankSyncLocal(){
@@ -3505,11 +3521,11 @@ async function openSectRankModal(scope){
     const title=vocabTitle(i);
     return '<div class="org-row'+(r.sid===mySid?' ok':'')+'"><div style="width:26px;text-align:center;font-weight:800">'+(i+1)+'</div><div style="flex:1;min-width:0"><b>'+esc(r.name)+(r.sid===mySid?'（我）':'')+'</b> <span class="badge" style="font-size:10px">'+title+'</span><div class="hint" style="font-size:11px">'+esc((r.org&&r.org.school)||'未填学校')+' · '+esc(r.cls||'')+'</div></div><b style="color:var(--primary)">'+(r.points||0)+'⭐</b></div>';
   }).join('');
-  const _scopeLabel={class:'本班',school:'本校',county:'本县',city:'本市',province:'本省',nation:'全国'};
+  const _scopeLabel={class:'本班',school:'本校'};
   const _noOrg=rows.length&&!rows.some(function(r){return r.org&&r.org.school});
   const _emptyTip='<div style="text-align:center;padding:16px 10px"><div style="font-size:30px">📚</div><b>还没有读到学校数据</b><div class="hint" style="margin-top:6px">'+(cloudReady()?'云端暂时没有学生积分记录，或学生还没有学校归属。':'当前未连接云端，只统计本机数据。')+'<br>请到教师端「🏫 学校与地区」填写学校并点「⬆️ 同步到云端」，学生成绩同步后这里就会出现学校分组与风云榜称号。</div><button class="btn primary sm" id="sectReload2" style="margin-top:10px">🔄 重新拉取</button></div>';
   const body='<div class="row" style="gap:6px;margin-bottom:8px"><button class="btn '+( _sectTab==='tianjiao'?'primary':'ghost')+' sm" data-secttab="tianjiao" style="flex:1">⚔ 风云榜</button><button class="btn '+(_sectTab==='sect'?'primary':'ghost')+' sm" data-secttab="sect" style="flex:1">🏫 学校榜</button><button class="btn ghost sm" id="sectReload">🔄</button></div>'
-    +'<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">'+['class','school','county','city','province','nation'].map(function(k){return '<button class="cls-chip'+(k===scope?' on':'')+'" data-sectscope="'+k+'">'+_scopeLabel[k]+'</button>'}).join('')+'</div>'
+    +'<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">'+['class','school'].map(function(k){return '<button class="cls-chip'+(k===scope?' on':'')+'" data-sectscope="'+k+'">'+_scopeLabel[k]+'</button>'}).join('')+'</div>'
     +'<div class="hint" style="margin-bottom:8px">范围：<b>'+_scopeLabel[scope]+'</b> · 共 <b>'+rows.length+'</b> 名学生'+(cloudReady()?'（云端实时）':'（本机数据）')+'；学校榜按校分组，每组第一为该校榜首；称号按风云榜名次评定。</div>'
     +(_sectTab==='sect'?(sectHTML||_emptyTip):(tianHTML||_emptyTip))
     +(_noOrg?'<div class="hint" style="margin-top:8px;color:#ffb0a5">提示：这些学生还没有学校归属，全部归入「（未填写学校）」分组。到教师端「🏫 学校与地区」填写并同步后即可分组。</div>':'');
@@ -3536,18 +3552,18 @@ async function openRankModal(scope,kind){
   };
   const myCid=(state.identity&&classOf(state.identity.sid))||staffPick();
   const clsName=myCid?(className(myCid)||classLabelOf((state.identity||{}).sid||'')||'我的班级'):'未分班';
-  const labels={class:'班级',school:'学校',county:'县 / 区',city:'市',province:'省',nation:'全国'};
-  const names={class:clsName,school:p.school||'未填写学校',county:p.county||'未填写县/区',city:p.city||'未填写市',province:p.province||'未填写省',nation:'全国'};
+  const labels={class:'班级',school:'学校'};
+  const names={class:clsName,school:p.school||'未填写学校'};
   const list=rankScopeList(rows,scope,p,myCid);
   let body='';
   body+='<div class="hint" style="margin-bottom:8px">范围：<b>'+esc(names[scope])+'</b> · 共 <b>'+list.length+'</b> 名学生'+(cloudReady()?'（云端实时）':'（本机数据）')+'</div>';
   body+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">';
-  ['class','school','county','city','province','nation'].forEach(function(k){
+  ['class','school'].forEach(function(k){
     body+='<button class="cls-chip'+((k===scope)?' on':'')+'" data-rankscope="'+k+'">'+labels[k]+'</button>';
   });
   body+='<span style="flex:1"></span><button class="cls-chip'+(_rankKind==='stu'?' on':'')+'" data-rankkind="stu">学生</button><button class="cls-chip'+(_rankKind==='school'?' on':'')+'" data-rankkind="school">学校</button></div>';
   if(!list.length){
-    body+='<div class="hint">该范围内暂无积分数据。'+(scope!=='nation'&&scope!=='class'&&!names[scope].replace('未填写','')?'请先在「🏫 学校与地区」里填写学校与地区。':(scope==='class'?'你还未分班，登录后按学号自动归班。':''))+'</div>';
+    body+='<div class="hint">该范围内暂无积分数据。'+(scope==='class'?'你还未分班，登录后按学号自动归班。':(scope==='school'&&!(p.school||'').trim()?'请先在「🏫 学校与地区」里填写学校。':''))+'</div>';
   }else if(_rankKind==='school'){
     const gs=rankGroups(list);
     gs.forEach(function(g,i){
@@ -3566,7 +3582,7 @@ async function openRankModal(scope,kind){
       if(idx>=0)body+='<div class="hint" style="margin-top:8px">我在该范围排名：<b>'+(idx+1)+' / '+list.length+'</b> · 积分 <b>'+(list[idx].points||0)+'</b></div>';
     }
   }
-  body+='<div class="hint" style="margin-top:10px;font-size:11px">排名按云端所有学生的当前积分统计；县 / 市 / 省 / 全国按各校在「🏫 学校与地区」填写的归属归组，其他学校未使用本平台时名单与本校相同。</div>';
+  body+='<div class="hint" style="margin-top:10px;font-size:11px">排名按云端学生的当前积分统计，仅展示班级与校内名次。</div>';
   body+='<div class="row" style="gap:6px;margin-top:10px"><button class="btn ghost sm" id="rankSectBtn" style="flex:1">📚 词汇风云榜</button><button class="btn ghost sm" id="rankReload" style="flex:1">🔄 重新拉取</button><button class="btn ghost sm" id="rankClose" style="flex:1">关闭</button></div>';
   m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>🏆 积分排名</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body" style="max-height:72vh;overflow:auto">'+body+'</div></div>';
   $('#closeModal').onclick=closeModal;$('#rankClose').onclick=closeModal;
@@ -3584,9 +3600,9 @@ function schoolProfileHTML(){
     return '<input id="'+id+'" placeholder="'+ph+'" value="'+esc(v||'')+'" style="flex:1;min-width:118px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px">';
   };
   let h='<div class="card"><div class="section-title">🏫 学校与地区 <span class="tag">区域积分榜</span></div>';
-  h+='<div class="hint" style="margin-bottom:8px">填写本校归属后点「⬆️ 同步到云端」，每名学生的云端记录会带上学校 / 县 / 市 / 省，才能统计跨校、跨地区的积分排名。学生自己登录时也会自动沿用这些归属。</div>';
+  h+='<div class="hint" style="margin-bottom:8px">填写学校后点「⬆️ 同步到云端」，学生归属同步后即可统计班级与校内积分排名；省/市/县仅作档案记录，不参与排名。学生自己登录时也会自动沿用这些归属。</div>';
   h+='<div class="row" style="gap:6px;flex-wrap:wrap">'+inp('pfProvince','省 / 自治区（如 湖南省）',p.province)+inp('pfCity','市（如 长沙市）',p.city)+inp('pfCounty','县 / 区（如 岳麓区）',p.county)+inp('pfSchool','学校（如 第一中学）',p.school)+'</div>';
-  h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn primary sm" id="pfSave">保存</button><button class="btn ghost sm" id="pfSync">⬆️ 同步到云端</button><button class="btn ghost sm" data-rank="school">🏫 学校</button><button class="btn ghost sm" data-rank="county">县/区</button><button class="btn ghost sm" data-rank="city">市</button><button class="btn ghost sm" data-rank="province">省</button><button class="btn ghost sm" data-rank="nation">全国</button></div>';
+  h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn primary sm" id="pfSave">保存</button><button class="btn ghost sm" id="pfSync">⬆️ 同步到云端</button><button class="btn ghost sm" data-rank="school">🏫 学校</button></div>';
   h+='<div class="hint" style="margin-top:8px;font-size:11px">当前：<b>'+esc(profileLine())+'</b> · 点右侧按钮直接查看对应范围的积分排名</div></div>';
   return h;
 }
@@ -4062,13 +4078,13 @@ function pointsBreakdown(s){
   const days=Object.keys(s.daily||{});
   let ckDays=0,bonusDays=0;
   days.forEach(k=>{const d=s.daily[k]||{};ckDays+=((d.checked||[]).length)||0;if(d.bonus)bonusDays++});
-  const checkin=ckDays*5,bonus=bonusDays*10;
+  const checkin=ckDays*5,bonus=bonusDays*50;
   const practice=Object.values(s.practiceRewarded||{}).reduce((n,v)=>n+(v==='P'?15:10),0);
   const vocab=Object.values(vocabAgg(s.vocab).best||{}).reduce((n,r)=>n+(VP[r]||0),0);
-  const badges=(s.badges||[]).reduce((n,id)=>{const b=BADGES.find(x=>x.id===id);return n+(b?b.p:0)},0);
+  const badges=badgePointSum(s);
   const spent=(s.redeemed||[]).reduce((n,id)=>{const r=REWARDS.find(x=>x.id===id&&!x.card);return n+(r?r.cost:0)},0)+cardSpend(s);
   return {ckDays:ckDays,bonusDays:bonusDays,checkin:checkin,bonus:bonus, practice:practice,vocab:vocab,vocabBonus:vocabBonusTotal(s),badges:badges,
-    spent:spent,spentN:(s.redeemed||[]).filter(id=>!REWARDS.find(x=>x.id===id&&x.card)).length+cardLogOf(s).filter(e=>e.type==='buy').length,vocabBonus:vocabBonusTotal(s),earned:checkin+bonus+practice+vocab+vocabBonusTotal(s)+badges,cur:s.points||0,totalEarned:s.totalEarned||0};
+    spent:spent,spentN:(s.redeemed||[]).filter(id=>!REWARDS.find(x=>x.id===id&&x.card)).length+cardLogOf(s).filter(e=>e.type==='buy').length,vocabBonus:vocabBonusTotal(s),earned:checkin+bonus+practice+vocab+vocabBonusTotal(s),cur:s.points||0,totalEarned:s.totalEarned||0};
 }
 function openStudentDetail(sid){
   const s=state.roster[sid];if(!s)return;
@@ -4092,13 +4108,13 @@ function openStudentDetail(sid){
   h+='<div class="card"><div class="section-title">⭐ 积分明细 <span class="tag">当前 '+bp.cur+'⭐ · 累计获得 '+bp.totalEarned+'⭐</span></div>'
     +'<table class="sum-table"><tr><th>项目</th><th>说明</th><th>积分</th></tr>'
     +'<tr><td>📖 阅读打卡</td><td>共 '+bp.ckDays+' 篇 × 5</td><td>+'+bp.checkin+'</td></tr>'
-    +'<tr><td>🎯 当日全部完成</td><td>'+bp.bonusDays+' 天 × 10</td><td>+'+bp.bonus+'</td></tr>'
+    +'<tr><td>🎯 捆绑全完成</td><td>阅读打卡 + 练习全部过关，'+bp.bonusDays+' 天 × 50</td><td>+'+bp.bonus+'</td></tr>'
     +'<tr><td>📝 练习通过</td><td>首次通过 +10 · 满分共 +15</td><td>+'+bp.practice+'</td></tr>'
     +'<tr><td>🕹 词汇评级</td><td>S+15 / A+10 / B+8</td><td>+'+bp.vocab+'</td></tr>'
     +'<tr><td>🎯 过关 / 周月 / 整库奖励</td><td>过一关+20、周奖励、整库奖励</td><td>+'+bp.vocabBonus+'</td></tr>'
-    +'<tr><td>🏅 勋章奖励</td><td>按勋章标注积分</td><td>+'+bp.badges+'</td></tr>'
+    +'<tr><td>🏅 勋章</td><td>仅荣誉，不计入积分</td><td>0</td></tr>'
     +'<tr><td style="color:var(--accent)">🎁 兑换扣除</td><td>已兑换 '+bp.spentN+' 项</td><td style="color:var(--accent)">-'+bp.spent+'</td></tr>'
-    +'<tr><td><b>合计</b></td><td>打卡 + 练习 + 词汇全部奖励 + 勋章 − 兑换</td><td><b>'+calc+'</b></td></tr></table>'
+    +'<tr><td><b>合计</b></td><td>打卡 + 捆绑 + 练习 + 词汇全部奖励 − 兑换（勋章不计分）</td><td><b>'+calc+'</b></td></tr></table>'
     +'<div class="hint" style="margin-top:6px">'+(bp.cur===calc?'✅ 与当前积分一致':'⚠️ 当前积分 '+bp.cur+'，按记录推算 '+calc+'（差 '+(bp.cur-calc)+'，多为旧规则或历史数据）')+'</div></div>';
   h+='<div class="card"><div class="section-title">🏅 已获勋章</div><div class="hint">'+((s.badges||[]).map(x=>{const b=BADGES.find(y=>y.id===x);return b?b.ic+' '+b.n:''}).filter(Boolean).join('、')||'暂无')+'</div></div>';
   h+='<div class="card"><div class="section-title">🎁 已兑换奖励 <span class="tag">'+((s.redeemed||[]).length)+'/'+REWARDS.length+'</span></div>'+(s.redeemed&&s.redeemed.length?'<div class="row" style="flex-wrap:wrap;gap:10px">'+s.redeemed.map(id=>{const r=REWARDS.find(x=>x.id===id);return r?'<div style="text-align:center;width:60px"><div style="display:flex;justify-content:center">'+rewardAvaHTML(r,true,'sm')+'</div><div style="font-size:10px;font-weight:700;margin-top:3px">'+r.n+'</div></div>':''}).join('')+'</div>':'<div class="hint">暂无兑换记录</div>')+'</div>';
@@ -9807,15 +9823,13 @@ function showPkStartFlash(){
   const ov=document.createElement('div');ov.id='pkStartFlash';ov.className='pk-opening pk-start-flash';
   ov.innerHTML='<div class="pk-opening-frame"></div><div class="pk-opening-lane"></div><div class="pk-opening-crest">'+
     '<div class="pk-opening-tag">WORD RIFT · 单词峡谷</div>'+
-    '<div class="pk-opening-title">敌 军 还 有 <em>5</em> 秒 到 达 战 场</div>'+
+    '<div class="pk-opening-title">12月3日 词汇战火开局</div>'+
     '<div class="pk-opening-rule"></div>'+
     '<div class="pk-opening-num">3</div>'+
-    '<div class="pk-opening-cmd">'+VK_COMMS.incoming+'</div>'+
+    '<div class="pk-opening-cmd">'+VK_COMMS.welcome+'</div>'+
     '<div class="pk-opening-sub">'+modeName+' · 请做好准备</div></div>';
   host.appendChild(ov);
-  /* 语音台词：与动画同步（②敌军还有 5 秒 → ③全军出击） */
   showPkStartFlash._spoken='';
-  try{vkSpeak(VK_LINES[1]);showPkStartFlash._spoken='incoming';}catch(e){}
   const num=()=>ov.querySelector('.pk-opening-num');
   const setNum=n=>{const b=num();if(b){b.textContent=n;b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}};
   pkTone(392,.14,.07,'sine');
@@ -9825,11 +9839,10 @@ function showPkStartFlash(){
     setTimeout(()=>{
       const b=num();if(b)b.remove();ov.classList.add('launched');
       const crest=ov.querySelector('.pk-opening-crest'),cmd=ov.querySelector('.pk-opening-cmd');
-      if(crest){const e=document.createElement('div');e.className='pk-opening-launch';e.textContent=VK_COMMS.launch;crest.insertBefore(e,cmd)}
+      if(crest){const e=document.createElement('div');e.className='pk-opening-launch';e.textContent='出发吧';crest.insertBefore(e,cmd)}
       if(cmd)cmd.textContent='';
-      const sub=ov.querySelector('.pk-opening-sub');if(sub)sub.textContent='全军出击 · 计时开始';
+      const sub=ov.querySelector('.pk-opening-sub');if(sub)sub.textContent='出发吧 · 计时开始';
       pkTone(784,.22,.09,'square');pkTone(1175,.3,.07,'square',.1);
-      try{vkSpeak(VK_LINES[2]);showPkStartFlash._spoken+='+launch';}catch(e){}
     },1260),
     setTimeout(()=>ov.remove(),2000));
 }
@@ -10507,11 +10520,11 @@ function viewVocab(){
 }
 function vTitleHTML(){return '<div class="vo-title">⚔ 王者荣耀 · 词汇峡谷<small>HONOR OF KINGS · VOCAB ARENA</small></div>'}
 /* 峡谷指令与课堂台词（2026-12-11）：只在展示层融入，不改对战数值与计分口径 */
-const VK_COMMS={welcome:'欢迎来到单词峡谷，请选择你的英雄！',incoming:'敌军还有 5 秒到达战场，请做好准备！',launch:'全军出击！',
+const VK_COMMS={welcome:'12月3日词汇战火开局，期待你成为真正的王者，出发吧。',incoming:'敌军还有 5 秒到达战场，请做好准备！',launch:'全军出击！',
   praise:['不愧是你！秀到我了！','你很强！'],cheer:'没事再来！'};
-/* 三句开场台词：选将 → 倒计时 → 出击。课堂播放走中文 TTS，老师也可照提词自己念 */
-const VK_LINES=[VK_COMMS.welcome,VK_COMMS.incoming,VK_COMMS.launch];
-const VK_LINE_TIP=['选将时念','倒计时时念','开打时喊'];
+/* 开场台词（男声、节奏紧迫）：课堂播放走中文 TTS，老师也可照提词自己念 */
+const VK_LINES=[VK_COMMS.welcome];
+const VK_LINE_TIP=['开局时喊'];
 /* v20261214a：首次交互后允许发声；若开场白被拦截，用户一点屏幕就补播 */
 try{
   const vkKick=function(){if(_vkPending){const t=_vkPending;_vkPending=null;setTimeout(function(){try{vkSpeak(t)}catch(e){}},0)}};
@@ -10543,9 +10556,10 @@ function vkSpeak(text,opt){
   const go=function(){
     try{
       const u=new SpeechSynthesisUtterance(t);
-      u.lang='zh-CN';u.rate=.95;u.pitch=1.05;u.volume=1;
+      u.lang='zh-CN';u.rate=1.15;u.pitch=0.82;u.volume=1;
       const vs=speechSynthesis.getVoices();
-      const v=vs.find(x=>/zh[-_]CN|zh[-_]Hans|cmn/i.test(x.lang||''))||vs.find(x=>/^zh/i.test(x.lang||''));
+      let v=vs.find(x=>/zh[-_]CN|cmn/i.test(x.lang||'')&&/male|男|yunjian|yunyang|kangkang|kangjian|yunxi|yunye|zhiru/i.test(x.name||''));
+      if(!v)v=vs.find(x=>/zh[-_]CN|zh[-_]Hans|cmn/i.test(x.lang||''));
       if(v)u.voice=v;
       _vkStarted=false;
       u.onstart=function(){_vkStarted=true};
@@ -10579,12 +10593,10 @@ function vkVoiceLine(i,opt){
   try{toast('🗣 '+VK_LINES[idx])}catch(e){}
   return ok;
 }
-/* 整套连播：① 0s → ② 1.8s → ③ 4.4s */
+/* 开局连播：只播一句男声开场 */
 function vkPlayAll(opt){
   vkStopVoice();
   vkVoiceLine(0,opt);
-  vkTimerPush(setTimeout(function(){vkVoiceLine(1,opt)},1800));
-  vkTimerPush(setTimeout(function(){vkVoiceLine(2,opt)},4400));
   return true;
 }
 /* 进入选将页自动播第 1 句（60 秒内只播一次，避免每次重绘都响） */
@@ -10637,10 +10649,8 @@ function vLobbyHTML(){
   h+='</div>';
   /* 配套语音台词：课堂播放（点任意一句即朗读）/ 老师口述提词 */
   h+='<div class="vo-panel vk-voice"><div class="vo-sub">▸ 配套语音台词 · 课堂播放 / 老师口述（点任意一句单独朗读）</div><div class="vk-script">'+
-    '<button data-vact="vkLine" data-i="0"><b>①</b>'+VK_COMMS.welcome+' <i>— '+VK_LINE_TIP[0]+'</i></button>'+
-    '<button data-vact="vkLine" data-i="1"><b>②</b>'+VK_COMMS.incoming+' <i>— '+VK_LINE_TIP[1]+'</i></button>'+
-    '<button data-vact="vkLine" data-i="2"><b>③</b>'+VK_COMMS.launch+' <i>— '+VK_LINE_TIP[2]+'</i></button>'+
-    '</div><div class="v-opts-bar"><button class="vo-btn vk-play" data-vact="vkPlayAll">🔊 播放整套开场台词</button>'+
+    '<button data-vact="vkLine" data-i="0"><b>开局</b>'+VK_COMMS.welcome+' <i>— '+VK_LINE_TIP[0]+'</i></button>'+
+    '</div><div class="v-opts-bar"><button class="vo-btn vk-play" data-vact="vkPlayAll">🔊 播放开场台词</button>'+
     '<button class="vo-btn ghost" data-vact="vkVoice">'+(vkVoiceOn?'🔈 台词语音：开':'🔇 台词语音：关')+'</button></div></div>';
   setTimeout(vkAutoWelcome,280);
   /* 英雄状态条：段位 / 战功 / 星章 / 限免 / 商店 */
@@ -10902,7 +10912,7 @@ function vReadyHTML(){
     const safeU=Math.min.apply(null,ucls.concat([needU]));
     const acctTag=live.filter(p=>p.sid).length;
     const acctTip=' · 已登录 '+acctTag+'/'+live.length+' 个不同账号';
-    let h=vTitleHTML()+'<div class="vo-panel"><div class="vk-comm">🔊 '+VK_COMMS.incoming+'</div><div class="vo-sub">▸ 同步准备室 · 房间 '+esc(pk.room||'')+' · 关卡 '+esc(vUnit?VD()[vUnit].en:'')+'</div>';
+    let h=vTitleHTML()+'<div class="vo-panel"><div class="vk-comm">🔊 '+VK_COMMS.welcome+'</div><div class="vo-sub">▸ 同步准备室 · 房间 '+esc(pk.room||'')+' · 关卡 '+esc(vUnit?VD()[vUnit].en:'')+'</div>';
     h+='<div class="v-sync-tip">⏱ <b>同时计时</b>：'+(sa?'统一开赛时刻已确定，倒计时结束<strong>同一秒开打</strong>':'已准备 '+readyN+' / '+live.length+' 人，<strong>全员准备后统一倒计时 6 秒开赛</strong>')+'。没有同时开赛的设备本局<span style="color:#ff9a8a">无效，不加积分、不解锁</span>。</div>';
     h+='<div class="v-sync-list">';
     live.forEach((p,i)=>{
@@ -10927,7 +10937,7 @@ function vReadyHTML(){
     return h;
   }
   if(!pkRosterAt&&!pkRosterBusy)setTimeout(()=>{pkPullRoster().then(n=>{if(n&&vPhase==='ready'){render();toast('已从云端补充 '+n+' 个账号')}})},60);
-  let h=vTitleHTML()+'<div class="vo-panel v-ready"><div class="vk-comm">🔊 '+VK_COMMS.incoming+'</div><div class="vo-sub">本机 '+pk.count+' 人同时就位 · 一人一个账号 · 同一倒计时开战</div>';
+  let h=vTitleHTML()+'<div class="vo-panel v-ready"><div class="vk-comm">🔊 '+VK_COMMS.welcome+'</div><div class="vo-sub">本机 '+pk.count+' 人同时就位 · 一人一个账号 · 同一倒计时开战</div>';
   h+='<div class="v-sync-tip">👥 本轮 <b>'+pk.count+' 人 PK，必须登录 '+pk.count+' 个<b style="color:#ffd76a">不同账号</b></b>：下面每位玩家都有独立登录框，填「学号 + 密码」点「登录」即可，积分 / 最佳准确率 / 解锁进度各记各自账号。</div>';
   h+='<div class="v-acct-list">';
   pk.players.forEach((p,i)=>{
@@ -12171,7 +12181,7 @@ function openRulesModal(){
     sec('一、开局流程指令',
       li('1 选择英雄','点击英雄卡片选定己方角色。本机同屏为每人各选 1 位不同英雄；多设备为每台设备选 1 位。')+
       li('2 征召倒计时','选定英雄 → 选择关卡 → 进入同步准备室。<b>几方都选定英雄并全员准备后，统一倒计时 6 秒开赛</b>；房主也可直接点「立即统一开赛」。')+
-      li('3 开战','点「开始对战 / 全员同时开始战斗」进入单词对战；开战闪屏会显示「'+VK_COMMS.launch+'」。'))+
+      li('3 开战','点「开始对战 / 全员同时开始战斗」进入单词对战，开战闪屏自动弹出对战界面。'))+
     sec('二、对战交互操作指令',
       li('发射 launch','先点英文或先点中文都可以：先点的那一项亮金框，再点另一侧对应项即提交答案、发起攻击。答对绿光爆裂 + 战功飘字 + 连击横幅，答错红闪震动并 −15 HP。')+
       li('火箭 rocket','点击 HUD 上的技能格查看英雄技能。对口答对结算战功、每局 1 次护盾；同设备或多设备连续答对 45 个触发生命恢复（己方 +20 HP，上限 100），<b>不改时间、命中、失误、准确率、排名与解锁</b>。')+
@@ -12187,12 +12197,10 @@ function openRulesModal(){
     sec('四、配套语音台词（课堂播放 / 老师口述）',
       '<p style="opacity:.8">点下面任意一句即可朗读（中文 TTS）；也可以由老师照着提词自己念，节奏与动画同步。</p>'+
       '<div class="vk-script">'+
-      '<button type="button" data-vkline="0"><b>① 选将</b>'+VK_COMMS.welcome+' <i>— 学生进入英雄大厅时</i></button>'+
-      '<button type="button" data-vkline="1"><b>② 倒计时</b>'+VK_COMMS.incoming+' <i>— 开战 5→3→2→1 时</i></button>'+
-      '<button type="button" data-vkline="2"><b>③ 出击</b>'+VK_COMMS.launch+' <i>— 倒计时结束、开打瞬间</i></button>'+
+      '<button type="button" data-vkline="0"><b>开局</b>'+VK_COMMS.welcome+' <i>— 学生进入英雄大厅 / 开战前</i></button>'+
       '</div>'+
       '<p style="margin-top:8px">鼓励语：'+VK_COMMS.praise[0]+' / '+VK_COMMS.praise[1]+'；失误安抚：'+VK_COMMS.cheer+'</p>'+
-      '<p style="opacity:.8">选将页有「🔊 播放整套开场台词」按钮（三句连播）；开战闪屏会自动念第 ② ③ 句；台词语音可在选将页一键开关，不影响音效。</p>');
+      '<p style="opacity:.8">选将页有「🔊 播放开场台词」按钮；台词语音可在选将页一键开关，不影响音效。</p>');
   m.innerHTML='<div class="sheet hs-sheet"><div class="sheet-head"><h3>📖 峡谷指令 · 玩法与课堂台词</h3></div><div class="sheet-body">'+body+'<button class="btn ghost" id="vkClose" style="width:100%;margin-top:12px">关闭</button></div></div>';
   m.classList.remove('hidden');
   const cl=document.getElementById('vkClose');if(cl)cl.onclick=()=>closeModal();
