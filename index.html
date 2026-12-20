@@ -678,10 +678,10 @@ const REWARDS=[
   {id:'avatar',n:'限定头像框',ic:'🖼️',face:'🦸',bg:'linear-gradient(135deg,#c4b5fd,#7c3aed)',d:'解锁金色成就头像框',cost:120},
   {id:'theme',n:'夜读主题皮肤',ic:'🌙',face:'🦉',bg:'linear-gradient(135deg,#93c5fd,#2563eb)',d:'解锁深色阅读模式',cost:200},
   {id:'coupon',n:'免打卡券',ic:'🎫',face:'😎',bg:'linear-gradient(135deg,#6ee7b7,#059669)',d:'可抵消一次未打卡',cost:80},
-  {id:'noparent',n:'免叫家长卡',ic:'☎️',face:'📞',bg:'linear-gradient(135deg,#67e8f9,#0891b2)',d:'免除一次叫家长；提交申请后到教师处核销，核销时扣 400 积分并生效',cost:400,card:true},
-  {id:'nosweep',n:'免扫地卡',ic:'🧹',face:'🧹',bg:'linear-gradient(135deg,#fda4af,#e11d48)',d:'免除一周扫地；提交申请并填写起始日期，到教师处核销时扣 280 积分并生效',cost:280,card:true},
-  {id:'nohw',n:'免作业卡',ic:'📝',face:'📚',bg:'linear-gradient(135deg,#a5b4fc,#4f46e5)',d:'免除一次周末作业；提交申请并注明周次，到教师处核销时扣 280 积分并生效',cost:280,card:true},
-  {id:'nocamp',n:'免留校卡',ic:'🏃',face:'🏃',bg:'linear-gradient(135deg,#fdba74,#ea580c)',d:'免除一次留校；提交申请后到教师处核销，核销时扣 400 积分并生效',cost:400,card:true}
+  {id:'noparent',n:'免叫家长卡',ic:'☎️',face:'📞',bg:'linear-gradient(135deg,#67e8f9,#0891b2)',d:'免除一次叫家长；提交申请后到教师处核销，核销时扣 600 积分并生效',cost:600,card:true},
+  {id:'nosweep',n:'免扫地卡',ic:'🧹',face:'🧹',bg:'linear-gradient(135deg,#fda4af,#e11d48)',d:'免除一周扫地；提交申请并填写起始日期，到教师处核销时扣 400 积分并生效',cost:400,card:true},
+  {id:'nohw',n:'免作业卡',ic:'📝',face:'📚',bg:'linear-gradient(135deg,#a5b4fc,#4f46e5)',d:'免除一次周末作业；提交申请并注明周次，到教师处核销时扣 400 积分并生效',cost:400,card:true},
+  {id:'nocamp',n:'免留校卡',ic:'🏃',face:'🏃',bg:'linear-gradient(135deg,#fdba74,#ea580c)',d:'免除一次留校；提交申请后到教师处核销，核销时扣 600 积分并生效',cost:600,card:true}
 ];
 /* 奖励虚拟头像：r.img 有值时显示照片，否则显示虚拟形象（后期可直接给奖励配照片 URL） */
 function rewardAvaHTML(r,got,sz){
@@ -2033,7 +2033,7 @@ function dailyBundlePassed(k){
 }
 function checkDailyBundleBonus(k){
   k=k||today();const d=day(k);if(d.bonus||!dailyBundlePassed(k))return false;
-  d.bonus=true;addPoints(50,'课程与练习全部完成');return true;
+  d.bonus=true;addPoints(80,'课程与练习全部完成');return true;
 }
 function qFailsOf(aid,qk){const d=state.daily[today()];const m=d&&d.practiceQFails&&d.practiceQFails[aid];return (m&&m[qk])||0}
 function practiceSwappedTo(id){const d=state.daily[today()];return (d&&d.practiceSwap&&d.practiceSwap[id])||null}
@@ -2207,7 +2207,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21k · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；勋章仅荣誉不计分；阅读打卡、练习通过/满分不单独计分，阅读+打卡+练习当日捆绑全完成才 +50；排名仅学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21l · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；勋章仅荣誉不计分；阅读打卡、练习通过/满分不单独计分，阅读+打卡+练习当日捆绑全完成才 +80；免扫地/免作业 400 分，免叫家长/免留校 600 分；排名仅学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
@@ -2257,7 +2257,7 @@ function viewCheckin(){
     const el=readElapsed(a.id),minOK=el>READ_MIN_SEC;
     h+='<div class="article-card"><div class="article-top"><div style="flex:1"><div class="article-title">'+esc(a.title)+'</div><div class="article-meta"><span class="badge">'+a.topic+'</span><span>🌙 '+a.source+'</span><span>📄 '+a.words+' 词</span><span>⏱ 约 '+Math.max(1,Math.round(a.words/180))+' 分钟</span>'+(el?'<span class="badge '+(minOK?'g':'o')+'">已读 '+fmtDur(el)+' / 需超 '+fmtDur(READ_MIN_SEC)+'</span>':'')+'</div></div>'+(done?'<span class="badge g">已打卡</span>':'<span class="badge o">'+'★'.repeat(a.level)+'</span>')+'</div><div class="article-actions"><button class="btn primary sm" data-act="check" data-id="'+a.id+'" '+(done?'disabled':'')+'>'+(done?'✓ 已完成':'阅读后打卡')+'</button></div></div>';
   });
-  h+='<div class="card hint">💡 课程文章全部打卡 <b>且</b> 今日专属练习全部 ≥80% 过关，才额外奖励 <b>+50 积分</b>。</div>';
+  h+='<div class="card hint">💡 课程文章全部打卡 <b>且</b> 今日专属练习全部 ≥80% 过关，才额外奖励 <b>+80 积分</b>。</div>';
   return h;
 }
 
@@ -2729,7 +2729,7 @@ function myRewardHTML(){
     if(vd&&vd.HEROES)heroAll=vd.HEROES.length;
   }catch(e){}
   /* 积分构成（与教师端口径一致） */
-  /* 新口径：阅读打卡、练习通过/满分不再单独计分；阅读+打卡+练习当日捆绑全完成才 +50/天 */
+  /* 新口径：阅读打卡、练习通过/满分不再单独计分；阅读+打卡+练习当日捆绑全完成才 +80/天 */
   const ck=days.filter(function(k){return (state.daily[k]||{}).bonus}).length*50;
   const pr=0;
   const VP={S:15,A:10,B:8};
@@ -2803,7 +2803,7 @@ function viewPoints(){
       return{nm:x.identity.name||'未命名',sid:x.identity.sid||'',cls:classLabelOf(x.identity.sid||''),p:x.points||0,ck:bo,pr:pr,vg:vg,rd:rd};
     }).sort((a,b)=>b.p-a.p);
     const tot=rows.reduce((a,r)=>({p:a.p+r.p,ck:a.ck+r.ck,pr:a.pr+r.pr,vg:a.vg+r.vg,rd:a.rd+r.rd}),{p:0,ck:0,pr:0,vg:0,rd:0});
-    h+='<div class="card"><div class="section-title">📊 班级积分总览 <span class="tag">'+rows.length+' 名学生 · '+esc(adminAuthed?'全部班级':(classFilter==='all'?'全部可见班级':(classFilter==='none'?'未分班':className(classFilter))))+'</span></div><div class="hint" style="margin-bottom:8px">积分项目：阅读打卡、练习通过/满分均<b>不单独计分</b>；阅读+打卡+练习当日捆绑全完成 <b>+50</b> · 词汇通关（S+15 / A+10 / B+8）· 兑换扣除；勋章仅作荣誉，不计入积分。点击学生行查看详情。</div>';
+    h+='<div class="card"><div class="section-title">📊 班级积分总览 <span class="tag">'+rows.length+' 名学生 · '+esc(adminAuthed?'全部班级':(classFilter==='all'?'全部可见班级':(classFilter==='none'?'未分班':className(classFilter))))+'</span></div><div class="hint" style="margin-bottom:8px">积分项目：阅读打卡、练习通过/满分均<b>不单独计分</b>；阅读+打卡+练习当日捆绑全完成 <b>+80</b> · 词汇通关（S+15 / A+10 / B+8）· 兑换扣除；勋章仅作荣誉，不计入积分。点击学生行查看详情。</div>';
     h+='<table class="sum-table"><tr><th>学生</th><th>班级</th><th>当前积分</th><th>捆绑</th><th>练习</th><th>词汇</th><th>兑换</th></tr>';
     rows.forEach(r=>{
       h+='<tr class="stu-row" data-student="'+esc(r.sid)+'" style="cursor:pointer"><td><b>'+esc(r.nm)+'</b> <span class="muted" style="font-size:11px">'+esc(r.sid)+'</span></td><td style="font-size:11px">'+esc(r.cls)+'</td><td><b>'+r.p+'</b>⭐</td><td>+'+r.ck+'</td><td>+'+r.pr+'</td><td>+'+r.vg+'</td><td style="color:var(--accent)">'+(r.rd?'-'+r.rd:'0')+'</td></tr>';
@@ -2831,7 +2831,7 @@ function viewPoints(){
     }
   });
   h+='</div>';
-  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡：读完一篇文章并打卡（阅读时长超 4 分钟），<b>不单独计分</b><br>• 练习 ≥80% 通过、练习满分：<b>不单独计分</b>（未达 80% 打回重做；成绩与最佳准确率照常记录）<br>• 捆绑全完成（阅读 + 打卡 + 练习）：当日课程文章全部打卡 <b>且</b> 今日专属练习全部 ≥80% 过关，<b>+50</b>（三项缺一不可，未全部完成不发捆绑分；阅读打卡、练习通过都不再另发分）<br>• 词汇王者版每达标通过一关：<b>+20</b><br>• <b>周奖励</b>：自然周（周一~周日）过 <b>5</b> 个不同关卡 <b>+50</b>；第 <b>6</b> 关起，当周每再过一个不同关卡再 <b>+20</b><br>• <b>整库奖励</b>：基础或进阶整个词库全部通关，每个词库额外 <b>+200</b><br>• <b>月奖励</b>：同一自然月内完成基础或进阶整个词库，每个词库再额外 <b>+500</b>；180 天内完成基础与进阶两个词库，再额外 <b>+1000</b><br>• 勋章：仅作荣誉展示，<b>不计入总积分</b><br>• 减免卡不能自行兑换：提交申请后到教师处核销时才扣积分并发卡并记录日期与备注，教师驳回不扣分；免留校卡/免叫家长卡 <b>400</b> 分/张，免扫地卡/免作业卡 <b>280</b> 分/张；旧版已兑换但未使用的卡自动还原成积分</div></div>';
+  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡：读完一篇文章并打卡（阅读时长超 4 分钟），<b>不单独计分</b><br>• 练习 ≥80% 通过、练习满分：<b>不单独计分</b>（未达 80% 打回重做；成绩与最佳准确率照常记录）<br>• 捆绑全完成（阅读 + 打卡 + 练习）：当日课程文章全部打卡 <b>且</b> 今日专属练习全部 ≥80% 过关，<b>+80</b>（三项缺一不可，未全部完成不发捆绑分；阅读打卡、练习通过都不再另发分）<br>• 词汇王者版每达标通过一关：<b>+20</b><br>• <b>周奖励</b>：自然周（周一~周日）过 <b>5</b> 个不同关卡 <b>+50</b>；第 <b>6</b> 关起，当周每再过一个不同关卡再 <b>+20</b><br>• <b>整库奖励</b>：基础或进阶整个词库全部通关，每个词库额外 <b>+200</b><br>• <b>月奖励</b>：同一自然月内完成基础或进阶整个词库，每个词库再额外 <b>+500</b>；180 天内完成基础与进阶两个词库，再额外 <b>+1000</b><br>• 勋章：仅作荣誉展示，<b>不计入总积分</b><br>• 减免卡不能自行兑换：提交申请后到教师处核销时才扣积分并发卡并记录日期与备注，教师驳回不扣分；免留校卡/免叫家长卡 <b>600</b> 分/张，免扫地卡/免作业卡 <b>400</b> 分/张；旧版已兑换但未使用的卡自动还原成积分</div></div>';
   const pending=cardPendingList(state);
   if(pending.length)h+='<div class="card"><div class="section-title">⏳ 待教师核销</div>'+cardLogHTML({cardLog:pending})+'</div>';
   if(cardLogOf(state).length)h+='<div class="card"><div class="section-title">🎫 我的卡片与核销记录</div>'+cardLogHTML(state)+'</div>';
@@ -4057,7 +4057,7 @@ function pointsBreakdown(s){
   const days=Object.keys(s.daily||{});
   let ckDays=0,bonusDays=0;
   days.forEach(k=>{const d=s.daily[k]||{};ckDays+=((d.checked||[]).length)||0;if(d.bonus)bonusDays++});
-  const checkin=0,bonus=bonusDays*50;
+  const checkin=0,bonus=bonusDays*80;
   const practice=0;
   const vocab=Object.values(vocabAgg(s.vocab).best||{}).reduce((n,r)=>n+(VP[r]||0),0);
   const badges=badgePointSum(s);
@@ -4087,7 +4087,7 @@ function openStudentDetail(sid){
   h+='<div class="card"><div class="section-title">⭐ 积分明细 <span class="tag">当前 '+bp.cur+'⭐ · 累计获得 '+bp.totalEarned+'⭐</span></div>'
     +'<table class="sum-table"><tr><th>项目</th><th>说明</th><th>积分</th></tr>'
     +'<tr><td>📖 阅读打卡</td><td>共 '+bp.ckDays+' 篇 · 不单独计分</td><td>+0</td></tr>'
-    +'<tr><td>🎯 捆绑全完成</td><td>阅读打卡 + 练习全部过关，'+bp.bonusDays+' 天 × 50</td><td>+'+bp.bonus+'</td></tr>'
+    +'<tr><td>🎯 捆绑全完成</td><td>阅读打卡 + 练习全部过关，'+bp.bonusDays+' 天 × 80</td><td>+'+bp.bonus+'</td></tr>'
     +'<tr><td>📝 练习通过 / 满分</td><td>不单独计分</td><td>+0</td></tr>'
     +'<tr><td>🕹 词汇评级</td><td>S+15 / A+10 / B+8</td><td>+'+bp.vocab+'</td></tr>'
     +'<tr><td>🎯 过关 / 周月 / 整库奖励</td><td>过一关+20、周奖励、整库奖励</td><td>+'+bp.vocabBonus+'</td></tr>'
