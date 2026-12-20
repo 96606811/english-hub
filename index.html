@@ -2116,6 +2116,7 @@ function viewMine(){
   let h=identityCard();
   h+=viewPoints();
   h+=viewDashboard();
+  h+=viewWrongBook();
   if(staffAuthed())h+='<div class="card"><div class="row"><div style="flex:1"><div class="section-title">👩‍🏫 教师后台</div><div class="hint">班级学情、减免卡核销与账号授权管理。</div></div><button class="btn primary sm" data-act="goTeacher">进入教师后台</button></div></div>';
   return h;
 }
@@ -2139,7 +2140,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21e · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21f · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
@@ -2332,6 +2333,18 @@ function renderExplanations(a,ty){
   return h;
 }
 
+function saveWrongBook(a,ty){
+  const sb=Array.isArray(state.wrongBook)?state.wrongBook:(state.wrongBook=[]);
+  const upsert=(e)=>{const i=sb.findIndex(x=>x&&x.q===e.q);if(i>=0){Object.assign(sb[i],e,{n:(sb[i].n||1)+1,ts:Date.now()})}else{e.ts=Date.now();e.n=1;sb.push(e)}sb.sort((x,y)=>(y.ts||0)-(x.ts||0));if(sb.length>200)sb.length=200};
+  const u=practiceState.user;
+  if(ty==='grammar'){
+    a.grammar.a.forEach((ans,i)=>{const raw=(u['g'+(i+1)]||'').trim();if(!ans.some(x=>x.toLowerCase()===raw.toLowerCase()))upsert({q:'语法填空 · 第'+(i+1)+'空',opts:[],a:ans[0],my:raw||'（未填）',exp:a.grammar.exp[i]||'',topic:a.topic||'语法填空',src:'grammar'});});
+  }else if(ty==='cloze'){
+    a.cloze.a.forEach((ans,i)=>{const raw=u['c'+(i+1)];if(raw!=ans)upsert({q:'完形填空 · 第'+(i+1)+'空',opts:a.cloze.options[i],a:ans,my:(raw==null||raw<0)?-1:raw,exp:a.cloze.exp[i]||'',topic:a.topic||'完形填空',src:'cloze'});});
+  }else{
+    a.reading.q.forEach((q,i)=>{if(u['r'+i]!=q.a)upsert({q:q.q,opts:q.o,a:q.a,my:(u['r'+i]==null?-1:u['r'+i]),exp:q.exp||'',topic:a.topic||'阅读理解',src:'reading'});});
+  }
+}
 function submitPractice(){
   if(practiceState.submitted)return;
   if(!state.identity){openIdentityModal();return}
@@ -2350,6 +2363,7 @@ function submitPractice(){
   }
   state.totalCorrect+=correct;state.totalQuestions+=total;
   state.practiceByType[ty]++;
+  saveWrongBook(a,ty);
   const d=day(today()),acc=Math.round(correct/total*100);d.practice.push({articleId:a.id,type:ty,correct,total});if(!d.practiceAcc)d.practiceAcc={};const prevAcc=d.practiceAcc[a.id]||0;d.practiceAcc[a.id]=Math.max(prevAcc,acc);
   if(correct===total)state.perfect=true;
   const passed=acc>=80;
@@ -2425,6 +2439,20 @@ function viewDashboard(){
   return h;
 }
 
+function viewWrongBook(){
+  const book=Array.isArray(state.wrongBook)?state.wrongBook:[];
+  let h='<div class="card"><div class="section-title">📕 我的错题本 <span class="tag">'+book.length+' 题 · 已云端同步</span></div>';
+  if(!book.length){h+='<div class="hint">暂无错题记录；课程练习与暗区对战答错的题会自动收录到这里。</div></div>';return h}
+  h+='<div class="hint" style="margin-bottom:8px">弄懂后点「已掌握」移出本错题本。</div>';
+  book.forEach((w,i)=>{
+    const opts=Array.isArray(w.opts)&&w.opts.length?w.opts.map((o,j)=>{const cls=j===w.a?' opt right':(j===w.my?' opt wrong':' opt');return '<label class="'+cls+'"><span class="opt-label">'+'ABCD'[j]+'</span><span>'+esc(o)+'</span></label>'}).join(''):'';
+    const times=w.n>1?' <span class="badge o">错 '+w.n+' 次</span>':'';
+    let tail='';
+    if(!opts){tail='<div class="hint">你的答案：<b>'+esc(String(w.my==null||w.my===-1?'（未填）':w.my))+'</b> · 正确：<b>'+esc(String(w.a))+'</b></div>'}
+    h+='<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px"><div style="font-weight:600;font-size:13px">'+(i+1)+'. ['+esc(w.topic||'考点')+'] '+esc(w.q)+times+'</div>'+(opts?'<div class="row" style="flex-wrap:wrap;gap:6px;margin:6px 0">'+opts+'</div>':'')+tail+'<div class="hint" style="margin-top:4px">解析：'+esc(w.exp||'—')+'</div><div style="margin-top:6px"><button class="btn ghost sm" data-wb-forget="'+i+'">✓ 已掌握，移出</button></div></div>';
+  });
+  h+='</div>';return h;
+}
 /* ===== 数据看板明细弹窗 ===== */
 function streakRanges(){
   const ks=Object.keys(state.daily).filter(k=>state.daily[k].checked.length>0).sort(),out=[];
@@ -4565,6 +4593,8 @@ $('#main').addEventListener('click',e=>{
   if(stu){openStudentDetail(stu.dataset.student);return}
   const sum=e.target.closest('[data-sum]');
   if(sum){summaryFilter=sum.dataset.sum;render();return}
+  const wf=e.target.closest('[data-wb-forget]');
+  if(wf){state.wrongBook.splice(+wf.dataset.wbforget,1);save();render();toast('已从错题本移出');return}
   if(e.target.id==='sumQuiz'){summaryQuiz=!summaryQuiz;render();return}
   const cn=e.target.closest('[data-cn]');
   if(cn){cn.classList.remove('hide-cn');return}
