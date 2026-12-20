@@ -779,15 +779,15 @@ function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor
 function vfmt(ms){const s=Math.floor(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
 /* 每轮 PK 时限：本机同屏 10 分钟 / 多设备 12 分钟 / 单人 8 分钟。超时自动结束本轮并判为未完成 */
 const PK_LOCAL_TIME_MS=10*60*1000,PK_NET_TIME_MS=12*60*1000;
-const PK_FAST_MS=4*60*1000; /* 旧字段兼容保留，新规则不再使用极速加成 */
+const PK_FAST_MS=4*60*1000; /* 旧字段兼容保留，新规则不再使用极速加成（也不看是否全员 4 分钟内达标） */
 /* 单人挑战：一个人也能开一局，准确率 ≥85% 且 8 分钟内完成才算达标 */
 const SOLO_TIME_MS=8*60*1000;
 const SOLO_ACC=85;
 const SOLO_REWARD=10;
-const SOLO_DAILY_ONLY=true;   // 同一关卡同一账号每天只计一次积分，避免单人反复刷分
-/* 每关整关 100 词，单人挑战随机抽取 70 词做短局；必须累计通过 2 个达标短局才解锁下一关 */
+const SOLO_DAILY_ONLY=true;   // 旧字段兼容保留；现按「同一关仅首次过关计分」
+/* 单人挑战随机抽取 70 词做短局；单局达标即解锁下一关并积分（同一关仅首次过关计分） */
 const SOLO_WORDS=70;
-const SOLO_PASS_NEED=2;
+const SOLO_PASS_NEED=2;       // v20261221a：同一关卡累计 2 个达标短局才解锁下一关并积分（每关仅首次计分）
 /* 同步计时：多设备房间必须全员在同一时刻开赛，否则本局无效（不加分、不解锁） */
 const PK_SYNC_LEAD=6000;   // 全员准备就绪后，统一倒计时 6 秒开赛
 const PK_SYNC_TOL=2500;    // 实际开赛与统一时刻允许的最大偏差（毫秒），超出即判无效
@@ -1150,7 +1150,7 @@ function pkInterimPoll(){
   },2500);
 }
 function pkRanking(){
-  const src=(pk.mode==='net'&&pk.roomData&&pk.roomData.players.length>=2)?pk.roomData.players:pk.players;
+  const src=(pk&&pk.mode==='net'&&pk.roomData&&pk.roomData.players.some(function(x){return x}))?pk.roomData.players:((pk&&pk.players)||[]);
   const q=src.filter(p=>p&&!p.left&&p.syncOk!==false&&typeof p.acc==='number'&&p.acc>=80&&p.win!==false&&!p.timeout).slice().sort((a,b)=>a.timeMs-b.timeMs);
   return {qualified:q,winners:q.slice(0,2),src:src};
 }
@@ -1176,7 +1176,7 @@ function soloClaimedToday(sid,k){
   v.soloClaim=v.soloClaim||{};return v.soloClaim[k]===soloDayKey();
 }
 function soloMarkToday(sid,k){const v=vocabOfSid(sid);if(!v)return;v.soloClaim=v.soloClaim||{};v.soloClaim[k]=soloDayKey()}
-/* 单人挑战进度：同一关卡累计「达标短局」次数，满 2 次才解锁下一关；不达标不计 */
+/* 单人挑战达标进度（soloPass）：v20261221a 起同一关卡累计 2 个达标短局才解锁下一关并积分 */
 function soloPassOf(sid,k){const v=vocabOfSid(sid);if(!v)return 0;v.soloPass=v.soloPass||{};return v.soloPass[k]||0}
 function soloSetPass(sid,k,n){const v=vocabOfSid(sid);if(!v)return;v.soloPass=v.soloPass||{};v.soloPass[k]=n}
 function soloBestOf(sid,k){const v=vocabOfSid(sid);if(!v)return 0;v.soloBest=v.soloBest||{};return v.soloBest[k]||0}
@@ -1501,7 +1501,7 @@ function vLobbyHTML(){
     '<button class="vo-btn '+(m==='solo'?"on":"ghost")+'" data-vact="pkMode" data-m="solo">⚡ 单人挑战</button>'+
     (countOpts.length?'<label style="margin-left:8px">人数</label>'+countOpts.map(c=>'<button class="vo-btn '+(cnt===c?"on":"ghost")+'" data-vact="pkCount" data-c="'+c+'">'+c+' 人</button>').join(''):'')+'</div>'+
     (m==='net'?'<div class="v-hint" style="margin-top:6px">🌐 每台设备选 1 位英雄；房主创建房间时锁定人数（2–8 人），其他设备凭 4 位房间号加入，人数跟随房主。<b style="color:#ff9a8a">每人只打自己已解锁的关卡（第一关永远开放）</b>，房间关卡需全员都解锁才能开赛，解锁与积分各记各自账号。</div>':'')+
-    (m==='solo'?'<div class="v-hint" style="margin-top:6px">⚡ <b>单人挑战</b>：一个人也能开打。每局随机抽 <b>70</b> 词，限时 <b style="color:#ff9a8a">8 分钟</b>、准确率 <b style="color:#ff9a8a">≥85%</b> 才算达标；同一关卡<b>累计 2 个达标短局</b>才<b>解锁下一关 + 10 积分</b>，并计入英雄战功（首通 +1 星章）。同一关卡每天只计一次积分，避免反复刷分。</div>':'');
+    (m==='solo'?'<div class="v-hint" style="margin-top:6px">⚡ <b>单人挑战</b>：一个人也能开打。每局随机抽 <b>70</b> 词，限时 <b style="color:#ff9a8a">8 分钟</b>、准确率 <b style="color:#ff9a8a">≥85%</b> 才算达标；<b>单局达标即解锁下一关并积分</b>（同一关卡仅首次过关计分，重复过关不重复积分），并计入英雄战功（首通 +1 星章）。</div>':'');
   if(m==='net')h+='<div class="v-opts-bar" style="margin-top:8px"><label>房间号</label><input id="pkCodeIn" class="v-code" maxlength="4" placeholder="4位代号">'+
     '<button class="vo-btn ghost" data-vact="pkJoin">加入房间</button><button class="vo-btn ghost" data-vact="pkCreate">创建房间</button>'+
     (pk&&pk.room?'<span class="vo-badge g">已连接 '+pk.room+'</span>':'')+'</div>';
@@ -1571,7 +1571,7 @@ function vLobbyHTML(){
   const ready=chosen.length>=need&&(m!=='net'||!!(pk&&pk.room));
   h+='<div class="v-opts-bar"><button class="vo-btn" data-vact="toSelect" '+(ready?'':'disabled')+'>▶ '+(m==='net'?'选择关卡并等待玩家':'选择关卡')+'</button>'+
     (!ready?'<span class="v-hint">'+(chosen.length<need?'先选择 '+(m==='net'?'1':'')+' 位英雄':(m==='net'?'请先创建或加入房间':''))+'</span>':'')+'</div></div>';
-  h+='<div class="vo-panel"><div class="v-opts-bar" style="margin-bottom:8px"><button class="vo-btn ghost" data-vact="rules">📖 峡谷指令 · 开局流程 / 操作 / 课堂台词</button></div><div class="v-hint">⚔ 对战规则：每位召唤师在同一关卡作答，但各自的词汇顺序随机打乱。<b style="color:#ff9a8a">本机同屏限时 10 分钟、多设备限时 12 分钟</b>，超时自动结束且不计入排名；<b style="color:#ff9a8a">同一单词累计答错 2 次，随机追加 1 个单词</b>（防作弊）。结算时先筛选准确率 <b style="color:#f0c674">≥80%</b> 的召唤师，再按<b style="color:#f0c674">用时从短到长</b>排序。<b style="color:#f0c674">两人 PK</b>：只有<b style="color:#f0c674">用时更短且达标</b>的一位解锁下一关并 <b style="color:#f0c674">+10 分</b>，另一位不加分也不解锁；<b style="color:#f0c674">三人及以上</b>：达标<b style="color:#f0c674">前两名各 +10 分，第三名及以后不加分</b>。若<b style="color:#f0c674">全员都在 4 分钟内达标</b>，则<b style="color:#f0c674">全员解锁、各 +10 分</b>（两人、多人通用）。三人及以上本机同屏前两名解锁，<b style="color:#f0c674">多设备房间</b>则<b style="color:#f0c674">达标即解锁</b>。多设备房间<strong>必须全员准备、同一秒开赛</strong>：未同时开赛的设备本局无效，不加分也不解锁；规则见《英语学习台·完整部署指令手册》12.3。</div></div>';
+  h+='<div class="vo-panel"><div class="v-opts-bar" style="margin-bottom:8px"><button class="vo-btn ghost" data-vact="rules">📖 峡谷指令 · 开局流程 / 操作 / 课堂台词</button></div><div class="v-hint">⚔ 对战规则：每位召唤师在同一关卡作答，但各自的词汇顺序随机打乱。<b style="color:#ff9a8a">本机同屏限时 10 分钟、多设备限时 12 分钟</b>，超时自动结束且不计入排名；<b style="color:#ff9a8a">同一单词累计答错 2 次，随机追加 1 个单词</b>（防作弊）。无论<b style="color:#f0c674">本机同屏、多设备房间还是单人挑战</b>，只要<b style="color:#f0c674">本人达标</b>（准确率 ≥80%，单人 ≥85%，且在限时内完成），<b style="color:#f0c674">达标者即解锁下一关并积分</b>（同一关仅首次过关计分，重复过关只更新成绩与解锁、不再积分）；取消前两名限制，也不再要求全员 4 分钟内达标，用时只用于展示排名。多设备房间<strong>必须全员准备、同一秒开赛</strong>：未同时开赛的设备本局无效，不加分也不解锁；规则见《英语学习台·完整部署指令手册》12.3。</div></div>';
   return h;
 }
 function vSelectHTML(){
@@ -1598,8 +1598,8 @@ function vBriefHTML(){
     '<button class="vo-btn ghost" data-vact="backSelect" style="margin-left:auto;padding:6px 12px;font-size:12px">◀ 返回</button></div>'+
     '<div class="v-hint">本关 <b style="color:#8dff9a">'+u.words.length+'</b> 个目标。'+(isAdv?'将「搭配提示」与「正确答案」配对':'将英汉目标精准配对')+'；误判扣血。'+
       (pk&&pk.mode==='solo'
-        ? '<b style="color:#ff9a8a">单人挑战：每局随机 '+SOLO_WORDS+' 词，限时 8 分钟、准确率 ≥85%</b> 才算达标；同一关卡<b>累计 '+SOLO_PASS_NEED+' 个达标短局</b>才解锁下一关并 +10 积分（每关仅首次过关计分，重复过关不积分）。同一单词错 2 次随机追加 1 个单词。'+(soloPassOf(state.identity&&state.identity.sid,vUnit)?('（本关已完成 <b>'+soloPassOf(state.identity&&state.identity.sid,vUnit)+'/'+SOLO_PASS_NEED+'</b> 个达标短局）'):'')
-        : '<b style="color:#ff9a8a">本机同屏限时 10 分钟、多设备限时 12 分钟</b>，超时自动结束、不计入排名；同一单词错 2 次随机追加 1 个单词。多设备房间<strong>全员准备后同一秒开赛</strong>，未同时开赛者本局无效。')+
+        ? '<b style="color:#ff9a8a">单人挑战：每局随机 '+SOLO_WORDS+' 词，限时 8 分钟、准确率 ≥85%</b> 才算达标；同一关累计 <b>'+SOLO_PASS_NEED+' 个达标短局</b>才解锁下一关并积分（每关仅首次过关计分，重复过关不积分）。同一单词错 2 次随机追加 1 个单词。'
+        : '<b style="color:#ff9a8a">本机同屏限时 10 分钟、多设备限时 12 分钟</b>，超时自动结束、不计入排名；限时内准确率 ≥80% 即达标，所有达标者解锁下一关并积分（每关仅首次过关计分）；同一单词错 2 次随机追加 1 个单词。多设备房间<strong>全员准备后同一秒开赛</strong>，未同时开赛者本局无效。')+
       '通关评级 S≥95% / A≥95% / B≥80% / 低于80% 打回。</div>'+
     '<div class="v-opts-bar"><button class="vo-btn '+(vMode==="match"?"on":"ghost")+'" data-vact="mode" data-m="match">'+m1+'</button>'+
     '<button class="vo-btn '+(vMode==="audio"?"on":"ghost")+'" data-vact="mode" data-m="audio">'+m2+'</button>'+
@@ -2016,7 +2016,7 @@ function vInterimHTML(){
   return h+'</div>';
 }
 function vResultHTML(){
-  if(pk&&pk.mode==='solo')return vSoloResultHTML();
+  if((pk&&pk.mode==='solo')||(vLast&&vLast.solo))return vSoloResultHTML();
   heroGiftStep('result');
   const r=pkRanking(),me=pk.mode==='net'?pk.players[pk.mySlot||0]:pk.players[0];
   let h=vTitleHTML()+'<div class="vo-panel"><div class="vo-sub">▸ 最终战绩 · '+(pk.mode==='net'?'多设备：达标即解锁（≥80% 且 '+pkLimitText()+' 内完成）':'本机：所有达标者解锁并 +10（≥80% 且 '+pkLimitText()+' 内完成）')+'</div>';
@@ -2457,7 +2457,7 @@ function soloFinish(me,elapsed,acc,to){
       try{playWinSfx()}catch(e){}
       toast('🏆 两个短局全部达标：'+acc+'% / '+vfmt(elapsed)+'，下一关已解锁'+(reward?('，+'+reward+' 积分'):'（本关已积过分，重复过关不再积分）'));
     }else{
-      toast('✅ 第 '+pass+'/'+need+' 个达标短局已记录（'+acc+'% / '+vfmt(elapsed)+'），再达标一次即解锁下一关');
+      toast('✅ 第 '+pass+'/'+need+' 个达标短局已记录（'+acc+'% / '+vfmt(elapsed)+'），再通过 '+(need-pass)+' 个达标短局即解锁下一关');
     }
   }else{
     toast('⚠ 本局未达标：需准确率 ≥85% 且 8 分钟内完成（本局 '+acc+'% / '+vfmt(elapsed)+'），不达标的局不计进度');
@@ -2471,18 +2471,17 @@ function vSoloResultHTML(){
   const acc=typeof d.acc==='number'?d.acc:0,ms=d.timeMs||0;
   let h=vTitleHTML()+'<div class="vo-panel"><div class="vo-sub">▸ 单人挑战战报 · '+esc(vUnit?VD()[vUnit].en:'')+'</div>';
   h+='<div style="text-align:center;margin-bottom:10px"><div class="v-interim-face" style="'+heroBg(hero)+'"></div><h3 style="color:'+(ok?'#ffd76a':'#ffb0a5')+';margin:4px 0">'+(ok?'⚡ 挑战达标':'⚠ 挑战未达标')+'</h3></div>';
+  const need=d.need||SOLO_PASS_NEED,pass=Math.min(need,d.pass||0);
   h+='<div class="v-stats" style="text-align:center">准确率 <b style="color:'+(ok?'#8dff9a':'#ff9a8a')+'">'+acc+'%</b> ｜ 用时 <b>'+vfmt(ms)+'</b> ｜ 命中 <b>'+(d.hit||0)+'/'+(d.total||0)+'</b></div>';
-  const need=d.need||SOLO_PASS_NEED,pass=d.pass||0;
   h+='<div class="v-unlock" style="border-color:'+(d.done?'rgba(141,255,154,.55)':(ok?'rgba(240,198,116,.55)':'rgba(255,107,107,.5)'))+';color:'+(d.done?'#d8ffdf':(ok?'#ffe9b8':'#ffb0a5'))+'">'+
-     '⚡ 单人挑战：每局随机 <b>'+SOLO_WORDS+'</b> 词、限时 <b>8 分钟</b>、准确率 <b>≥85%</b> 才算达标；同一关卡累计 <b>'+need+' 个达标短局</b>才解锁下一关（本局 '+acc+'% / '+vfmt(ms)+'）。<br>'+
-     '<span style="opacity:.85">本关达标进度：<b>'+pass+' / '+need+'</b></span><br>'+
+     '⚡ 单人挑战：每局随机 <b>'+SOLO_WORDS+'</b> 词、限时 <b>8 分钟</b>、准确率 <b>≥85%</b> 才算达标；同一关卡累计 <b>'+need+' 个达标短局</b>才解锁下一关并积分（本局 '+acc+'% / '+vfmt(ms)+'）。<br>'+
      (d.done
        ? ('🏆 <b>两个短局全部达标，下一关已解锁</b>！'+(d.reward?('✨ 积分 <b>+'+d.reward+' 分</b>'):'✨ 本关已积过分：重复过关只记成绩与解锁，不再积分')+'<br><span style="opacity:.85">另计入英雄战功 +10；本关首次达标额外 +1 星章；最佳准确率与评级已更新。</span>')
        : (ok
-         ? ('✅ 本局达标，进度 <b>'+pass+'/'+need+'</b>：<b>再通过 '+Math.max(0,need-pass)+' 个达标短局</b>即可解锁下一关并领取奖励。')
-         : ((acc<SOLO_ACC?('准确率还差 <b>'+(SOLO_ACC-acc)+'</b> 个百分点'):'用时超过 <b>8 分钟</b>')+'：本局未达标、<b>不计进度</b>，也不加积分。')))+
+         ? ('✅ 本局达标，本关达标进度 <b>'+pass+' / '+need+'</b>：<b>再通过 '+Math.max(0,need-pass)+' 个达标短局</b>即可解锁下一关并领取积分。')
+         : ((acc<SOLO_ACC?('准确率还差 <b>'+(SOLO_ACC-acc)+'</b> 个百分点'):'用时超过 <b>8 分钟</b>')+'：本局未达标、<b>不计进度</b>，也不加积分。'))) +
      '</div>';
-  h+='<div class="vk-comm vk-result">🔊 '+(ok?(d.done?VK_COMMS.praise[0]:VK_COMMS.praise[1]):VK_COMMS.cheer)+'</div>';
+  h+='<div class="vk-comm vk-result">🔊 '+(ok?VK_COMMS.praise[0]:VK_COMMS.cheer)+'</div>';
   h+='<div class="v-opts-bar" style="justify-content:center"><button class="vo-btn" data-vact="pkAgain">⚡ 再挑战一次</button><button class="vo-btn ghost" data-vact="backLobby">◀ 返回英雄大厅</button></div>';
   h+='</div>';
   return h;
@@ -3053,7 +3052,7 @@ function openRulesModal(){
       li('请求 require','点「🔊 请求提示」朗读当前单词并给出首字母 / 释义方向；点英文卡片或喇叭可反复听发音，不影响准确率。'))+
     sec('三、游戏规则',
       '<p>屏幕展示英文单词，学生点击对应的中文释义。<b>回答正确</b>：消灭目标、连击 +1、获得战功；<b>回答错误</b>：己方 −15 HP（英雄护盾可挡一次，但仍记一次失误）。率先完成本关目标且 HP 未归零者胜出。</p>'+
-      '<p>PK 结算：本机同屏 10 分钟、多设备 12 分钟，所有准确率 ≥80% 且限时内完成的玩家均解锁下一关并 +10 分，用时只用于排名展示。单人挑战为 70 词 / 8 分钟 / ≥85%，累计 2 个达标短局解锁下一关。</p>'+
+      '<p>结算：所有战局（本机同屏 10 分钟 / 多设备 12 分钟 / 单人挑战 70 词 8 分钟 ≥85%）只要玩家本人达标（本机与多设备准确率 ≥80%、单人 ≥85%，且在限时内完成），达标者即解锁下一关并积分（同一关仅首次过关计分，重复过关不积分）；不设前两名限制，也不看是否全员 4 分钟内达标，用时只用于排名展示。</p>'+
       '<p style="color:#ffb0a5">口径说明：本平台按准确率与是否限时完成结算，<b>不以打空对方血量判定胜负</b>；HP 用于即时反馈与护盾展示，不改变排名与解锁。同设备与多设备每连对 45 题恢复 20 HP（上限 100），不再触发连击加减时间。</p>'+
       '<p>词汇积分：每达标通过一关 +20 分；自然周（周一~周日）通过不同关卡满 5 关额外 +50 分，第 6 关起当周每再过一个不同关卡再 +20 分。基础或进阶整库全部通关各 +200；同一自然月内完成基础或进阶整库各 +500；180 天内完成两个整库再 +1000。同一关重复通过同一周只计 1 个不同关卡。</p>')+
     sec('四、配套语音台词（课堂播放 / 老师口述）',
