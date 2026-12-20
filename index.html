@@ -640,10 +640,10 @@ const REWARDS=[
   {id:'avatar',n:'限定头像框',ic:'🖼️',face:'🦸',bg:'linear-gradient(135deg,#c4b5fd,#7c3aed)',d:'解锁金色成就头像框',cost:120},
   {id:'theme',n:'夜读主题皮肤',ic:'🌙',face:'🦉',bg:'linear-gradient(135deg,#93c5fd,#2563eb)',d:'解锁深色阅读模式',cost:200},
   {id:'coupon',n:'免打卡券',ic:'🎫',face:'😎',bg:'linear-gradient(135deg,#6ee7b7,#059669)',d:'可抵消一次未打卡',cost:80},
-  {id:'noparent',n:'免叫家长卡',ic:'☎️',face:'📞',bg:'linear-gradient(135deg,#67e8f9,#0891b2)',d:'免除一次叫家长；一卡一次，申请后由教师核销',cost:350,card:true},
-  {id:'nosweep',n:'免扫地卡',ic:'🧹',face:'🧹',bg:'linear-gradient(135deg,#fda4af,#e11d48)',d:'免除一周扫地；申请时填写起始日期，教师核销后生效',cost:280,card:true},
-  {id:'nohw',n:'免作业卡',ic:'📝',face:'📚',bg:'linear-gradient(135deg,#a5b4fc,#4f46e5)',d:'免除一次周末作业；申请时注明周次，教师核销后生效',cost:280,card:true},
-  {id:'nocamp',n:'免留校卡',ic:'🏃',face:'🏃',bg:'linear-gradient(135deg,#fdba74,#ea580c)',d:'免除一次留校；一卡一次，申请后由教师核销',cost:350,card:true}
+  {id:'noparent',n:'免叫家长卡',ic:'☎️',face:'📞',bg:'linear-gradient(135deg,#67e8f9,#0891b2)',d:'免除一次叫家长；提交申请后到教师处核销，核销时扣 400 积分并生效',cost:400,card:true},
+  {id:'nosweep',n:'免扫地卡',ic:'🧹',face:'🧹',bg:'linear-gradient(135deg,#fda4af,#e11d48)',d:'免除一周扫地；提交申请并填写起始日期，到教师处核销时扣 280 积分并生效',cost:280,card:true},
+  {id:'nohw',n:'免作业卡',ic:'📝',face:'📚',bg:'linear-gradient(135deg,#a5b4fc,#4f46e5)',d:'免除一次周末作业；提交申请并注明周次，到教师处核销时扣 280 积分并生效',cost:280,card:true},
+  {id:'nocamp',n:'免留校卡',ic:'🏃',face:'🏃',bg:'linear-gradient(135deg,#fdba74,#ea580c)',d:'免除一次留校；提交申请后到教师处核销，核销时扣 400 积分并生效',cost:400,card:true}
 ];
 /* 奖励虚拟头像：r.img 有值时显示照片，否则显示虚拟形象（后期可直接给奖励配照片 URL） */
 function rewardAvaHTML(r,got,sz){
@@ -651,15 +651,74 @@ function rewardAvaHTML(r,got,sz){
   const inner=r.img?'<img src="'+esc(r.img)+'" alt="'+esc(r.n)+'">':'<span>'+r.face+'</span>';
   return '<div class="rw-ava'+sz+(got?'':' lk')+'" style="background:'+r.bg+'">'+inner+(got?'<i class="rw-got">✓</i>':'')+'</div>';
 }
-/* ===== 可核销减免卡：append-only 流水，购买/申请/核销/驳回均可跨设备合并 ===== */
-const CARD_EVENTS={buy:'兑换',request:'申请使用',verify:'教师核销',reject:'教师驳回'};
+/* ===== 可核销减免卡（v20261220b）：学生不能自行兑换，到教师核销时才扣积分并发卡 =====
+   流水 append-only：旧 buy 保留历史；request(申请使用) → verify(核销并扣积分) / reject(驳回不扣分)；
+   refund(旧版已兑换未使用卡片一次性还原积分，确定性 id 防跨设备重复发放)。 */
+const CARD_EVENTS={buy:'旧版兑换',request:'申请使用',verify:'教师核销',reject:'教师驳回',refund:'卡片还原积分'};
+const CARD_LEGACY_COST={noparent:350,nocamp:350,nosweep:280,nohw:280};
+function cardEventCost(e){
+  if(!e)return 0;
+  const r=REWARDS.find(function(z){return z.id===e.card});
+  if(e.type==='buy'){
+    if(typeof e.cost==='number')return e.cost;
+    const m=/积分兑换\s*(\d+)\s*分/.exec(e.note||'');
+    if(m)return +m[1]||0;
+    return CARD_LEGACY_COST[e.card]||(r?r.cost:0);
+  }
+  if(e.type==='verify'){
+    if(typeof e.cost==='number')return e.cost;
+    return CARD_LEGACY_COST[e.card]||(r?r.cost:0);
+  }
+  if(e.type==='refund')return +e.amount||0;
+  return 0;
+}
 function vocabBonusTotal(x){x=x||state;return Math.round(+(((x.vocab||{}).rw||{}).p)||0)}
 function cardLogOf(x){x=x||state;return Array.isArray(x.cardLog)?x.cardLog:[]}
 function cardEventId(){return 'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,9)}
 function cardAppend(x,e){if(!x.cardLog)x.cardLog=[];if(!x.cardLog.some(function(a){return a.id===e.id}))x.cardLog.push(e)}
-function cardPending(id,x){const log=cardLogOf(x),closed={};log.forEach(function(e){if(e.requestId)closed[e.requestId]=true});return log.filter(function(e){return e.card===id&&e.type==='request'&&!closed[e.id]}).length}
-function cardAvailable(id,x){return Math.max(0,cardLogOf(x).filter(function(e){return e.card===id&&e.type==='buy'}).length-cardLogOf(x).filter(function(e){return e.card===id&&e.type==='verify'}).length-cardPending(id,x))}
-function cardSpend(x){return cardLogOf(x).reduce(function(n,e){const r=e.type==='buy'?REWARDS.find(function(z){return z.id===e.card}):null;return n+(r?r.cost:0)},0)}
+function cardPendingList(x){
+  const log=cardLogOf(x),closed={};log.forEach(function(e){if(e.requestId)closed[e.requestId]=true});
+  return log.filter(function(e){return e.type==='request'&&!closed[e.id]});
+}
+function cardPending(id,x){return cardPendingList(x).filter(function(e){return e.card===id}).length}
+function cardReserve(x){return cardPendingList(x).reduce(function(n,e){const r=REWARDS.find(function(z){return z.id===e.card});return n+(r?r.cost:0)},0)}
+function cardPointsLeft(x){return Math.max(0,(+(x||state).points||0)-cardReserve(x))}
+function cardExchangeable(id,x){const r=REWARDS.find(function(z){return z.id===id});if(!r||!r.card)return 0;return Math.floor(cardPointsLeft(x)/r.cost)}
+function cardUsed(id,x){return cardLogOf(x).filter(function(e){return e.type==='verify'&&e.card===id}).length}
+function cardSpend(x){
+  /* 已消耗积分 = 旧版 p 买入未退回的部分 + 新版核销时扣除的 cost（旧版 verify 无 cost，不重复计） */
+  let buy=0,refund=0,deduct=0;
+  cardLogOf(x).forEach(function(e){
+    if(!e)return;
+    if(e.type==='buy')buy+=cardEventCost(e);
+    else if(e.type==='refund')refund+=(+e.amount||0);
+    else if(e.type==='verify'&&typeof e.cost==='number')deduct+=(+e.cost||0);
+  });
+  return Math.max(0,buy-refund)+deduct;
+}
+function migrateCardRefunds(x){
+  if(!x||typeof x!=='object')return false;
+  const log=cardLogOf(x);let changed=false;
+  (REWARDS||[]).filter(function(r){return r.card}).forEach(function(r){
+    const marker='cardrefundv1_'+r.id;
+    if(log.some(function(e){return e&&e.id===marker}))return;
+    const buys=log.filter(function(e){return e&&e.type==='buy'&&e.card===r.id});
+    if(!buys.length)return;
+    const buyUsed=log.filter(function(e){return e&&e.type==='verify'&&e.card===r.id&&typeof e.cost!=='number'}); /* 仅旧版核销消耗旧库存 */
+    const unused=Math.max(0,buys.length-buyUsed.length);
+    if(unused<=0)return;
+    const bought=buys.reduce(function(n,e){return n+cardEventCost(e)},0);
+    const used=buyUsed.reduce(function(n,e){return n+cardEventCost(e)},0);
+    const refund=Math.max(0,bought-used);
+    if(!refund)return;
+    const ev={id:marker,type:'refund',card:r.id,at:new Date().toISOString(),amount:refund,count:unused,note:'旧版已兑换未使用 '+unused+' 张，还原 '+refund+' 积分'};
+    x.points=(+x.points||0)+refund;
+    x.cardLog=(Array.isArray(x.cardLog)?x.cardLog:[]).concat([ev]);
+    log.push(ev);changed=true;
+  });
+  if(changed)x.cardLog.sort(function(a,b){return String(a.at||'').localeCompare(String(b.at||''))});
+  return changed;
+}
 function cardName(id){const r=REWARDS.find(function(x){return x.id===id});return r?r.n:id}
 function cardPeriod(e){if(!e||!e.useDate)return '';if(e.card==='nosweep'){const p=e.useDate.split('-').map(Number),d=new Date(p[0],p[1]-1,p[2]+6),end=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');return e.useDate+' 至 '+end+'（一周）'}if(e.card==='nohw')return e.useDate+' 所在周周末（一次）';return e.useDate+'（一次）'}
 function cardLogHTML(x,limit){
@@ -668,52 +727,88 @@ function cardLogHTML(x,limit){
 }
 function redeemReward(id){
   const r=REWARDS.find(function(x){return x.id===id});if(!r)return false;
-  if(r.card){if(state.points<r.cost){toast('积分不足，还差 '+(r.cost-state.points)+' 分');return false}state.points-=r.cost;cardAppend(state,{id:cardEventId(),type:'buy',card:id,at:new Date().toISOString(),note:'积分兑换 '+r.cost+' 分'});save();return true}
+  if(r.card){toast('卡片不能自行兑换：请点「申请使用」提交日期与事由，到老师处核销时才扣积分并发卡');return false}
   if(state.redeemed.includes(id)){toast('该奖励已兑换');return false}
   if(state.points<r.cost){toast('积分不足，还差 '+(r.cost-state.points)+' 分');return false}
   state.points-=r.cost;state.redeemed.push(id);save();return true;
 }
 function openCardUseModal(id){
   const r=REWARDS.find(function(x){return x.id===id});if(!r||!r.card)return;
-  if(cardPending(id)>0){toast('该卡已有待核销申请，请等待教师处理');return}
-  if(cardAvailable(id)<=0){toast('暂无可用卡片，请先兑换');return}
+  const n=cardExchangeable(id),pend=cardPending(id),left=cardPointsLeft();
+  if(n<=0){
+    if(pend>0&&left<r.cost)toast('积分已被待核销申请占用（待核销 '+pend+' 张），请等待老师处理');
+    else toast('积分不足，还差 '+(r.cost-left)+' 分（该卡需 '+r.cost+' 分，老师核销时扣除）');
+    return;
+  }
   const m=$('#modal'),d=new Date(),def=window._vdbg&&_vdbg.vWeekKey?_vdbg.vWeekKey(d):d.toISOString().slice(0,10);
-  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>🎫 申请使用 · '+esc(r.n)+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="card"><div class="hint">'+esc(r.d)+'</div><label class="hint" style="display:block;margin:10px 0 4px">使用日期（必填）</label><input id="cardUseDate" type="date" value="'+def+'" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:9px"><label class="hint" style="display:block;margin:10px 0 4px">事由 / 备注（必填）</label><textarea id="cardUseNote" class="import-area" style="min-height:90px" placeholder="请说明本次使用情况"></textarea><button class="btn primary" id="cardUseGo" style="width:100%;margin-top:10px">提交教师核销</button></div></div></div>';
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>🎫 申请使用 · '+esc(r.n)+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="card"><div class="hint">'+esc(r.d)+'<br>当前积分 <b>'+state.points+'</b> · 该卡需 <b>'+r.cost+'</b> 积分 · 还能再换 <b>'+n+'</b> 张'+(pend>0?'（另有 '+pend+' 张待核销）':'')+'<br>提交后请到老师处核销：<b>核销时才扣除 '+r.cost+' 积分并生效</b>，老师驳回不扣分。</div><label class="hint" style="display:block;margin:10px 0 4px">使用日期（必填）</label><input id="cardUseDate" type="date" value="'+def+'" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:9px"><label class="hint" style="display:block;margin:10px 0 4px">事由 / 备注（必填）</label><textarea id="cardUseNote" class="import-area" style="min-height:90px" placeholder="请说明本次使用情况"></textarea><button class="btn primary" id="cardUseGo" style="width:100%;margin-top:10px">提交申请（到老师处核销）</button></div></div></div>';
   m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
-  $('#cardUseGo').onclick=function(){const useDate=$('#cardUseDate').value,note=$('#cardUseNote').value.trim();if(!useDate){toast('请选择使用日期');return}if(!note){toast('请填写使用备注');return}if(cardPending(id)>0||cardAvailable(id)<=0){toast('卡片状态已变化，请刷新后重试');return}cardAppend(state,{id:cardEventId(),type:'request',card:id,at:new Date().toISOString(),useDate:useDate,note:note,by:state.identity&&state.identity.name||''});save();closeModal();render();toast('申请已提交，教师核销后生效')};
+  $('#cardUseGo').onclick=function(){const useDate=$('#cardUseDate').value,note=$('#cardUseNote').value.trim();if(!useDate){toast('请选择使用日期');return}if(!note){toast('请填写使用备注');return}if(cardExchangeable(id)<=0){toast('可换积分不足（可能已有待核销申请），请刷新后重试');return}cardAppend(state,{id:cardEventId(),type:'request',card:id,at:new Date().toISOString(),useDate:useDate,note:note,by:state.identity&&state.identity.name||''});save();closeModal();render();toast('申请已提交，请到老师处核销（核销时扣 '+r.cost+' 积分）')};
 }
 async function verifyCardRequest(sid,requestId,approve){
   if(!staffAuthed())return;
   const r=state.roster[sid];if(!r)return;
   const q=cardLogOf(r).find(function(e){return e.id===requestId&&e.type==='request'});if(!q){toast('申请不存在或已处理');return}
+  if(cardLogOf(r).some(function(e){return e.requestId===requestId})){toast('该申请已处理');return}
   if(!cloudReady()){toast('云端未配置，无法核销');return}
   try{
     const url=CLOUD.url+'/rest/v1/'+CLOUD.table+'?sid=eq.'+encodeURIComponent(sid)+'&select=data';
     const res=await fetch(url,{headers:cloudHeaders()});if(!res.ok)throw new Error('read');
     const row=(await res.json())[0],cloud=row&&row.data||{};
-    const merged=mergeProgress(pickFields(r),cloud);merged.identity=r.identity||cloud.identity;merged.updated_at=new Date().toISOString();
+    const merged=mergeProgress(pickFields(r),cloud);merged.identity=r.identity||cloud.identity;
+    migrateCardRefunds(merged);
+    merged.updated_at=new Date().toISOString();
+    if(cardLogOf(merged).some(function(e){return e.requestId===requestId}))throw new Error('processed');
     const pending=cardLogOf(merged).find(function(e){return e.id===requestId&&e.type==='request'});if(!pending)throw new Error('processed');
-    if(approve&&cardAvailable(pending.card,merged)+cardPending(pending.card,merged)<=0)throw new Error('stock');
+    const cr=REWARDS.find(function(x){return x.id===pending.card});if(!cr||!cr.card)throw new Error('card');
     const by=adminAuthed?'管理员':(teacherName()||'教师');
-    cardAppend(merged,{id:cardEventId(),type:approve?'verify':'reject',card:pending.card,requestId:requestId,at:new Date().toISOString(),useDate:pending.useDate,note:pending.note,by:by});
+    if(approve){
+      const have=+merged.points||0;
+      if(have<cr.cost){const err=new Error('points');err.need=cr.cost;err.have=have;throw err}
+      merged.points=have-cr.cost;
+      cardAppend(merged,{id:cardEventId(),type:'verify',card:pending.card,requestId:requestId,at:new Date().toISOString(),useDate:pending.useDate,note:pending.note,by:by,cost:cr.cost});
+    }else{
+      cardAppend(merged,{id:cardEventId(),type:'reject',card:pending.card,requestId:requestId,at:new Date().toISOString(),useDate:pending.useDate,note:pending.note,by:by});
+    }
     const out=await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?on_conflict=sid',{method:'POST',headers:cloudHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({sid:sid,name:r.identity&&r.identity.name||row.name||'',data:merged,updated_at:merged.updated_at})});
     if(!out.ok)throw new Error('write');
-    DATA_FIELDS.forEach(function(k){if(merged[k]!==undefined){r[k]=merged[k];if(state.identity&&state.identity.sid===sid)state[k]=merged[k]}});save();openStudentDetail(sid);toast(approve?'已核销，使用日期与备注已归档':'已驳回，卡片退回学生');
-  }catch(e){window.__cardVerifyError=e.message||String(e);toast(e.message==='stock'?'卡片库存不足，无法核销':(e.message==='processed'?'该申请已处理':'核销失败，请检查网络后重试'))}
+    DATA_FIELDS.forEach(function(k){if(merged[k]!==undefined){r[k]=merged[k];if(state.identity&&state.identity.sid===sid)state[k]=merged[k]}});save();openStudentDetail(sid);
+    toast(approve?('已核销：扣除 '+cr.cost+' 积分，使用日期与备注已归档'):'已驳回：不扣积分，学生可重新申请');
+  }catch(e){
+    window.__cardVerifyError=e.message||String(e);
+    if(e.message==='points')toast('学生积分不足（需 '+e.need+' 分，现有 '+e.have+' 分），无法核销；可驳回申请');
+    else if(e.message==='processed')toast('该申请已处理');
+    else if(e.message==='card')toast('卡片类型异常，无法核销');
+    else toast('核销失败，请检查网络后重试');
+  }
 }
 function openCardVerifyModal(sid,requestId){
-  const r=state.roster[sid],q=r&&cardLogOf(r).find(function(e){return e.id===requestId&&e.type==='request'});if(!q)return;
-  const m=$('#modal');m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>🎫 卡片核销</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="card"><div style="font-weight:800">'+esc(r.identity.name)+' · '+esc(cardName(q.card))+'</div><div class="hint" style="margin-top:8px">使用日期：<b>'+esc(q.useDate)+'</b><br>事由备注：'+esc(q.note)+'<br>申请时间：'+esc(new Date(q.at).toLocaleString('zh-CN'))+'</div><div class="row" style="gap:8px;margin-top:12px"><button class="btn primary" id="cardVerifyYes" style="flex:1">确认核销</button><button class="btn ghost" id="cardVerifyNo" style="flex:1">驳回并退回</button></div></div></div></div>';m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
+  const r=state.roster[sid];if(!r)return;
+  if(cardLogOf(r).some(function(e){return e.requestId===requestId})){toast('该申请已处理');return}
+  const q=cardLogOf(r).find(function(e){return e.id===requestId&&e.type==='request'});if(!q)return;
+  const cr=REWARDS.find(function(x){return x.id===q.card});if(!cr||!cr.card){toast('卡片类型异常');return}
+  const pts=+r.points||0,ok=pts>=cr.cost;
+  const m=$('#modal');m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>🎫 卡片核销</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="card"><div style="font-weight:800">'+esc(r.identity.name)+' · '+esc(cr.n)+' <span class="muted" style="font-weight:400;font-size:12px">'+cr.cost+'⭐</span></div><div class="hint" style="margin-top:8px">使用日期：<b>'+esc(q.useDate)+'</b><br>事由备注：'+esc(q.note)+'<br>申请时间：'+esc(new Date(q.at).toLocaleString('zh-CN'))+'</div><div class="hint" style="margin-top:8px">学生当前积分：<b>'+pts+'</b>⭐ · 核销需扣：<b>'+cr.cost+'</b>⭐ '+(ok?'<span class="badge g">积分足够</span>':'<span class="badge o">积分不足，还差 '+(cr.cost-pts)+' 分</span>')+'</div><div class="hint" style="margin-top:4px">确认核销时扣除 '+cr.cost+' 积分并发卡；驳回不扣分。</div><div class="row" style="gap:8px;margin-top:12px"><button class="btn primary" id="cardVerifyYes" style="flex:1">确认核销（扣 '+cr.cost+' 分）</button><button class="btn ghost" id="cardVerifyNo" style="flex:1">驳回（不扣分）</button></div></div></div></div>';m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
   $('#cardVerifyYes').onclick=()=>verifyCardRequest(sid,requestId,true);$('#cardVerifyNo').onclick=()=>verifyCardRequest(sid,requestId,false);
 }
 function openRewardModal(id){
   const r=REWARDS.find(x=>x.id===id);if(!r)return;
-  const got=r.card?(cardAvailable(id)>0):state.redeemed.includes(id),m=$('#modal');
+  const m=$('#modal');
+  if(r.card){
+    const n=cardExchangeable(id),pend=cardPending(id),used=cardUsed(id),left=cardPointsLeft();
+    const got=used>0||pend>0;
+    let h='<div class="sheet"><div class="sheet-head"><h3>🎁 奖励详情</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
+    h+='<div class="card" style="text-align:center">'+rewardAvaHTML(r,got,'big')+'<div style="font-weight:800;font-size:15px;margin-top:12px">'+esc(r.n)+'</div><div class="hint" style="margin-top:4px">'+esc(r.d)+'</div><div style="margin-top:8px"><span class="badge o">'+r.cost+'⭐ / 张</span>'+(used>0?' <span class="badge g">已核销 '+used+' 次</span>':'')+'</div></div>';
+    h+='<div class="card"><div class="hint">当前积分 <b>'+state.points+'</b> · 待核销占用 <b>'+cardReserve(state)+'</b>⭐ · 可用于换卡 <b>'+left+'</b>⭐<br>按当前积分：<b>可换 '+n+' 张</b>'+(pend>0?'（另有 '+pend+' 张待老师核销）':'')+'<br>卡片不能自行兑换：提交申请后请到老师处核销，<b>核销时才扣 '+r.cost+' 积分并发卡生效</b>；老师驳回不扣分。</div><button class="btn primary" id="rwCardApplyBtn" style="width:100%;margin-top:8px">'+(n>0?'🎫 申请使用（可换 '+n+' 张）':'积分不足，查看还差多少')+'</button></div></div></div>';
+    m.innerHTML=h;m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
+    const btn=$('#rwCardApplyBtn');if(btn)btn.onclick=()=>{closeModal();openCardUseModal(id)};
+    return;
+  }
+  const got=state.redeemed.includes(id);
   let h='<div class="sheet"><div class="sheet-head"><h3>🎁 奖励详情</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
   h+='<div class="card" style="text-align:center">'+rewardAvaHTML(r,got,'big')+'<div style="font-weight:800;font-size:15px;margin-top:12px">'+esc(r.n)+'</div><div class="hint" style="margin-top:4px">'+esc(r.d)+'</div><div style="margin-top:8px">'+(got?'<span class="badge g">✓ 已获得</span>':'<span class="badge o">'+r.cost+'⭐ · 未获得</span>')+'</div></div>';
-  if(r.card)h+='<div class="card"><div class="hint">当前持有 <b>'+got+'</b> 张；申请占用后由教师核销，驳回会自动退回。每张卡仅限使用一次。</div></div>';
   if(!got)h+='<div class="card"><div class="hint">当前积分 <b>'+state.points+'</b>，'+(state.points>=r.cost?'足够兑换啦！':'还差 '+(r.cost-state.points)+' 分，继续加油！')+'</div>'+(state.points>=r.cost?'<button class="btn primary" id="rwRedeemBtn" style="width:100%;margin-top:8px">用 '+r.cost+'⭐ 兑换</button>':'')+'</div>';
-  else if(!r.card)h+='<div class="card"><div class="hint">✨ 这个奖励已收入囊中，头像墙上已点亮。</div></div>';
+  else h+='<div class="card"><div class="hint">✨ 这个奖励已收入囊中，头像墙上已点亮。</div></div>';
   h+='</div></div>';
   m.innerHTML=h;m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
   const btn=$('#rwRedeemBtn');
@@ -1129,7 +1224,9 @@ function mergeWrongBook(a,b){
   return arr.slice(0,200);
 }
 function mergeProgress(local,cloud){
-  const l=Object.assign({},local||{}),c=cloud||{},o=Object.assign({},l);
+  const l=Object.assign({},local||{}),c=Object.assign({},cloud||{}),o=Object.assign({},l);
+  /* 旧版已兑换未使用的卡先还原积分（确定性 id 防重复），两侧都做后再合并 */
+  try{migrateCardRefunds(l);migrateCardRefunds(c)}catch(e){}
   DATA_FIELDS.forEach(function(k){
     const lv=l[k],cv=c[k];
     if(cv===undefined)return;
@@ -1169,6 +1266,16 @@ function mergeProgress(local,cloud){
     if(k==='createdAt'){o[k]=lv||cv;return}
     if(lv===undefined||lv===null||lv===''){o[k]=cv;return}
   });
+  /* 教师核销扣分（verify 事件带 cost）跨设备合并：逐笔对账，避免「取大」把已扣积分冲回去 */
+  const vmL={},vmC={};
+  cardLogOf(l).forEach(function(e){if(e&&e.type==='verify'&&typeof e.cost==='number'&&e.id)vmL[e.id]=+e.cost||0});
+  cardLogOf(c).forEach(function(e){if(e&&e.type==='verify'&&typeof e.cost==='number'&&e.id)vmC[e.id]=+e.cost||0});
+  if(Object.keys(vmL).length||Object.keys(vmC).length){
+    let pL=+(l.points||0),pC=+(c.points||0);
+    Object.keys(vmC).forEach(function(id){if(vmL[id]===undefined)pL-=vmC[id]});  /* 对端已核销、本端还没扣 → 本端扣掉 */
+    Object.keys(vmL).forEach(function(id){if(vmC[id]===undefined)pC-=vmL[id]});  /* 本端已核销、对端旧值 → 对端也扣掉 */
+    o.points=Math.max(0,Math.max(pL,pC));
+  }
   return o;
 }
 function pickFields(obj){
@@ -1496,7 +1603,7 @@ function classBarHTML(){
 }
 /* ============ 授权令牌：教师开通码 / 班级加入码（离线可校验，跨设备可用） ============
    教师：手机号 + 密码首次登录即自动开通；「开通码」仅用于跨设备携带授权班级，可选。
-   学生：仅输入学号即可登录并自动归班，无需姓名密码和加入码（v20261213c，旧加入码函数保留兼容）。 */
+   学生：必须同时输入学号与姓名（二者匹配）才能登录并自动归班，无需密码和加入码（v20261221a，旧加入码函数保留兼容）。 */
 const EH_SALT='enghub-2026-auth';
 function ehSig(str){let h=2166136261;const t=String(str||'');for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36).toUpperCase().padStart(7,'0')}
 function classJoinKey(cid){const c=classById(cid);const num=String((c&&c.name)||'').replace(/[^0-9]/g,'');return num?('C'+num):('K'+String(cid||'').slice(-6))}
@@ -1789,7 +1896,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-20a · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21a · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
@@ -2345,7 +2452,7 @@ function viewPoints(){
     h+=myRankBoardHTML()+myRewardHTML();
   }
   if(staffAuthed()){
-    const pendingCards=visibleRoster().flatMap(function(x){return cardLogOf(x).filter(function(e){return e.type==='request'}).map(function(e){return {s:x,id:x.identity&&x.identity.sid,e:e}})});
+    const pendingCards=visibleRoster().flatMap(function(x){const sid=x.identity&&x.identity.sid;if(!sid)return [];return cardPendingList(x).map(function(e){return {s:x,id:sid,e:e}})});
     if(pendingCards.length)h+='<div class="card"><div class="section-title">🎫 待核销卡片 <span class="tag">'+pendingCards.length+' 张</span></div>'+pendingCards.map(function(q){return '<div class="row" style="padding:7px 0;flex-wrap:wrap"><div style="flex:1;min-width:150px;font-size:12px"><b>'+esc(q.s.identity.name)+'</b> · '+esc(cardName(q.e.card))+' · '+esc(q.e.useDate)+'<div class="hint">'+esc(q.e.note)+'</div></div><button class="btn primary sm" data-cardverify="'+esc(q.id)+'" data-request="'+esc(q.e.id)+'">核销</button></div>'}).join('')+'</div>';
     h+='<div class="row" style="gap:8px;margin:8px 0 10px"><button class="btn primary sm" data-sectrank="school" style="flex:1">🏯 宗门天骄榜</button><button class="btn ghost sm" data-rank="school" style="flex:1">🏆 学校积分榜</button></div>';
     h+=classBarHTML();
@@ -2379,11 +2486,19 @@ function viewPoints(){
   h+='<div class="card"><div class="section-title">🏆 奖励头像墙 <span class="tag">'+state.redeemed.length+'/'+REWARDS.length+' 已获得</span></div><div class="hint" style="margin-bottom:8px">每个奖励都是一枚专属虚拟头像，点亮即代表已获得；点击头像可查看详情，后期可上传真实照片替换虚拟形象。</div><div class="rw-wall">';
   REWARDS.forEach(r=>{const got=state.redeemed.includes(r.id);h+='<div class="rw-item '+(got?'got':'')+'" data-rwid="'+r.id+'">'+rewardAvaHTML(r,got,'')+'<div class="rw-nm">'+r.n+'</div><div class="muted" style="font-size:10px">'+(got?'已获得':'未获得')+'</div></div>'});
   h+='</div></div>';
-  h+='<div class="card"><div class="section-title">🎁 积分兑换 <span class="tag">'+state.points+' 可用</span></div>';
-  REWARDS.forEach(r=>{const n=r.card?cardAvailable(r.id):(state.redeemed.includes(r.id)?1:0);h+='<div class="reward">'+rewardAvaHTML(r,n>0,'sm')+'<div class="reward-info"><div class="reward-nm">'+r.n+'</div><div class="reward-desc">'+r.d+'</div></div><button class="btn sm '+(n>0?'ghost':'primary')+'" data-redeem="'+r.id+'">'+(r.card?(n>0?'持有 '+n+' 张 · 再兑换':'兑换 '+r.cost+'⭐'):(n>0?'已兑换':r.cost+'⭐'))+'</button>'+(r.card&&n>0?'<button class="btn ghost sm" data-carduse="'+r.id+'">申请使用</button>':'')+'</div>'});
+  h+='<div class="card"><div class="section-title">🎁 积分兑换 <span class="tag">'+state.points+' 可用</span></div><div class="hint" style="margin-bottom:8px">卡片不能自行兑换：点「申请使用」提交后，到老师处核销时才扣积分并发卡（驳回不扣分）。「可换 N 张」= 当前积分扣除待核销占用后还能换的张数。</div>';
+  REWARDS.forEach(r=>{
+    if(r.card){
+      const n=cardExchangeable(r.id),pend=cardPending(r.id),used=cardUsed(r.id);
+      h+='<div class="reward">'+rewardAvaHTML(r,used>0||pend>0,'sm')+'<div class="reward-info"><div class="reward-nm">'+r.n+' <span class="muted" style="font-weight:400;font-size:11px">'+r.cost+'⭐/张</span></div><div class="reward-desc">'+r.d+'</div><div class="hint" style="font-size:11px">可换 <b>'+n+'</b> 张'+(pend>0?' · 待核销 '+pend+' 张':'')+(used>0?' · 已核销 '+used+' 次':'')+'</div></div><button class="btn sm '+(n>0?'primary':'ghost')+'" data-carduse="'+r.id+'">申请使用</button></div>';
+    }else{
+      const n=state.redeemed.includes(r.id)?1:0;
+      h+='<div class="reward">'+rewardAvaHTML(r,n>0,'sm')+'<div class="reward-info"><div class="reward-nm">'+r.n+'</div><div class="reward-desc">'+r.d+'</div></div><button class="btn sm '+(n>0?'ghost':'primary')+'" data-redeem="'+r.id+'">'+(n>0?'已兑换':r.cost+'⭐')+'</button></div>';
+    }
+  });
   h+='</div>';
-  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡一篇文章：<b>+5</b><br>• 课程文章全部打卡且今日专属练习全部 ≥80% 过关：<b>+50</b>（两项缺一不可）<br>• 练习 ≥80% 首次通过：<b>+10</b>（未达 80% 打回重做、不计奖励）<br>• 练习满分：额外 <b>+5</b>（随首次通过发放）<br>• 词汇王者版每达标通过一关：<b>+20</b><br>• 自然周（周一~周日）过 <b>5</b> 个不同关卡：<b>+50</b>；第 <b>6</b> 关起，当周每再过一个不同关卡再 <b>+20</b><br>• 基础或进阶<b>整个词库全部通关</b>：每个词库额外 <b>+200</b><br>• 同一自然月内完成基础或进阶整个词库：每个词库额外 <b>+500</b><br>• 180 天内完成基础与进阶两个词库：再额外 <b>+1000</b><br>• 解锁勋章：按勋章标注积分<br>• 卡片可重复兑换，申请后由教师核销并记录日期与备注</div></div>';
-  const pending=cardLogOf(state).filter(e=>e.type==='request');
+  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡一篇文章：<b>+5</b><br>• 课程文章全部打卡且今日专属练习全部 ≥80% 过关：<b>+50</b>（两项缺一不可）<br>• 练习 ≥80% 首次通过：<b>+10</b>（未达 80% 打回重做、不计奖励）<br>• 练习满分：额外 <b>+5</b>（随首次通过发放）<br>• 词汇王者版每达标通过一关：<b>+20</b><br>• 自然周（周一~周日）过 <b>5</b> 个不同关卡：<b>+50</b>；第 <b>6</b> 关起，当周每再过一个不同关卡再 <b>+20</b><br>• 基础或进阶<b>整个词库全部通关</b>：每个词库额外 <b>+200</b><br>• 同一自然月内完成基础或进阶整个词库：每个词库额外 <b>+500</b><br>• 180 天内完成基础与进阶两个词库：再额外 <b>+1000</b><br>• 解锁勋章：按勋章标注积分<br>• 减免卡不能自行兑换：提交申请后到教师处核销时才扣积分并发卡并记录日期与备注，教师驳回不扣分；免留校卡/免叫家长卡 <b>400</b> 分/张，免扫地卡/免作业卡 <b>280</b> 分/张；旧版已兑换但未使用的卡自动还原成积分</div></div>';
+  const pending=cardPendingList(state);
   if(pending.length)h+='<div class="card"><div class="section-title">⏳ 待教师核销</div>'+cardLogHTML({cardLog:pending})+'</div>';
   if(cardLogOf(state).length)h+='<div class="card"><div class="section-title">🎫 我的卡片与核销记录</div>'+cardLogHTML(state)+'</div>';
   if(state.redeemed.length)h+='<div class="card"><div class="section-title">🧾 兑换记录</div>'+state.redeemed.map(id=>{const r=REWARDS.find(x=>x.id===id);return '<div class="row" style="padding:5px 0">'+rewardAvaHTML(r,true,'sm')+'<div style="font-size:12px;font-weight:700">'+r.n+'</div><span class="muted" style="font-size:11px;margin-left:auto">'+r.cost+'⭐</span></div>'}).join('')+'</div>';
@@ -2587,8 +2702,9 @@ function drawLoginPage(){
   /* ===== ① 学生 ===== */
   h+='<section class="lp-panel p-stu'+(curRole==='student'?' on':'')+'" data-panel="student">';
   h+='<div class="lp-ph" data-focus="lpSid"><span class="lp-pi" draggable="false">👨‍🎓</span><div class="lp-pht"><div class="lp-pn">学生</div><div class="lp-pd">刷题 · 打卡 · 攒积分</div></div>'+(curRole==='student'?'<span class="lp-now">当前</span>':'')+'</div>';
-  h+='<div class="lp-form"><div class="hint" style="margin-bottom:10px">学生<b>仅输入学号即可登录</b>，无需姓名和密码；系统按学号自动带出姓名并归班（21 开头→2521班、22 开头→2522班、25 级按前四位）。同一学号只保留一个人。</div>';
+  h+='<div class="lp-form"><div class="hint" style="margin-bottom:10px">学生登录<b>必须同时输入学号和姓名，二者匹配才能登录（缺一不可）</b>；系统按学号自动归班（21 开头→2521班、22 开头→2522班、25 级按前四位）。同一学号只保留一个人。</div>';
   h+='<input id="lpSid" placeholder="请输入学号（如 252101，旧学号 2101 也可）" inputmode="numeric" maxlength="6" autocomplete="off">';
+  h+='<input id="lpName" placeholder="请输入姓名（须与学号匹配）" autocomplete="off">';
   h+='<button class="btn primary" id="lpStuGo">登录学生身份</button>';
   const ids=Object.keys(state.roster).filter(sid=>sid.indexOf('pkroom_')!==0&&state.roster[sid]&&state.roster[sid].identity);
   if(ids.length){
@@ -2622,9 +2738,10 @@ function drawLoginPage(){
   h+='<div class="lp-foot">三个身份互不影响，可分别登录；登录后可随时在右上角切换身份</div></div>';
   lp.innerHTML=h;
   lp.querySelectorAll('.lp-ph').forEach(ph=>ph.onclick=()=>{const id=ph.dataset.focus,el=id?$('#'+id):null;if(el)el.focus()});
-  if($('#lpStuGo'))$('#lpStuGo').onclick=()=>{if(studentLoginById($('#lpSid').value.trim(),''))hideLoginPage()};
+  if($('#lpStuGo'))$('#lpStuGo').onclick=async()=>{if(await studentLoginWithName($('#lpSid').value.trim(),$('#lpName')?$('#lpName').value.trim():'',''))hideLoginPage()};
   if($('#lpTAct'))$('#lpTAct').onclick=()=>openTeacherActivateModal();
   if($('#lpSid'))$('#lpSid').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#lpStuGo').click()}};
+  if($('#lpName'))$('#lpName').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#lpStuGo').click()}};
   if($('#lpTeaGo'))$('#lpTeaGo').onclick=()=>{
     if(teacherLoginTry($('#lpPhone').value.trim(),$('#lpPin').value.trim())){
       setAdminAuth(false);setTeacherAuth(true);hideLoginPage();activeTab='teacher';window._autoPulled=false;render();window.scrollTo(0,0);toast('✅ 教师登录成功（本机保持）');
@@ -2645,7 +2762,7 @@ function drawLoginPage(){
     state.identity=null;practiceState.articleId=null;practiceState.submitted=false;practiceState.user={};practiceState.result=null;save();
     render();toast('已退出学生身份');showLoginPage(staffAuthed()?'switch':'auto');
   };
-  lp.querySelectorAll('[data-lpst]').forEach(b=>b.onclick=()=>{const sid=b.dataset.lpst;if(studentLoginById(sid,''))hideLoginPage()});
+  lp.querySelectorAll('[data-lpst]').forEach(b=>b.onclick=()=>{const sid=b.dataset.lpst;const s=state.roster[sid]||{};const nm=(s.identity&&s.identity.name)||s.name||(ORG.members[sid]&&ORG.members[sid].name)||'';if(!nm||nm===sid){if($('#lpSid'))$('#lpSid').value=sid;if($('#lpName'))$('#lpName').focus();toast('该账号需补填姓名：请输入学号和姓名后再登录');return}if(studentLoginById(sid,'',nm))hideLoginPage()});
 }
 function openSwitchModal(){
   const m=$('#modal');
@@ -2670,7 +2787,7 @@ function openSwitchModal(){
   const out=$('#swTeacherOut');if(out)out.onclick=()=>{setTeacherAuth(false);setAdminAuth(false);closeModal();if(!state.identity)showLoginPage('auto');else{render();toast('已退出教师身份')}};
   const login=$('#swTeacherLogin');if(login)login.onclick=()=>{closeModal();activeTab='teacher';render();window.scrollTo(0,0)};
   const neu=$('#swNewStu');if(neu)neu.onclick=()=>{closeModal();openIdentityModal()};
-  m.querySelectorAll('[data-swstudent]').forEach(b=>b.onclick=()=>{const sid=b.dataset.swstudent;closeModal();if(studentLoginById(sid,''))toast('已切换学生')});
+  m.querySelectorAll('[data-swstudent]').forEach(b=>b.onclick=()=>{const sid=b.dataset.swstudent;closeModal();const s=state.roster[sid]||{};const nm=(s.identity&&s.identity.name)||s.name||(ORG.members[sid]&&ORG.members[sid].name)||'';if(!nm||nm===sid){openIdentityModal();if($('#idSid'))$('#idSid').value=sid;if($('#idName'))$('#idName').focus();toast('该账号需补填姓名：请输入学号和姓名后再登录');return}if(studentLoginById(sid,'',nm))toast('已切换学生')});
 }
 
 function openTeacherLoginModal(){
@@ -2717,12 +2834,12 @@ function openIdentityModal(){
   if(ORG.classes.length){
     cls='<div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">班级</div><select id="idClass" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px;background:#fff"><option value="">未分班（由老师分配）</option>'+ORG.classes.map(c=>'<option value="'+esc(c.id)+'"'+(classOf(id.sid)===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></div>';
   }
-  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>👤 学生身份认证</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:14px">仅输入学号即可登录，无需姓名和密码。系统按学号自动带出姓名并归班；同一学号只保留一个人。</div><div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学号</div><input id="idSid" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="如 252101，旧学号 2101 也可" inputmode="numeric" maxlength="6" value="'+esc(id.sid||'')+'"></div>'+cls+'<button class="btn primary" id="saveIdentity" style="width:100%;padding:13px">登录并开始</button></div></div>';
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>👤 学生身份认证</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:14px">请同时输入<b>学号和姓名</b>，二者匹配才能登录（缺一不可）。系统按学号自动归班；同一学号只保留一个人。</div><div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学号</div><input id="idSid" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="如 252101，旧学号 2101 也可" inputmode="numeric" maxlength="6" value="'+esc(id.sid||'')+'"></div><div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">姓名</div><input id="idName" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入姓名（须与学号匹配）" autocomplete="off" value="'+esc(id.name||'')+'"></div>'+cls+'<button class="btn primary" id="saveIdentity" style="width:100%;padding:13px">登录并开始</button></div></div>';
   m.classList.remove('hidden');
   $('#closeModal').onclick=closeModal;
-  $('#saveIdentity').onclick=()=>{
+  $('#saveIdentity').onclick=async()=>{
     const sid=$('#idSid').value.trim(),cl=$('#idClass')?$('#idClass').value:'';
-    if(studentLoginById(sid,cl))closeModal();
+    if(await studentLoginWithName(sid,$('#idName')?$('#idName').value.trim():'',cl))closeModal();
   };
 }
 /* 学号校验见上（25 级 6 位，validStudentSid） */
@@ -2756,19 +2873,54 @@ function exitTeacherImpersonate(){
   activeTab='teacher';render();window.scrollTo(0,0);
   toast(was?'已退出学生代登，回到教师后台':'已进入教师后台');
 }
-/* v20261213c：简化登录——学生仅凭学号即可登录，姓名从花名册 / 名单自动带出（新学号以学号本身为姓名），不再需要密码 */
+/* v20261221a：学生登录必须「学号 + 姓名」同步校验（缺一不可），二者匹配才能登录 */
+function studentKnownName(sid){
+  const r=state.roster&&state.roster[sid],mem=ORG.members&&ORG.members[sid];
+  let n=(r&&r.identity&&r.identity.name)||(r&&r.name)||(mem&&mem.name)||'';
+  n=String(n||'').trim();
+  return (n&&n!==sid)?n:'';
+}
+/* 登录入口（登录页 / 身份弹窗）：先做本地姓名匹配；本机无该生记录时（新设备）再向云端核对姓名，
+   云端不可达或无该生行时按新学生放行并由 studentLoginById 登记姓名。 */
+async function studentLoginWithName(rawSid,rawName,classId){
+  const raw=String(rawSid||'').trim(),nm=String(rawName||'').trim();
+  if(!raw){toast('请输入学号');return false}
+  if(!nm){toast('请输入姓名（学号与姓名缺一不可）');return false}
+  const sid=normalizeSid(raw);
+  if(!validStudentSid(sid)){toast('学号须为 25 开头的六位数（如 252101，旧学号 2101 也可）');return false}
+  const known=studentKnownName(sid);
+  if(known&&known!==nm){toast('学号与姓名不匹配，请核对后重试');return false}
+  if(!known&&cloudReady()){
+    try{
+      const ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+      const tm=ctl?setTimeout(()=>{try{ctl.abort()}catch(e){}},6000):null;
+      const res=await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?sid=eq.'+encodeURIComponent(sid)+'&select=sid,name',{headers:cloudHeaders(),signal:ctl?ctl.signal:undefined});
+      if(tm)clearTimeout(tm);
+      if(res&&res.ok){
+        const row=(await res.json())[0];
+        const cn=String((row&&row.name)||'').trim();
+        if(cn&&cn!==sid&&cn!==nm){toast('学号与姓名不匹配，请核对后重试');return false}
+      }
+    }catch(e){}
+  }
+  return studentLoginById(raw,classId,nm);
+}
 function studentLoginById(rawSid,classId,optName){
   const raw=String(rawSid||'').trim();
   if(!raw){toast('请输入学号');return false}
   const sid=normalizeSid(raw),upgraded=raw!==sid;
   if(!validStudentSid(sid)){toast('学号须为 25 开头的六位数（如 252101，旧学号 2101 也可）');return false}
+  const rawName=String(optName||'').trim();
+  if(!rawName){toast('请输入姓名（学号与姓名缺一不可）');return false}
   let r=state.roster[sid];
   const mem=ORG.members&&ORG.members[sid],isNew=!r;
-  /* 姓名：已有花名册 / 名单优先；新学号可用可选姓名，否则用学号本身 */
-  const name=(r&&r.identity&&r.identity.name)||(r&&r.name)||(mem&&mem.name)||String(optName||'').trim()||sid;
-  if(!mem){
+  /* 已有姓名必须与输入一致；无记录或占位姓名（学号本身）时以本次输入为准并登记 */
+  const known=studentKnownName(sid);
+  if(known&&known!==rawName){toast('学号与姓名不匹配，请核对后重试');return false}
+  const name=known||rawName;
+  if(!mem||!mem.name||mem.name===sid){
     const cid0=autoClassIdBySid(sid)||(classId&&classById(classId)?classId:'');
-    ORG.members[sid]=Object.assign({},{name:name,cid:cid0,at:Date.now(),by:'学生自助'});
+    ORG.members[sid]=Object.assign({},mem||{},{name:name,cid:(mem&&mem.cid)||cid0,at:Date.now(),by:'学生自助'});
     saveOrg();
   }
   const hadLocal=!!state.roster[sid]; /* 新设备本机无该生：拉取失败时绝不能把空数据推上去 */
@@ -2789,7 +2941,7 @@ function studentLoginById(rawSid,classId,optName){
       });
     },260);
   }
-  toast('学生登录成功'+(upgraded?('（旧学号已升级为 '+sid+'）'):(isNew?'（新学号已用学号作为姓名）':'')));
+  toast('学生登录成功（'+name+' · '+sid+'）'+(upgraded?('（旧学号已升级为 '+sid+'）'):(isNew?'（新学生已登记）':'')));
   return true;
 }
 /* 兼容旧调用（含历史测试）：姓名 / 密码参数仅占位，不再参与校验 */
@@ -2910,7 +3062,7 @@ function openClassPanel(cid){
   let h='<div class="sheet"><div class="sheet-head"><h3>🏷 '+esc(c.name)+' · 学生与积分</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body" style="max-height:70vh;overflow:auto">';
   h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><span class="badge">'+list.length+' 人</span><span class="badge g">总积分 '+total+'</span><span class="badge">人均 '+avg+'</span><span class="badge">练习正确率 '+acc+'%</span><span class="badge'+(hot?' g':'')+'">今日打卡 '+hot+' 人</span></div>';
   if(!list.length){
-    h+='<div class="hint">该班暂无学生。学生仅输入学号登录后会自动归入对应班级。</div>';
+    h+='<div class="hint">该班暂无学生。学生用学号 + 姓名登录后会自动归入对应班级。</div>';
   }else{
     list.forEach(function(x,i){
       const id=x.s.identity||{};
@@ -3195,7 +3347,7 @@ function enrollHTML(){
   if(!mine.length)return '';
   const mems=ORG.members||{};
   let h='<div class="card"><div class="section-title">👥 学生加入 <span class="tag">老师统一导入 · 学生可直接加入</span></div>';
-  h+='<div class="hint" style="margin-bottom:8px">学生无需加入码、无需姓名和密码：在登录页<b>仅输入学号</b>即可进入并自动归班；老师也可以在这里统一导入名单，同一学号只保留一个人。</div>';
+  h+='<div class="hint" style="margin-bottom:8px">学生无需加入码和密码：在登录页<b>同时输入学号和姓名（必须匹配）</b>即可进入并自动归班；老师也可以在这里统一导入名单，同一学号只保留一个人。</div>';
   h+='<div class="row" style="margin:0 0 8px;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn primary sm" data-import="all">📥 一键导入学生名单</button><span class="hint" style="font-size:11px">支持 Excel(.xlsx) / CSV / TXT，选文件后自动按学号分到 2521 / 2522 班，不用逐行粘贴</span></div>';
   mine.forEach(function(c){
     const list=Object.keys(mems).filter(function(sid){const m=mems[sid];return m&&(m.cid===c.id)});
@@ -3364,7 +3516,7 @@ function openImportResult(res){
   m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>📥 导入结果</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">'
     +'<div style="font-size:15px;line-height:2">新增 <b style="color:#3ddc97">'+res.ok+'</b> 人 · 更新 <b>'+res.dup+'</b> 人 · 跳过 <b style="color:#ff8a8a">'+res.skip+'</b> 行</div>'
     +(res.lines.length?('<div class="hint" style="margin-top:6px">跳过示例：<br>'+res.lines.map(function(x){return esc(x)}).join('<br>')+(res.skip>res.lines.length?'<br>…':'')+'</div>'):'')
-    +'<div class="hint" style="margin-top:10px">名单已按学号自动归班（21 开头→2521班、22 开头→2522班）。学生打开网页<b>仅输入学号</b>即可进入，无需姓名、密码和加入码。</div>'
+    +'<div class="hint" style="margin-top:10px">名单已按学号自动归班（21 开头→2521班、22 开头→2522班）。学生打开网页需<b>同时输入学号和姓名（必须匹配）</b>才能进入，无需密码和加入码。</div>'
     +'<button class="btn primary" id="impDone" style="width:100%;margin-top:12px;padding:12px">知道了</button></div></div>';
   m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
   $('#impDone').onclick=closeModal;
@@ -3610,9 +3762,9 @@ function openStudentDetail(sid){
     +'<div class="hint" style="margin-top:6px">'+(bp.cur===calc?'✅ 与当前积分一致':'⚠️ 当前积分 '+bp.cur+'，按记录推算 '+calc+'（差 '+(bp.cur-calc)+'，多为旧规则或历史数据）')+'</div></div>';
   h+='<div class="card"><div class="section-title">🏅 已获勋章</div><div class="hint">'+((s.badges||[]).map(x=>{const b=BADGES.find(y=>y.id===x);return b?b.ic+' '+b.n:''}).filter(Boolean).join('、')||'暂无')+'</div></div>';
   h+='<div class="card"><div class="section-title">🎁 已兑换奖励 <span class="tag">'+((s.redeemed||[]).length)+'/'+REWARDS.length+'</span></div>'+(s.redeemed&&s.redeemed.length?'<div class="row" style="flex-wrap:wrap;gap:10px">'+s.redeemed.map(id=>{const r=REWARDS.find(x=>x.id===id);return r?'<div style="text-align:center;width:60px"><div style="display:flex;justify-content:center">'+rewardAvaHTML(r,true,'sm')+'</div><div style="font-size:10px;font-weight:700;margin-top:3px">'+r.n+'</div></div>':''}).join('')+'</div>':'<div class="hint">暂无兑换记录</div>')+'</div>';
-  const pendingCards=cardLogOf(s).filter(e=>e.type==='request');
+  const pendingCards=cardPendingList(s);
   h+='<div class="card"><div class="section-title">🎫 卡片与核销 <span class="tag">待核销 '+pendingCards.length+'</span></div>';
-  REWARDS.filter(r=>r.card).forEach(r=>{h+='<div class="row" style="padding:6px 0"><span style="flex:1;font-size:12px">'+r.ic+' '+r.n+'</span><span class="badge">可用 '+cardAvailable(r.id,s)+'</span><span class="badge o">待核销 '+cardPending(r.id,s)+'</span></div>'});
+  REWARDS.filter(r=>r.card).forEach(r=>{h+='<div class="row" style="padding:6px 0"><span style="flex:1;font-size:12px">'+r.ic+' '+r.n+' <span class="muted">('+r.cost+'⭐/张)</span></span><span class="badge">可换 '+cardExchangeable(r.id,s)+' 张</span><span class="badge o">待核销 '+cardPending(r.id,s)+'</span><span class="badge">已核销 '+cardUsed(r.id,s)+' 次</span></div>'});
   pendingCards.forEach(e=>{h+='<div class="row" style="padding:8px 0;border-bottom:1px dashed var(--line);flex-wrap:wrap"><div style="flex:1;min-width:160px;font-size:12px"><b>'+esc(cardName(e.card))+'</b> · '+esc(e.useDate)+'<div class="hint">'+esc(e.note)+'</div></div><button class="btn primary sm" data-cardverify="'+esc(sid)+'" data-request="'+esc(e.id)+'">核销</button></div>'});
   h+='<div class="section-title" style="margin-top:12px;font-size:13px">核销记录（含日期与备注）</div>'+cardLogHTML(s,30)+'</div>';
   const vb=vocabAgg(s.vocab);
@@ -4258,6 +4410,6 @@ render();
 <script src="vocab-data-adv.js"></script>
 <script src="vocab-data-book.js"></script>
 <script src="vocab-data-high.js"></script>
-<script src="vocab-module.js?v=20261220a"></script>
+<script src="vocab-module.js?v=20261221a"></script>
 </body>
 </html>
