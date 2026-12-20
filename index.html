@@ -692,7 +692,7 @@ function rewardAvaHTML(r,got,sz){
 /* ===== 可核销减免卡（v20261220b）：学生不能自行兑换，到教师核销时才扣积分并发卡 =====
    流水 append-only：旧 buy 保留历史；request(申请使用) → verify(核销并扣积分) / reject(驳回不扣分)；
    refund(旧版已兑换未使用卡片一次性还原积分，确定性 id 防跨设备重复发放)。 */
-const CARD_EVENTS={buy:'旧版兑换',request:'申请使用',verify:'教师核销',reject:'教师驳回',refund:'卡片还原积分',shard:'碎片兑换'};
+const CARD_EVENTS={buy:'旧版兑换',request:'申请使用',verify:'教师核销',reject:'教师驳回',refund:'卡片赎回退回积分',shard:'碎片兑换'};
 const CARD_LEGACY_COST={noparent:350,nocamp:350,nosweep:280,nohw:280};
 function cardEventCost(e){
   if(!e)return 0;
@@ -723,6 +723,8 @@ function cardReserve(x){return cardPendingList(x).reduce(function(n,e){const r=R
 function cardPointsLeft(x){return Math.max(0,(+(x||state).points||0)-cardReserve(x))}
 function cardExchangeable(id,x){const r=REWARDS.find(function(z){return z.id===id});if(!r||!r.card)return 0;return Math.floor(cardPointsLeft(x)/r.cost)}
 function cardUsed(id,x){return cardLogOf(x).filter(function(e){return e.type==='verify'&&e.card===id}).length}
+function cardRefundEvents(x){return cardLogOf(x).filter(function(e){return e&&e.type==='refund'&&e.verifyId})}
+function verifyRefunded(vid,x){return cardLogOf(x).some(function(e){return e&&e.type==='refund'&&e.verifyId===vid})}
 function cardSpend(x){
   /* 已消耗积分 = 旧版 p 买入未退回的部分 + 新版核销时扣除的 cost（旧版 verify 无 cost，不重复计） */
   let buy=0,refund=0,deduct=0;
@@ -853,7 +855,7 @@ function openShardEgg(rare,ordinal){
 }
 function cardLogHTML(x,limit){
   let log=cardLogOf(x).slice().reverse();if(limit)log=log.slice(0,limit);
-  return log.map(function(e){return '<div class="row" style="padding:7px 0;border-bottom:1px dashed var(--line);flex-wrap:wrap;gap:5px"><div style="flex:1;min-width:150px;font-size:12px"><b>'+esc(cardName(e.card))+'</b> · '+esc(CARD_EVENTS[e.type]||e.type)+(e.useDate?' · 使用日期 '+esc(cardPeriod(e)):'')+'<div class="hint" style="font-size:11px">'+esc(e.note||'无备注')+'</div></div><span class="muted" style="font-size:11px">'+esc(e.at?new Date(e.at).toLocaleString('zh-CN'):'')+(e.by?' · '+esc(e.by):'')+'</span></div>'}).join('')||'<div class="hint">暂无卡片记录</div>';
+  return log.map(function(e){return '<div class="row" style="padding:7px 0;border-bottom:1px dashed var(--line);flex-wrap:wrap;gap:5px"><div style="flex:1;min-width:150px;font-size:12px"><b>'+esc(cardName(e.card))+'</b> · '+esc(CARD_EVENTS[e.type]||e.type)+(e.type==='verify'&&e.refunded?' <span class="badge g">已赎回</span>':'')+(e.useDate?' · 使用日期 '+esc(cardPeriod(e)):'')+'<div class="hint" style="font-size:11px">'+esc(e.note||'无备注')+'</div></div><span class="muted" style="font-size:11px">'+esc(e.at?new Date(e.at).toLocaleString('zh-CN'):'')+(e.by?' · '+esc(e.by):'')+'</span></div>'}).join('')||'<div class="hint">暂无卡片记录</div>';
 }
 function redeemReward(id){
   const r=REWARDS.find(function(x){return x.id===id});if(!r)return false;
@@ -953,6 +955,35 @@ async function verifyCardDirect(sid,cardId){
     DATA_FIELDS.forEach(function(k){if(merged[k]!==undefined){r[k]=merged[k];if(state.identity&&state.identity.sid===sid)state[k]=merged[k]}});save();openStudentDetail(sid);
     toast('已核销：扣除 '+cr.cost+' 积分，记录已归档');
   }catch(e){toast('核销失败，请检查网络后重试')}
+}
+/* 教师赎回已核销卡片：把该卡核销时扣除的积分退回学生账号，写入一条赎回记录；不可重复赎回 */
+async function refundCardVerify(sid,verifyId){
+  if(!staffAuthed())return;
+  const r=state.roster[sid];if(!r)return;
+  const crEv=cardLogOf(r).find(function(e){return e&&e.id===verifyId&&e.type==='verify'});
+  if(!crEv){toast('核销记录不存在或已处理');return}
+  if(verifyRefunded(verifyId,r)){toast('该卡片已赎回，积分已退回');return}
+  const cr=REWARDS.find(function(x){return x.id===crEv.card});if(!cr||!cr.card){toast('卡片类型异常');return}
+  if(!cloudReady()){toast('云端未配置，无法赎回');return}
+  try{
+    const url=CLOUD.url+'/rest/v1/'+CLOUD.table+'?sid=eq.'+encodeURIComponent(sid)+'&select=data';
+    const res=await fetch(url,{headers:cloudHeaders()});if(!res.ok)throw new Error('read');
+    const row=(await res.json())[0],cloud=row&&row.data||{};
+    const merged=mergeProgress(pickFields(r),cloud);merged.identity=r.identity||cloud.identity;
+    migrateCardRefunds(merged);merged.updated_at=new Date().toISOString();
+    const ev=cardLogOf(merged).find(function(e){return e&&e.id===verifyId&&e.type==='verify'});
+    if(!ev)throw new Error('missing');
+    if(verifyRefunded(verifyId,merged)){toast('该卡片已赎回，积分已退回');return}
+    const amount=typeof ev.cost==='number'?+ev.cost:(cr.cost||0);
+    ev.refunded=true;ev.refundedAt=new Date().toISOString();
+    const by=adminAuthed?'管理员':(teacherName()||'教师');
+    cardAppend(merged,{id:cardEventId(),type:'refund',card:ev.card,verifyId:verifyId,at:new Date().toISOString(),amount:amount,count:1,note:'教师赎回卡片，退回 '+amount+' 积分',by:by});
+    merged.points=Math.max(0,(+merged.points||0)+amount);
+    const out=await fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?on_conflict=sid',{method:'POST',headers:cloudHeaders({'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'}),body:JSON.stringify({sid:sid,name:r.identity&&r.identity.name||row.name||'',data:merged,updated_at:merged.updated_at})});
+    if(!out.ok)throw new Error('write');
+    DATA_FIELDS.forEach(function(k){if(merged[k]!==undefined){r[k]=merged[k];if(state.identity&&state.identity.sid===sid)state[k]=merged[k]}});save();openStudentDetail(sid);
+    toast('已赎回：退回 '+amount+' 积分到学生账号，记录已归档');
+  }catch(e){toast('赎回失败，请检查网络后重试')}
 }
 function openRewardModal(id){
   const r=REWARDS.find(x=>x.id===id);if(!r)return;
@@ -1429,14 +1460,16 @@ function mergeProgress(local,cloud){
     if(k==='createdAt'){o[k]=lv||cv;return}
     if(lv===undefined||lv===null||lv===''){o[k]=cv;return}
   });
-  /* 教师核销扣分（verify 事件带 cost）跨设备合并：逐笔对账，避免「取大」把已扣积分冲回去 */
-  const vmL={},vmC={};
-  cardLogOf(l).forEach(function(e){if(e&&e.type==='verify'&&typeof e.cost==='number'&&e.id)vmL[e.id]=+e.cost||0});
-  cardLogOf(c).forEach(function(e){if(e&&e.type==='verify'&&typeof e.cost==='number'&&e.id)vmC[e.id]=+e.cost||0});
-  if(Object.keys(vmL).length||Object.keys(vmC).length){
+  /* 教师核销扣分（verify 事件带 cost）跨设备合并：逐笔对账，避免「取大」把已扣积分冲回去；赎回退回积分同样逐笔对账 */
+  const vmL={},vmC={},rfL={},rfC={};
+  cardLogOf(l).forEach(function(e){if(e&&e.type==='verify'&&typeof e.cost==='number'&&e.id)vmL[e.id]=+e.cost||0;if(e&&e.type==='refund'&&e.verifyId&&typeof e.amount==='number')rfL[e.verifyId]=+e.amount||0});
+  cardLogOf(c).forEach(function(e){if(e&&e.type==='verify'&&typeof e.cost==='number'&&e.id)vmC[e.id]=+e.cost||0;if(e&&e.type==='refund'&&e.verifyId&&typeof e.amount==='number')rfC[e.verifyId]=+e.amount||0});
+  if(Object.keys(vmL).length||Object.keys(vmC).length||Object.keys(rfL).length||Object.keys(rfC).length){
     let pL=+(l.points||0),pC=+(c.points||0);
     Object.keys(vmC).forEach(function(id){if(vmL[id]===undefined)pL-=vmC[id]});  /* 对端已核销、本端还没扣 → 本端扣掉 */
     Object.keys(vmL).forEach(function(id){if(vmC[id]===undefined)pC-=vmL[id]});  /* 本端已核销、对端旧值 → 对端也扣掉 */
+    Object.keys(rfC).forEach(function(id){if(rfL[id]===undefined)pL+=rfC[id]});  /* 对端已赎回、本端还没退回 → 本端补回 */
+    Object.keys(rfL).forEach(function(id){if(rfC[id]===undefined)pC+=rfL[id]});  /* 本端已赎回、对端旧值 → 对端也补回 */
     o.points=Math.max(0,Math.max(pL,pC));
   }
   return o;
@@ -2140,7 +2173,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21f · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21g · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
@@ -2733,7 +2766,7 @@ function shardShopRow(cardId,ic,name,costLabel){
   const r=REWARDS.find(x=>x.id===cardId);const owned=shardOwnedCards(cardId);
   const rarity=shardCardRarity(cardId);const cnt=shardCounts()[rarity];const need=SHARD_RULES[rarity].need;
   const ok=cnt>=need;
-  return '<div class="shard-row"><div class="info"><div class="t">'+ic+' '+esc(name)+(owned>0?' <span class="badge g">已持 '+owned+'</span>':'')+'</div><div class="d">'+esc(r?r.d:'')+'</div></div><span class="cost">'+costLabel+'</span><button class="btn sm '+(ok?'primary':'ghost')+'" data-shard-ex="'+cardId+'" '+(ok?'':'disabled')+'>兑换</button></div>';
+  return '<div class="shard-row"><div class="info"><div class="t">'+ic+' '+esc(name)+(owned>0?' <span class="badge g">已持 '+owned+'</span>':'')+'</div><div class="d">'+esc(r?r.d:'')+'</div></div><span class="cost">'+costLabel+'</span><button class="btn sm '+(ok?'primary':'ghost')+'" data-shard-ex="'+cardId+'" '+(ok?'':'disabled')+'>合成</button></div>';
 }
 function viewPoints(){
   let h='<div class="hero-points"><div style="font-size:13px;opacity:.9">我的积分</div><div class="n">'+state.points+'</div><div style="font-size:12px;opacity:.9">累计获得 '+state.totalEarned+' 积分</div></div>';
@@ -2743,7 +2776,7 @@ function viewPoints(){
     +'<div class="shard-chip"><span class="ic">🧱</span><div><div class="nm">普通碎片</div><div class="ct">'+sc.common+'</div></div></div>'
     +'<div class="shard-chip rare"><span class="ic">💎</span><div><div class="nm">稀有碎片</div><div class="ct">'+sc.rare+'</div></div></div>'
     +'</div>'
-    +'<div class="hint" style="margin-bottom:6px">每通过第 7、14、21… 关可拆开过关彩蛋，随机获得碎片；攒够后可兑换减免卡。</div>'
+    +'<div class="hint" style="margin-bottom:6px">每通过第 7、14、21… 关可拆开过关彩蛋，随机获得碎片；攒够后可合成减免卡。</div>'
     +shardShopRow('nohw','📝','免作业卡','3 普通')
     +shardShopRow('nosweep','🧹','免扫地卡','3 普通')
     +shardShopRow('noparent','☎️','免叫家长卡','5 稀有')
@@ -4068,6 +4101,8 @@ function openStudentDetail(sid){
   h+='<div class="card"><div class="section-title">🎫 卡片与核销 <span class="tag">待核销 '+pendingCards.length+'</span></div>';
   REWARDS.filter(r=>r.card).forEach(r=>{h+='<div class="row" style="padding:6px 0"><span style="flex:1;font-size:12px">'+r.ic+' '+r.n+' <span class="muted">('+r.cost+'⭐/张)</span></span><span class="badge">可换 '+cardExchangeable(r.id,s)+' 张</span><span class="badge o">待核销 '+cardPending(r.id,s)+'</span><span class="badge">已核销 '+cardUsed(r.id,s)+' 次</span><button class="btn ghost sm" data-carddirect="'+esc(sid)+'" data-card="'+r.id+'" style="padding:2px 8px">直接核销</button></div>'});
   pendingCards.forEach(e=>{h+='<div class="row" style="padding:8px 0;border-bottom:1px dashed var(--line);flex-wrap:wrap"><div style="flex:1;min-width:160px;font-size:12px"><b>'+esc(cardName(e.card))+'</b> · '+esc(e.useDate)+'<div class="hint">'+esc(e.note)+'</div></div><button class="btn primary sm" data-cardverify="'+esc(sid)+'" data-request="'+esc(e.id)+'">核销</button></div>'});
+  const issued=cardLogOf(s).filter(e=>e&&e.type==='verify'&&e.card);
+  issued.forEach(ev=>{const rf=verifyRefunded(ev.id,s);const cr=REWARDS.find(x=>x.id===ev.card);const amt=typeof ev.cost==='number'?ev.cost:(cr?cr.cost:0);h+='<div class="row" style="padding:8px 0;border-bottom:1px dashed var(--line);flex-wrap:wrap"><div style="flex:1;min-width:160px;font-size:12px"><b>'+esc(cardName(ev.card))+'</b> · '+esc(ev.useDate||'')+(rf?' <span class="badge g">已赎回</span>':'')+'<div class="hint">'+esc(ev.note||'')+'</div></div>'+(rf?'<span class="muted" style="font-size:11px">已退回 '+amt+'⭐</span>':'<button class="btn ghost sm" data-cardrefund="'+esc(sid)+'" data-verify="'+esc(ev.id)+'">赎回·退回 '+amt+'⭐</button>')+'</div>'});
   h+='<div class="section-title" style="margin-top:12px;font-size:13px">核销记录（含日期与备注）</div>'+cardLogHTML(s,30)+'</div>';
   const vb=vocabAgg(s.vocab);
   const vSectors=Object.entries(vb.best||{}).map(([k,r])=>'<span class="badge" style="margin:3px 5px 3px 0">'+esc(k.toUpperCase())+' '+esc(r)+'</span>').join('');
@@ -4664,6 +4699,7 @@ $('#main').addEventListener('change',e=>{
 $('#modal').addEventListener('click',e=>{
   const cv=e.target.closest('[data-cardverify]');if(cv){openCardVerifyModal(cv.dataset.cardverify,cv.dataset.request);return}
   const cd=e.target.closest('[data-carddirect]');if(cd){openCardDirectVerifyModal(cd.dataset.carddirect,cd.dataset.card);return}
+  const crf=e.target.closest('[data-cardrefund]');if(crf){refundCardVerify(crf.dataset.cardrefund,crf.dataset.verify);return}
   const lv=e.target.closest('[data-lv]');if(lv){openLevelContent(lv.dataset.lv,lv.dataset.lvId,lv.dataset.lvSid);return}
   if(e.target.id==='readAloudBtn'){readAloudOn?readAloudStop():(function(){const a=ARTICLES.find(x=>x.id===(window._openArticleId||''));if(a)readAloudStart(a.passage)})();return}
   if(e.target.id==='openEdge'){openInBrowser('edge');return}
