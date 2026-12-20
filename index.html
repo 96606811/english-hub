@@ -1120,7 +1120,7 @@ function vocabUnlockHTML(best,stats){
     +'<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">'+list+'</div>';
 }
 function vocabTotal(){let n=0;if(typeof UNITS!=='undefined')n+=Object.keys(UNITS).length;if(typeof UNITS_ADV!=='undefined')n+=Object.keys(UNITS_ADV).length;if(typeof UNITS_BOOK!=='undefined')n+=Object.keys(UNITS_BOOK).length;if(typeof UNITS_HIGH!=='undefined')n+=Object.keys(UNITS_HIGH).length;return n}
-function load(){try{const r=localStorage.getItem(KEY);const s=r?Object.assign(defState(),JSON.parse(r)):defState();if(!s.roster||typeof s.roster!=='object')s.roster={};if(!s.teacherPin)s.teacherPin='1234';if(!s.shards||typeof s.shards!=='object')s.shards={common:0,rare:0};if(typeof s.shards.common!=='number')s.shards.common=0;if(typeof s.shards.rare!=='number')s.shards.rare=0;if(!s.shardDropped||typeof s.shardDropped!=='object')s.shardDropped={};if(!Array.isArray(s.shardLog))s.shardLog=[];reconcileBadgePoints(s);return s}catch(e){const d=defState();reconcileBadgePoints(d);return d}}
+function load(){try{const r=localStorage.getItem(KEY);const s=r?Object.assign(defState(),JSON.parse(r)):defState();if(!s.roster||typeof s.roster!=='object')s.roster={};if(!s.teacherPin)s.teacherPin='1234';if(!s.shards||typeof s.shards!=='object')s.shards={common:0,rare:0};if(typeof s.shards.common!=='number')s.shards.common=0;if(typeof s.shards.rare!=='number')s.shards.rare=0;if(!s.shardDropped||typeof s.shardDropped!=='object')s.shardDropped={};if(!Array.isArray(s.shardLog))s.shardLog=[];reconcileBadgePoints(s);reconcileLegacyPoints(s);return s}catch(e){const d=defState();reconcileBadgePoints(d);reconcileLegacyPoints(d);return d}}
 /* 每次保存时把当前学生的学习数据快照写入班级花名册 */
 function syncRoster(){
   const sid=state.identity&&state.identity.sid;
@@ -1484,6 +1484,7 @@ function mergeProgress(local,cloud){
     o.points=Math.max(0,Math.max(pL,pC));
   }
   reconcileBadgePoints(o);
+  reconcileLegacyPoints(o);
   return o;
 }
 function pickFields(obj){
@@ -2047,6 +2048,18 @@ function reconcileBadgePoints(x){
   if(bs>0){x.points=Math.max(0,(+x.points||0)-bs);x.totalEarned=Math.max(0,(+x.totalEarned||0)-bs)}
   x._badgeRec='h1';return x;
 }
+/* 历史对账：旧口径「阅读打卡每篇+5、练习首次通过+10、满分再+5」已取消，这些分不再计入，一次性扣回（幂等标记，不重复扣） */
+function reconcileLegacyPoints(x){
+  if(!x||typeof x!=='object')return x;
+  if(x._legacyRec==='v1')return x;
+  let ck=0,pr=0;
+  const days=x.daily||{};
+  Object.keys(days).forEach(k=>{const d=days[k]||{};ck+=((d.checked||[]).length)||0});
+  Object.values(x.practiceRewarded||{}).forEach(v=>{pr+=v==='P'?15:10});
+  const deduct=ck*5+pr;
+  if(deduct>0){x.points=Math.max(0,(+x.points||0)-deduct);x.totalEarned=Math.max(0,(+x.totalEarned||0)-deduct)}
+  x._legacyRec='v1';return x;
+}
 function checkBadges(){
   const grants=[];
   const give=id=>{if(!state.badges.includes(id)){state.badges.push(id);const b=BADGES.find(x=>x.id===id);grants.push(b.n)}};
@@ -2194,7 +2207,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21j · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；勋章仅荣誉不计分；排名仅学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21k · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；勋章仅荣誉不计分；阅读打卡、练习通过/满分不单独计分，阅读+打卡+练习当日捆绑全完成才 +50；排名仅学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
@@ -2275,7 +2288,7 @@ function viewPractice(){
   if(practiceState.submitted){
     const r=practiceState.result,pct=r.total?Math.round(r.correct/r.total*100):0;
     h+='<div class="result-box"><div class="result-score">'+r.correct+' / '+r.total+'</div>'+(r.passed
-      ?'<div class="hint">'+(r.correct===r.total?'🎉 满分通过！'+((state.practiceRewarded&&state.practiceRewarded[a.id])==='P'?'':'额外 +5 积分（该文首次满分）'):'✅ 通过（'+pct+'% ≥80%）')+'<br><b>🎓 恭喜你通过本关，请进入下一关。</b>'+(state.practiceRewarded&&state.practiceRewarded[a.id]?'<br><span class="muted">ℹ️ 已通过过的关卡不重复发积分（评级/最佳准确率照常更新）。</span>':'')+'</div>'
+      ?'<div class="hint">'+(r.correct===r.total?'🎉 满分通过！':'✅ 通过（'+pct+'% ≥80%）')+'<br><b>🎓 恭喜你通过本关，请进入下一关。</b><br><span class="muted">ℹ️ 练习通过不单独计分；阅读 + 打卡 + 练习当日捆绑全完成，才发捆绑分。</span></div>'
       :'<div class="hint" style="color:var(--accent);font-weight:700">❌ 准确率 '+pct+'% 未达 80%，很遗憾请重过本关（本次不计完成奖励）'+(r.swapped?'<br>🔁 同一道题已错 2 次，本关自动更换新文章':'')+'</div>')+'</div>';
   }
   h+='<div class="card"><div class="row" style="margin-bottom:10px"><div class="section-title" style="margin:0">'+esc(a.title)+'</div><span class="badge">'+a.topic+'</span></div>';
@@ -2435,13 +2448,9 @@ function submitPractice(){
       if(cand){d.practiceSwap[a.id]=cand.id;swapped=true;practiceState.articleId=cand.id;}
     }
   }
-  /* 过关的关卡不重复积分：同一篇文章（含自由选题/改天重做）仅首次通过发 +10；首次拿到满分再补 +5 */
+  /* 练习通过不再单独计分：阅读+打卡+练习当日捆绑全完成才发捆绑分；本关成绩、最佳准确率与解锁照常更新 */
   if(passed){
     checkDailyBundleBonus(today());
-    if(!state.practiceRewarded)state.practiceRewarded={};
-    const prevReward=state.practiceRewarded[a.id]||'';
-    if(!prevReward){addPoints(10,'练习通过 ≥80% · 首次');state.practiceRewarded[a.id]=correct===total?'P':'Y';if(correct===total)addPoints(5,'满分奖励')}
-    else if(prevReward!=='P'&&correct===total){addPoints(5,'满分奖励 · 该文首次满分');state.practiceRewarded[a.id]='P'}
   }
   practiceState.submitted=true;practiceState.result={correct,total,passed:passed,swapped:swapped};
   checkBadges();save();render();
@@ -2720,8 +2729,9 @@ function myRewardHTML(){
     if(vd&&vd.HEROES)heroAll=vd.HEROES.length;
   }catch(e){}
   /* 积分构成（与教师端口径一致） */
-  const ck=days.reduce(function(n,k){return n+(((state.daily[k]||{}).checked||[]).length||0)*5},0)+days.filter(function(k){return (state.daily[k]||{}).bonus}).length*50;
-  const pr=Object.keys(state.practiceRewarded||{}).reduce(function(n,k){return n+(state.practiceRewarded[k]==='P'?15:10)},0);
+  /* 新口径：阅读打卡、练习通过/满分不再单独计分；阅读+打卡+练习当日捆绑全完成才 +50/天 */
+  const ck=days.filter(function(k){return (state.daily[k]||{}).bonus}).length*50;
+  const pr=0;
   const VP={S:15,A:10,B:8};
   const vg=Object.keys(va.best||{}).reduce(function(n,k){return n+(VP[va.best[k]]||0)},0);
   const bd=badges.reduce(function(n,id){const b=BADGES.filter(function(x){return x.id===id})[0];return n+(b?b.p:0)},0);
@@ -2736,8 +2746,8 @@ function myRewardHTML(){
     +'<span class="badge">连续 '+state.streak+' 天</span>'
     +'</div>';
   h+='<table class="sum-table"><tr><th>积分来源</th><th>获得</th></tr>'
-    +'<tr><td>📖 阅读打卡</td><td>+'+ck+'</td></tr>'
-    +'<tr><td>✍️ 练习通过 / 满分</td><td>+'+pr+'</td></tr>'
+    +'<tr><td>🤝 捆绑全完成（阅读+打卡+练习）</td><td>+'+ck+'</td></tr>'
+    +'<tr><td>📖 阅读打卡 / ✍️ 练习通过</td><td>0（不单独计分）</td></tr>'
     +'<tr><td>🎯 词汇评级（S+15 / A+10 / B+8）</td><td>+'+vg+'</td></tr>'
     +'<tr><td>🕹 过关 / 周月 / 整库奖励</td><td>+'+(vocabBonusTotal(state)||0)+'</td></tr>'
     +'<tr><td>🏅 勋章（仅荣誉，不计分）</td><td>0</td></tr>'
@@ -2786,16 +2796,15 @@ function viewPoints(){
     const VP={S:15,A:10,B:8};
     const rows=visibleRoster().map(x=>{
       const days=Object.keys(x.daily||{});
-      const ck=days.reduce((n,k)=>n+((x.daily[k].checked||[]).length||0),0)*5;
       const bo=days.filter(k=>x.daily[k].bonus).length*50;
-      const pr=Object.values(x.practiceRewarded||{}).reduce((n,v)=>n+(v==='P'?15:10),0);
+      const pr=0;
       const vg=Object.values(vocabAgg(x.vocab).best||{}).reduce((n,r)=>n+(VP[r]||0),0);
       const rd=(x.redeemed||[]).reduce((n,rid)=>{const r=REWARDS.find(y=>y.id===rid&&!y.card);return n+(r?r.cost:0)},0)+cardSpend(x);
-      return{nm:x.identity.name||'未命名',sid:x.identity.sid||'',cls:classLabelOf(x.identity.sid||''),p:x.points||0,ck:ck+bo,pr:pr,vg:vg,rd:rd};
+      return{nm:x.identity.name||'未命名',sid:x.identity.sid||'',cls:classLabelOf(x.identity.sid||''),p:x.points||0,ck:bo,pr:pr,vg:vg,rd:rd};
     }).sort((a,b)=>b.p-a.p);
     const tot=rows.reduce((a,r)=>({p:a.p+r.p,ck:a.ck+r.ck,pr:a.pr+r.pr,vg:a.vg+r.vg,rd:a.rd+r.rd}),{p:0,ck:0,pr:0,vg:0,rd:0});
-    h+='<div class="card"><div class="section-title">📊 班级积分总览 <span class="tag">'+rows.length+' 名学生 · '+esc(adminAuthed?'全部班级':(classFilter==='all'?'全部可见班级':(classFilter==='none'?'未分班':className(classFilter))))+'</span></div><div class="hint" style="margin-bottom:8px">积分项目：打卡（每篇+5，当天阅读打卡+练习捆绑全完成再+50）· 练习（首次通过+10，首次满分再+5）· 词汇通关（S+15 / A+10 / B+8）· 兑换扣除；勋章仅作荣誉，不计入积分。点击学生行查看详情。</div>';
-    h+='<table class="sum-table"><tr><th>学生</th><th>班级</th><th>当前积分</th><th>打卡</th><th>练习</th><th>词汇</th><th>兑换</th></tr>';
+    h+='<div class="card"><div class="section-title">📊 班级积分总览 <span class="tag">'+rows.length+' 名学生 · '+esc(adminAuthed?'全部班级':(classFilter==='all'?'全部可见班级':(classFilter==='none'?'未分班':className(classFilter))))+'</span></div><div class="hint" style="margin-bottom:8px">积分项目：阅读打卡、练习通过/满分均<b>不单独计分</b>；阅读+打卡+练习当日捆绑全完成 <b>+50</b> · 词汇通关（S+15 / A+10 / B+8）· 兑换扣除；勋章仅作荣誉，不计入积分。点击学生行查看详情。</div>';
+    h+='<table class="sum-table"><tr><th>学生</th><th>班级</th><th>当前积分</th><th>捆绑</th><th>练习</th><th>词汇</th><th>兑换</th></tr>';
     rows.forEach(r=>{
       h+='<tr class="stu-row" data-student="'+esc(r.sid)+'" style="cursor:pointer"><td><b>'+esc(r.nm)+'</b> <span class="muted" style="font-size:11px">'+esc(r.sid)+'</span></td><td style="font-size:11px">'+esc(r.cls)+'</td><td><b>'+r.p+'</b>⭐</td><td>+'+r.ck+'</td><td>+'+r.pr+'</td><td>+'+r.vg+'</td><td style="color:var(--accent)">'+(r.rd?'-'+r.rd:'0')+'</td></tr>';
     });
@@ -2822,7 +2831,7 @@ function viewPoints(){
     }
   });
   h+='</div>';
-  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡：读完一篇文章并打卡（阅读时长超 4 分钟），每篇 <b>+5</b><br>• 捆绑全完成（阅读 + 打卡 + 练习）：当日课程文章全部打卡 <b>且</b> 今日专属练习全部 ≥80% 过关，<b>+50</b>（三项缺一不可，未全部完成不发捆绑分）<br>• 练习 ≥80% 首次通过：<b>+10</b>（未达 80% 打回重做、不计奖励）<br>• 练习满分：额外 <b>+5</b>（随首次通过发放）<br>• 词汇王者版每达标通过一关：<b>+20</b><br>• <b>周奖励</b>：自然周（周一~周日）过 <b>5</b> 个不同关卡 <b>+50</b>；第 <b>6</b> 关起，当周每再过一个不同关卡再 <b>+20</b><br>• <b>整库奖励</b>：基础或进阶整个词库全部通关，每个词库额外 <b>+200</b><br>• <b>月奖励</b>：同一自然月内完成基础或进阶整个词库，每个词库再额外 <b>+500</b>；180 天内完成基础与进阶两个词库，再额外 <b>+1000</b><br>• 勋章：仅作荣誉展示，<b>不计入总积分</b><br>• 减免卡不能自行兑换：提交申请后到教师处核销时才扣积分并发卡并记录日期与备注，教师驳回不扣分；免留校卡/免叫家长卡 <b>400</b> 分/张，免扫地卡/免作业卡 <b>280</b> 分/张；旧版已兑换但未使用的卡自动还原成积分</div></div>';
+  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡：读完一篇文章并打卡（阅读时长超 4 分钟），<b>不单独计分</b><br>• 练习 ≥80% 通过、练习满分：<b>不单独计分</b>（未达 80% 打回重做；成绩与最佳准确率照常记录）<br>• 捆绑全完成（阅读 + 打卡 + 练习）：当日课程文章全部打卡 <b>且</b> 今日专属练习全部 ≥80% 过关，<b>+50</b>（三项缺一不可，未全部完成不发捆绑分；阅读打卡、练习通过都不再另发分）<br>• 词汇王者版每达标通过一关：<b>+20</b><br>• <b>周奖励</b>：自然周（周一~周日）过 <b>5</b> 个不同关卡 <b>+50</b>；第 <b>6</b> 关起，当周每再过一个不同关卡再 <b>+20</b><br>• <b>整库奖励</b>：基础或进阶整个词库全部通关，每个词库额外 <b>+200</b><br>• <b>月奖励</b>：同一自然月内完成基础或进阶整个词库，每个词库再额外 <b>+500</b>；180 天内完成基础与进阶两个词库，再额外 <b>+1000</b><br>• 勋章：仅作荣誉展示，<b>不计入总积分</b><br>• 减免卡不能自行兑换：提交申请后到教师处核销时才扣积分并发卡并记录日期与备注，教师驳回不扣分；免留校卡/免叫家长卡 <b>400</b> 分/张，免扫地卡/免作业卡 <b>280</b> 分/张；旧版已兑换但未使用的卡自动还原成积分</div></div>';
   const pending=cardPendingList(state);
   if(pending.length)h+='<div class="card"><div class="section-title">⏳ 待教师核销</div>'+cardLogHTML({cardLog:pending})+'</div>';
   if(cardLogOf(state).length)h+='<div class="card"><div class="section-title">🎫 我的卡片与核销记录</div>'+cardLogHTML(state)+'</div>';
@@ -4048,8 +4057,8 @@ function pointsBreakdown(s){
   const days=Object.keys(s.daily||{});
   let ckDays=0,bonusDays=0;
   days.forEach(k=>{const d=s.daily[k]||{};ckDays+=((d.checked||[]).length)||0;if(d.bonus)bonusDays++});
-  const checkin=ckDays*5,bonus=bonusDays*50;
-  const practice=Object.values(s.practiceRewarded||{}).reduce((n,v)=>n+(v==='P'?15:10),0);
+  const checkin=0,bonus=bonusDays*50;
+  const practice=0;
   const vocab=Object.values(vocabAgg(s.vocab).best||{}).reduce((n,r)=>n+(VP[r]||0),0);
   const badges=badgePointSum(s);
   const spent=(s.redeemed||[]).reduce((n,id)=>{const r=REWARDS.find(x=>x.id===id&&!x.card);return n+(r?r.cost:0)},0)+cardSpend(s);
@@ -4077,14 +4086,14 @@ function openStudentDetail(sid){
   const bp=pointsBreakdown(s),calc=bp.earned-bp.spent;
   h+='<div class="card"><div class="section-title">⭐ 积分明细 <span class="tag">当前 '+bp.cur+'⭐ · 累计获得 '+bp.totalEarned+'⭐</span></div>'
     +'<table class="sum-table"><tr><th>项目</th><th>说明</th><th>积分</th></tr>'
-    +'<tr><td>📖 阅读打卡</td><td>共 '+bp.ckDays+' 篇 × 5</td><td>+'+bp.checkin+'</td></tr>'
+    +'<tr><td>📖 阅读打卡</td><td>共 '+bp.ckDays+' 篇 · 不单独计分</td><td>+0</td></tr>'
     +'<tr><td>🎯 捆绑全完成</td><td>阅读打卡 + 练习全部过关，'+bp.bonusDays+' 天 × 50</td><td>+'+bp.bonus+'</td></tr>'
-    +'<tr><td>📝 练习通过</td><td>首次通过 +10 · 满分共 +15</td><td>+'+bp.practice+'</td></tr>'
+    +'<tr><td>📝 练习通过 / 满分</td><td>不单独计分</td><td>+0</td></tr>'
     +'<tr><td>🕹 词汇评级</td><td>S+15 / A+10 / B+8</td><td>+'+bp.vocab+'</td></tr>'
     +'<tr><td>🎯 过关 / 周月 / 整库奖励</td><td>过一关+20、周奖励、整库奖励</td><td>+'+bp.vocabBonus+'</td></tr>'
     +'<tr><td>🏅 勋章</td><td>仅荣誉，不计入积分</td><td>0</td></tr>'
     +'<tr><td style="color:var(--accent)">🎁 兑换扣除</td><td>已兑换 '+bp.spentN+' 项</td><td style="color:var(--accent)">-'+bp.spent+'</td></tr>'
-    +'<tr><td><b>合计</b></td><td>打卡 + 捆绑 + 练习 + 词汇全部奖励 − 兑换（勋章不计分）</td><td><b>'+calc+'</b></td></tr></table>'
+    +'<tr><td><b>合计</b></td><td>捆绑 + 词汇全部奖励 − 兑换（阅读打卡、练习不单独计分；勋章不计分）</td><td><b>'+calc+'</b></td></tr></table>'
     +'<div class="hint" style="margin-top:6px">'+(bp.cur===calc?'✅ 与当前积分一致':'⚠️ 当前积分 '+bp.cur+'，按记录推算 '+calc+'（差 '+(bp.cur-calc)+'，多为旧规则或历史数据）')+'</div></div>';
   h+='<div class="card"><div class="section-title">🏅 已获勋章</div><div class="hint">'+((s.badges||[]).map(x=>{const b=BADGES.find(y=>y.id===x);return b?b.ic+' '+b.n:''}).filter(Boolean).join('、')||'暂无')+'</div></div>';
   h+='<div class="card"><div class="section-title">🎁 已兑换奖励 <span class="tag">'+((s.redeemed||[]).length)+'/'+REWARDS.length+'</span></div>'+(s.redeemed&&s.redeemed.length?'<div class="row" style="flex-wrap:wrap;gap:10px">'+s.redeemed.map(id=>{const r=REWARDS.find(x=>x.id===id);return r?'<div style="text-align:center;width:60px"><div style="display:flex;justify-content:center">'+rewardAvaHTML(r,true,'sm')+'</div><div style="font-size:10px;font-weight:700;margin-top:3px">'+r.n+'</div></div>':''}).join('')+'</div>':'<div class="hint">暂无兑换记录</div>')+'</div>';
@@ -4443,7 +4452,7 @@ function openArticle(id){
     const el=readElapsed(id),ok=el>READ_MIN_SEC,end=readUnlockedId===id;
     if(clock)clock.innerHTML='⏱ 已读 <b>'+fmtDur(el)+'</b> / 需超过 '+fmtDur(READ_MIN_SEC)+(ok?' · ✅ 时长达标':' · 继续阅读中');
     if(hint){hint.textContent=end?(ok?'✅ 已读完整篇且时长超过 4 分钟，可以打卡了':'⏳ 已读完整篇，还需继续阅读至超过 4 分钟'):(state.identity?'⬇️ 请向下滑动，读完整篇文章后解锁打卡':'⬇️ 请先读完整篇文章，再填写姓名学号打卡');hint.style.color=(end&&ok)?'var(--ok)':''}
-    if(btn){btn.disabled=!(end&&ok);btn.textContent=end?(ok?'完成阅读并打卡 +5⭐':('⏱ 已读 '+fmtDur(el)+' · 需超过 4 分钟')):'📖 请先读完整篇文章'}
+    if(btn){btn.disabled=!(end&&ok);btn.textContent=end?(ok?'完成阅读并打卡':('⏱ 已读 '+fmtDur(el)+' · 需超过 4 分钟')):'📖 请先读完整篇文章'}
   };
   const unlock=()=>{
     if(readUnlockedId===id)return;
@@ -4472,7 +4481,7 @@ function doCheckin(id){
   if(d.checked.includes(id)){toast('今天已打卡过这篇啦');return}
   d.checked.push(id);state.totalCheckins++;
   if(!state.readArticles.includes(id))state.readArticles.push(id);
-  addPoints(5,'阅读打卡');
+  /* 阅读打卡不再单独计分：阅读+打卡+练习当日捆绑全完成才发捆绑分（见 checkDailyBundleBonus） */
   if(state.lastCheckDate){const df=diffDays(state.lastCheckDate,t);state.streak=df===1?state.streak+1:1}else state.streak=1;
   state.lastCheckDate=t;state.longestStreak=Math.max(state.longestStreak,state.streak);
   if(window.__heroCheckinHook)window.__heroCheckinHook();
