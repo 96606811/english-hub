@@ -2194,7 +2194,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21i · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；勋章仅荣誉不计分；排名仅班级 / 学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21j · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；勋章仅荣誉不计分；排名仅学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
@@ -2634,36 +2634,19 @@ function rankSectionHTML(){
   if(!staffAuthed()){
     const sid=state.identity?state.identity.sid:'';
     const me=pool.filter(function(o){return o.sid===sid})[0];
-    const inCls=(me&&me.cid)?pool.filter(function(o){return o.cid===me.cid}):[];
-    let cRank=0;if(me&&me.cid){inCls.forEach(function(o,i){if(o.sid===sid)cRank=i+1})}
     h+='<div class="card"><div class="section-title">🏆 我的排名 <span class="tag">按当前积分 · 实时</span></div>';
     if(me){
       h+='<div class="rank-mine">';
       h+='<div class="rank-box"><div class="rk-n">'+me.rank+'</div><div class="rk-l">全校排名</div><div class="rk-s">共 '+total+' 人</div></div>';
-      h+=me.cid
-        ? '<div class="rank-box"><div class="rk-n">'+cRank+'</div><div class="rk-l">班级排名 · '+esc(me.cls)+'</div><div class="rk-s">共 '+inCls.length+' 人</div></div>'
-        : '<div class="rank-box"><div class="rk-n">—</div><div class="rk-l">班级排名</div><div class="rk-s">未分班</div></div>';
       h+='</div>';
     }else{
-      h+='<div class="hint" style="margin-top:6px">登录学生身份后，这里显示你在班级与全校的名次。</div>';
+      h+='<div class="hint" style="margin-top:6px">登录学生身份后，这里显示你在全校的名次。</div>';
     }
     h+='<div class="section-title" style="font-size:13px;margin-top:12px">🥇 全校 TOP 10</div>';
     h+='<table class="sum-table"><tr><th>名次</th><th>学生</th><th>班级</th><th>积分</th></tr>';
     pool.slice(0,10).forEach(function(o){h+='<tr'+(o.sid===sid?' style="background:var(--soft)"':'')+'><td><b>'+o.rank+'</b></td><td>'+esc(o.name)+(o.sid===sid?' <span class="tag">我</span>':'')+'</td><td style="font-size:11px">'+esc(o.cls)+'</td><td><b>'+o.points+'</b>⭐</td></tr>'});
     h+='</table></div>';
   }else{
-    const map={};
-    pool.forEach(function(o){if(!o.cid)return;if(!map[o.cid])map[o.cid]={cid:o.cid,name:o.cls,n:0,sum:0};map[o.cid].n++;map[o.cid].sum+=o.points});
-    const cls=Object.keys(map).map(function(k){const c=map[k];return {cid:c.cid,name:c.name,n:c.n,sum:c.sum,avg:Math.round(c.sum/c.n)}}).sort(function(a,b){return b.avg-a.avg||b.sum-a.sum});
-    h+='<div class="card"><div class="section-title">🏆 班级排名 <span class="tag">按人均积分</span></div>';
-    if(cls.length){
-      h+='<table class="sum-table"><tr><th>名次</th><th>班级</th><th>人数</th><th>总积分</th><th>人均</th></tr>';
-      cls.forEach(function(c,i){h+='<tr'+(classFilter===c.cid?' style="background:var(--soft)"':'')+'><td><b>'+(i+1)+'</b></td><td>'+esc(c.name)+'</td><td>'+c.n+'</td><td>'+c.sum+'⭐</td><td><b>'+c.avg+'</b></td></tr>'});
-      h+='</table>';
-    }else{
-      h+='<div class="hint">还没有分班数据：建好「2521班 / 2522班」后，学号 2521 / 2522 开头的学生自动归班，这里就会出现班级排名。</div>';
-    }
-    h+='</div>';
     h+='<div class="card"><div class="section-title">🥇 全校排名 <span class="tag">共 '+total+' 人 · 前 20</span></div>';
     h+='<table class="sum-table"><tr><th>名次</th><th>学生</th><th>班级</th><th>积分</th></tr>';
     pool.slice(0,20).forEach(function(o){h+='<tr><td><b>'+o.rank+'</b></td><td>'+esc(o.name)+' <span class="muted" style="font-size:11px">'+esc(o.sid)+'</span></td><td style="font-size:11px">'+esc(o.cls)+'</td><td><b>'+o.points+'</b>⭐</td></tr>'});
@@ -2671,10 +2654,10 @@ function rankSectionHTML(){
   }
   return h;
 }
-/* ===== 学生端：我在各范围的排名（仅班级 / 学校） ===== */
+/* ===== 学生端：我的学校排名 ===== */
 function myRankBoardHTML(){
-  if(!state.identity)return '<div class="card"><div class="section-title">🏆 我的排名</div><div class="hint">登录学生身份后，这里会显示你在<b>班级 / 学校</b>的名次、积分，以及和第一名的差距。</div></div>';
-  return '<div class="card" id="myRankCard"><div class="section-title">🏆 我的排名 <span class="tag">班级 · 学校</span></div>'
+  if(!state.identity)return '<div class="card"><div class="section-title">🏆 我的排名</div><div class="hint">登录学生身份后，这里会显示你在<b>学校</b>的名次、积分，以及和第一名的差距。</div></div>';
+  return '<div class="card" id="myRankCard"><div class="section-title">🏆 我的排名 <span class="tag">学校</span></div>'
     +'<div id="myRankBody"><div class="hint">正在统计你在各范围的名次…</div></div>'
     +'<div class="row" style="gap:6px;margin-top:8px"><button class="btn ghost sm" data-sectrank="school" style="flex:1">📚 词汇风云榜（按学校分组）</button></div>'
     +'<div class="hint" style="font-size:11px;margin-top:6px">点任意格子可看该范围完整榜单（前 30 名 + 我在第几）。名次按云端所有学生的当前积分统计，云端未配置时用本机数据。</div></div>';
@@ -2691,7 +2674,6 @@ async function paintMyRankBoard(){
   const box=$('#myRankBody');if(!box)return;
   const org=myOrg(),cid=classOf(sid)||'';
   const order=[
-    ['class','班级',className(cid)||classLabelOf(sid)||'未分班'],
     ['school','学校',org.school||'未填写学校']
   ];
   const myPts=state.points||0;
@@ -2703,7 +2685,7 @@ async function paintMyRankBoard(){
     const pts=mine?(mine.points||0):myPts;
     const top=list.length?(list[0].points||0):0;
     const gap=mine&&idx>0?(top-pts):0;
-    h+='<div class="rk-box'+(it[0]==='class'?' hot':'')+'" data-myrankscope="'+it[0]+'">'
+    h+='<div class="rk-box" data-myrankscope="'+it[0]+'">'
       +'<div class="rk-n">'+(idx>=0?(idx+1):'—')+'</div>'
       +'<div class="rk-l">'+it[1]+'</div>'
       +'<div class="rk-s" title="'+esc(it[2])+'">'+esc(it[2])+'</div>'
@@ -2713,22 +2695,11 @@ async function paintMyRankBoard(){
   h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:2px">'
     +'<button class="btn primary sm" id="myRankOpen" style="flex:1">🏆 查看完整榜单</button>'
     +'<button class="btn ghost sm" id="myRankRefresh">🔄 刷新名次</button></div>';
-  const clsList=rankScopeList(rows,'class',org,cid);
-  if(clsList.length){
-    const sorted=clsList.slice().sort(function(a,b){return (b.points||0)-(a.points||0)});
-    let i2=-1;sorted.forEach(function(r,i){if(r.sid===sid)i2=i});
-    if(i2>=0&&sorted.length>1){
-      const up=sorted[i2-1],down=sorted[i2+1];
-      h+='<div class="mr-bar"><div class="mr-n">'+(i2+1)+'</div><div class="mr-t">班内第 <b>'+(i2+1)+'</b> / '+sorted.length+' 名'
-        +(up?(' · 距前一名 <b>'+(up.points-(sorted[i2].points||0))+'</b> 分（'+esc(up.name)+'）'):' · 已是班内第一 🎉')
-        +(down?('<br><span class="muted">领先后一名 '+(sorted[i2].points-(down.points||0))+' 分（'+esc(down.name)+'）</span>'):'')+'</div></div>';
-    }
-  }
   const schoolList=rankScopeList(rows,'school',org,cid).sort(function(a,b){return (b.points||0)-(a.points||0)});
   let sIdx=-1;schoolList.forEach(function(r,i){if(r.sid===sid)sIdx=i});
   if(sIdx>=0)h+='<div class="hint" style="margin-top:8px">🏅 当前称号：<b>'+vocabTitle(sIdx)+'</b>（学校榜第 '+(sIdx+1)+' 名）</div>';
   box.innerHTML=h;
-  if($('#myRankOpen'))$('#myRankOpen').onclick=function(){openRankModal('class')};
+  if($('#myRankOpen'))$('#myRankOpen').onclick=function(){openRankModal('school')};
   if($('#myRankRefresh'))$('#myRankRefresh').onclick=function(){_rankRows=null;paintMyRankBoard()};
   Array.prototype.forEach.call(box.querySelectorAll('[data-myrankscope]'),function(b){b.onclick=function(){openRankModal(b.dataset.myrankscope)}});
 }
@@ -2803,7 +2774,7 @@ function viewPoints(){
     +shardShopRow('nocamp','🏃','免留校卡','5 稀有')
     +'</div>';
   if(!staffAuthed()){
-    h+='<div class="row" style="gap:8px;margin:0 0 10px"><button class="btn primary sm" data-sectrank="school" style="flex:1">📚 词汇风云榜</button><button class="btn ghost sm" data-rank="class" style="flex:1">🏆 班级 / 积分榜</button></div>';
+    h+='<div class="row" style="gap:8px;margin:0 0 10px"><button class="btn primary sm" data-sectrank="school" style="flex:1">📚 词汇风云榜</button><button class="btn ghost sm" data-rank="school" style="flex:1">🏆 学校积分榜</button></div>';
     h+=myRankBoardHTML()+myRewardHTML();
   }
   if(staffAuthed()){
@@ -3380,7 +3351,7 @@ function sortVal(s){
   if(teacherSort==='vocab'){const v=vocabAgg(s.vocab);return v.hit+v.miss?Math.round(v.hit/(v.hit+v.miss)*100):0}
   return s.points||0;
 }
-/* 本班积分榜：按当前范围（教师即授权班级）显示前 10 名 */
+/* 教师端学生积分榜：按当前筛选范围显示前 10 名 */
 function classRankHTML(){
   const list=visibleRoster().filter(function(s){return s&&s.identity}).sort(function(a,b){return (b.points||0)-(a.points||0)});
   if(!list.length)return '';
@@ -3434,7 +3405,7 @@ function openClassPanel(cid){
   Array.prototype.forEach.call(m.querySelectorAll('[data-cpstu]'),function(b){b.onclick=function(){openStudentDetail(b.dataset.cpstu)}});
 }
 
-/* ===== 积分榜：仅班级 / 学校 ===== */
+/* ===== 积分榜：仅学校 ===== */
 let _rankRows=null,_rankAt=0,_rankKind='stu';
 /* 班级归属随时可能被删班 / 建班 / 重新筛选改动：每次读取都用本机花名册校正一遍，避免 45 秒缓存里的旧班级 id 让班级榜为空 */
 function rankSyncLocal(){
@@ -3521,11 +3492,11 @@ async function openSectRankModal(scope){
     const title=vocabTitle(i);
     return '<div class="org-row'+(r.sid===mySid?' ok':'')+'"><div style="width:26px;text-align:center;font-weight:800">'+(i+1)+'</div><div style="flex:1;min-width:0"><b>'+esc(r.name)+(r.sid===mySid?'（我）':'')+'</b> <span class="badge" style="font-size:10px">'+title+'</span><div class="hint" style="font-size:11px">'+esc((r.org&&r.org.school)||'未填学校')+' · '+esc(r.cls||'')+'</div></div><b style="color:var(--primary)">'+(r.points||0)+'⭐</b></div>';
   }).join('');
-  const _scopeLabel={class:'本班',school:'本校'};
+  const _scopeLabel={school:'本校'};
   const _noOrg=rows.length&&!rows.some(function(r){return r.org&&r.org.school});
   const _emptyTip='<div style="text-align:center;padding:16px 10px"><div style="font-size:30px">📚</div><b>还没有读到学校数据</b><div class="hint" style="margin-top:6px">'+(cloudReady()?'云端暂时没有学生积分记录，或学生还没有学校归属。':'当前未连接云端，只统计本机数据。')+'<br>请到教师端「🏫 学校与地区」填写学校并点「⬆️ 同步到云端」，学生成绩同步后这里就会出现学校分组与风云榜称号。</div><button class="btn primary sm" id="sectReload2" style="margin-top:10px">🔄 重新拉取</button></div>';
   const body='<div class="row" style="gap:6px;margin-bottom:8px"><button class="btn '+( _sectTab==='tianjiao'?'primary':'ghost')+' sm" data-secttab="tianjiao" style="flex:1">⚔ 风云榜</button><button class="btn '+(_sectTab==='sect'?'primary':'ghost')+' sm" data-secttab="sect" style="flex:1">🏫 学校榜</button><button class="btn ghost sm" id="sectReload">🔄</button></div>'
-    +'<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">'+['class','school'].map(function(k){return '<button class="cls-chip'+(k===scope?' on':'')+'" data-sectscope="'+k+'">'+_scopeLabel[k]+'</button>'}).join('')+'</div>'
+    +'<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">'+['school'].map(function(k){return '<button class="cls-chip'+(k===scope?' on':'')+'" data-sectscope="'+k+'">'+_scopeLabel[k]+'</button>'}).join('')+'</div>'
     +'<div class="hint" style="margin-bottom:8px">范围：<b>'+_scopeLabel[scope]+'</b> · 共 <b>'+rows.length+'</b> 名学生'+(cloudReady()?'（云端实时）':'（本机数据）')+'；学校榜按校分组，每组第一为该校榜首；称号按风云榜名次评定。</div>'
     +(_sectTab==='sect'?(sectHTML||_emptyTip):(tianHTML||_emptyTip))
     +(_noOrg?'<div class="hint" style="margin-top:8px;color:#ffb0a5">提示：这些学生还没有学校归属，全部归入「（未填写学校）」分组。到教师端「🏫 学校与地区」填写并同步后即可分组。</div>':'');
@@ -3551,19 +3522,18 @@ async function openRankModal(scope,kind){
     return (mine[0]||{}).id||'';
   };
   const myCid=(state.identity&&classOf(state.identity.sid))||staffPick();
-  const clsName=myCid?(className(myCid)||classLabelOf((state.identity||{}).sid||'')||'我的班级'):'未分班';
-  const labels={class:'班级',school:'学校'};
-  const names={class:clsName,school:p.school||'未填写学校'};
+  const labels={school:'学校'};
+  const names={school:p.school||'未填写学校'};
   const list=rankScopeList(rows,scope,p,myCid);
   let body='';
-  body+='<div class="hint" style="margin-bottom:8px">范围：<b>'+esc(names[scope])+'</b> · 共 <b>'+list.length+'</b> 名学生'+(cloudReady()?'（云端实时）':'（本机数据）')+'</div>';
+  body+='<div class="hint" style="margin-bottom:8px">范围：<b>'+esc(names[scope]||'学校')+'</b> · 共 <b>'+list.length+'</b> 名学生'+(cloudReady()?'（云端实时）':'（本机数据）')+'</div>';
   body+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">';
-  ['class','school'].forEach(function(k){
+  ['school'].forEach(function(k){
     body+='<button class="cls-chip'+((k===scope)?' on':'')+'" data-rankscope="'+k+'">'+labels[k]+'</button>';
   });
   body+='<span style="flex:1"></span><button class="cls-chip'+(_rankKind==='stu'?' on':'')+'" data-rankkind="stu">学生</button><button class="cls-chip'+(_rankKind==='school'?' on':'')+'" data-rankkind="school">学校</button></div>';
   if(!list.length){
-    body+='<div class="hint">该范围内暂无积分数据。'+(scope==='class'?'你还未分班，登录后按学号自动归班。':(scope==='school'&&!(p.school||'').trim()?'请先在「🏫 学校与地区」里填写学校。':''))+'</div>';
+    body+='<div class="hint">该范围内暂无积分数据。'+(scope==='school'&&!(p.school||'').trim()?'请先在「🏫 学校与地区」里填写学校。':'')+'</div>';
   }else if(_rankKind==='school'){
     const gs=rankGroups(list);
     gs.forEach(function(g,i){
@@ -12055,7 +12025,7 @@ function heroGiftFirstBattle(sid){
   }
 }
 
-/* ---- 结算：熟练度 / 战功 / 星章 / 班级排名 ---- */
+/* ---- 结算：熟练度 / 战功 / 星章 ---- */
 function heroSettle(rows){
   if(!rows||!rows.length)return;
   const okRows=rows.filter(r=>r&&r.sid&&r.ok);
