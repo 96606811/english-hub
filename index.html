@@ -2157,7 +2157,7 @@ function mountDarkzone(){
   const f=document.getElementById('dzFrame');if(!f)return;
   const sid=playSid(),g=DZ_GAMES[dzCur()];
   if(!window.__dzResizeBound){window.__dzResizeBound=true;window.addEventListener('resize',dzFit,{passive:true});}
-  f.onload=function(){dzFeedSid(f,sid,g.sync);};
+  f.onload=function(){dzFeedSid(f,sid,g.sync);try{const d=f.contentDocument;if(d){d.addEventListener('click',function(){try{f.contentWindow.postMessage({type:'dz-panel-click'},'*');}catch(_){}});}}catch(_){}};
   const b64=window[g.b64];
   if(typeof b64==='string'&&b64.length>100){
     try{const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);f.srcdoc=new TextDecoder('utf-8').decode(u);}catch(_){}
@@ -2182,6 +2182,7 @@ function announceDarkzone(){
   setTimeout(function(){speakZh(line,{male:true,rate:1.18,pitch:0.82,volume:1});},300);
 }
 document.addEventListener('click',function(e){
+  if(activeTab==='darkzone'){const shell=e.target.closest&&e.target.closest('.dz-shell');const bar=e.target.closest&&e.target.closest('#tabbar');if(!shell&&!bar){document.body.classList.remove('dz-combat');}}
   const act=e.target&&e.target.closest?e.target.closest('[data-dzact]'):null;
   if(act&&act.dataset.dzact){dzAct(act.dataset.dzact);return}
   const b=e.target&&e.target.closest?e.target.closest('.dz-tab'):null;if(!b||!b.dataset.dz||!DZ_GAMES[b.dataset.dz])return;
@@ -2256,7 +2257,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21x · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；勋章与词汇评级仅荣誉不计分；阅读打卡、练习通过/满分不单独计分，阅读+打卡+练习当日捆绑全完成才 +80；积分明细按现行规则重算对齐；暗区页面提供切换账号、退出账号按钮与右上角主页小房子，退出即回暗区登录界面，小房子回主页登录界面；暗区与中招走格子已移除方向键，直接点击相邻格子移动、点击选项作答即可；暗区顶部版式恢复为上下排列，版本选项卡与做题面板不再横向挤叠；暗区地图信息栏为顶部横条，地图收窄居中、整体下移与顶部状态栏留出间距，格子不再被遮挡出格；进入暗区作战时自动隐藏全局顶部/底部导航，不再遮挡作战面板；免扫地/免作业 400 分，免叫家长/免留校 600 分；排名仅学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号；过关门槛：对战与整库解锁 ≥80%，单人挑战 ≥85%，在整局规定时限内完成即可，不限 4 分钟；教师登录后可在单人挑战 / 本机对战 / 暗区本地体验碎片彩蛋，体验进度与碎片仅存本机、不上云） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21y · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；勋章与词汇评级仅荣誉不计分；阅读打卡、练习通过/满分不单独计分，阅读+打卡+练习当日捆绑全完成才 +80；积分明细按现行规则重算对齐；暗区页面提供切换账号、退出账号按钮与右上角主页小房子，退出即回暗区登录界面，小房子回主页登录界面；暗区与中招走格子已移除方向键，直接点击相邻格子移动、点击选项作答即可；暗区顶部版式恢复为上下排列，版本选项卡与做题面板不再横向挤叠；暗区地图信息栏为顶部横条，地图收窄居中、整体下移与顶部状态栏留出间距，格子不再被遮挡出格；进入暗区作战时自动隐藏全局顶部/底部导航，点击作战面板外的空白处可呼出导航，点回作战面板自动收起，不再遮挡；免扫地/免作业 400 分，免叫家长/免留校 600 分；排名仅学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号；过关门槛：对战与整库解锁 ≥80%，单人挑战 ≥85%，在整局规定时限内完成即可，不限 4 分钟；教师登录后可在单人挑战 / 本机对战 / 暗区本地体验碎片彩蛋，体验进度与碎片仅存本机、不上云） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
@@ -4558,7 +4559,7 @@ document.addEventListener('mouseover',function(e){
 document.addEventListener('mouseout',function(e){
   if(e.target.closest&&e.target.closest('.dict-w')){const tip=$('#dictTip');if(tip)tip.style.display='none'}
 });
-window.addEventListener('message',function(e){if(!e||!e.data)return;const d=e.data;if(d.type==='dz-shard'){const sid=(state.identity&&state.identity.sid)||(staffAuthed()?TEACHER_DEMO_SID:'');if(!sid||String(d.sid)!==String(sid))return;if(d.passed){try{shardMaybeDrop('dz:'+d.zone+':'+d.idx, dzLevelOrdinal(d.zone,d.idx), d.sid)}catch(_){}}return}if(d.type!=='dz-sync')return;const sid=(state.identity&&state.identity.sid)||'';if(!sid||String(e.data.sid)!==String(sid))return;if(activeTab==='darkzone'){window.__dzSyncPending=1;return}try{cloudPullMe(sid,true)}catch(_){}});
+window.addEventListener('message',function(e){if(!e||!e.data)return;const d=e.data;if(d.type==='dz-shard'){const sid=(state.identity&&state.identity.sid)||(staffAuthed()?TEACHER_DEMO_SID:'');if(!sid||String(d.sid)!==String(sid))return;if(d.passed){try{shardMaybeDrop('dz:'+d.zone+':'+d.idx, dzLevelOrdinal(d.zone,d.idx), d.sid)}catch(_){}}return}if(d.type==='dz-panel-click'){if(activeTab==='darkzone')document.body.classList.add('dz-combat');return}if(d.type!=='dz-sync')return;const sid=(state.identity&&state.identity.sid)||'';if(!sid||String(e.data.sid)!==String(sid))return;if(activeTab==='darkzone'){window.__dzSyncPending=1;return}try{cloudPullMe(sid,true)}catch(_){}});
 $('#main').addEventListener('click',e=>{
   const vact=e.target.closest('[data-vact]');
   if(vact){vocabAction(vact);return}
