@@ -373,25 +373,34 @@ body.dz-combat .tabbar{display:none!important}
 .shard-row .info .t{font-weight:700}
 .shard-row .info .d{font-size:11px;color:var(--muted);margin-top:2px}
 .shard-row .cost{font-size:12px;font-weight:700;color:var(--accent)}
-.egg-overlay{position:fixed;inset:0;z-index:90;background:rgba(10,14,26,.72);display:flex;align-items:center;justify-content:center;padding:20px;animation:fade .2s}
-.egg-box{position:relative;width:min(320px,86vw);background:linear-gradient(160deg,#1e2537,#121726);border:1px solid #334155;border-radius:22px;padding:26px 20px 22px;text-align:center;color:#e2e8f0;box-shadow:0 24px 60px rgba(0,0,0,.5)}
-.egg-cap{width:120px;height:120px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;font-size:56px;cursor:pointer;background:radial-gradient(circle at 35% 30%,#fde68a,#f59e0b 60%,#b45309);box-shadow:0 10px 30px rgba(245,158,11,.45);animation:eggwiggle 1.4s ease-in-out infinite;transition:transform .18s}
-.egg-cap:active{transform:scale(.94)}
-.egg-cap.opened{animation:none;background:radial-gradient(circle at 35% 30%,#e2e8f0,#94a3b8 60%,#64748b)}
-.egg-hint{font-size:13px;color:#cbd5e1;margin-bottom:6px}
-.egg-sub{font-size:11px;color:#94a3b8}
-.egg-reveal{margin:6px 0 12px}
-.egg-reveal .big{font-size:52px;display:block;margin-bottom:6px}
-.egg-reveal .t{font-size:18px;font-weight:800}
-.egg-reveal.common .t{color:#fbbf24}
-.egg-reveal.rare .t{color:#a78bfa}
-.egg-reveal .msg{font-size:12px;color:#cbd5e1;margin-top:6px;line-height:1.6}
-.egg-particle{position:absolute;left:50%;top:44%;width:10px;height:10px;border-radius:50%;pointer-events:none;opacity:.95}
+.egg-overlay{position:fixed;inset:0;z-index:90;background:rgba(8,12,22,.78);display:flex;align-items:center;justify-content:center;padding:20px;animation:fade .2s;overflow:hidden}
+.egg-stage{position:relative;display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;color:#e2e8f0}
+.egg-title{font-size:16px;font-weight:800;letter-spacing:.5px}
+.egg-title .sub{display:block;font-size:12px;color:#94a3b8;font-weight:400;margin-top:4px}
+.egg-gift{width:150px;height:150px;border-radius:28px;display:grid;place-items:center;font-size:72px;cursor:pointer;position:relative;background:linear-gradient(160deg,#fde68a,#f59e0b 55%,#b45309);box-shadow:0 16px 40px rgba(245,158,11,.4);animation:eggbob 1.6s ease-in-out infinite;transition:transform .15s}
+.egg-gift.shake{animation:eggshake .3s}
+.egg-gift.cracked{filter:grayscale(.6) brightness(.7)}
+.egg-hammer{position:absolute;right:-14px;bottom:-8px;font-size:56px;cursor:pointer;transform:rotate(-20deg);transition:transform .12s;filter:drop-shadow(0 6px 10px rgba(0,0,0,.4))}
+.egg-hammer.smash{animation:hammersmash .34s ease}
+.egg-card{position:relative;width:min(300px,84vw);border-radius:20px;padding:24px 18px;background:linear-gradient(160deg,#1e2537,#121726);border:1px solid #334155;box-shadow:0 24px 60px rgba(0,0,0,.5);overflow:hidden}
+.egg-card .face{display:flex;flex-direction:column;align-items:center;gap:8px}
+.egg-card .face .ic{font-size:52px}
+.egg-card .face .nm{font-size:18px;font-weight:800}
+.egg-card .face .nm.common{color:#fbbf24}
+.egg-card .face .nm.rare{color:#a78bfa}
+.egg-card .face .ds{font-size:12px;color:#cbd5e1;line-height:1.6}
+.egg-card canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+.egg-card.reveal{animation:eggcardpop .45s ease}
+.egg-hintline{font-size:12px;color:#94a3b8}
+.egg-actions{display:flex;gap:10px;justify-content:center;margin-top:6px}
+.egg-particle{position:absolute;left:50%;top:42%;width:10px;height:10px;border-radius:50%;pointer-events:none}
 .egg-particle.common{background:#fbbf24}
 .egg-particle.rare{background:#a78bfa}
-@keyframes eggwiggle{0%,100%{transform:rotate(-6deg) scale(1)}25%{transform:rotate(5deg) scale(1.05)}50%{transform:rotate(-4deg) scale(1.02)}75%{transform:rotate(6deg) scale(1.06)}}
+@keyframes eggbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+@keyframes eggshake{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(-6px,3px) rotate(-4deg)}50%{transform:translate(6px,-3px) rotate(4deg)}75%{transform:translate(-4px,2px) rotate(-3deg)}}
+@keyframes hammersmash{0%{transform:rotate(-20deg) translate(0,0)}40%{transform:rotate(10deg) translate(14px,14px)}60%{transform:rotate(-6deg) translate(6px,8px)}100%{transform:rotate(-20deg) translate(0,0)}}
+@keyframes eggcardpop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
 @keyframes eggfly{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
-.egg-actions{display:flex;gap:10px;justify-content:center;margin-top:12px}
 </style>
 </head>
 <body>
@@ -864,27 +873,81 @@ function openShardEgg(rare,ordinal){
   const cnt=shardCounts();
   const need=rare?(SHARD_RULES.rare.need-cnt.rare):(SHARD_RULES.common.need-cnt.common);
   const needText=need<=0?'已攒够，可合成减免卡':('离合成还差 '+need+' 个碎片');
+  const label=rare?'稀有碎片':'普通碎片';
+  const icon=rare?'💎':'🧱';
   const box=document.createElement('div');box.className='egg-overlay';box.id='shardEgg';
-  box.innerHTML='<div class="egg-box">'+
-    '<div class="egg-cap" id="eggCap">🎁</div>'+
-    '<div class="egg-hint">✨ 过关彩蛋 · 点击拆开碎片</div>'+
-    '<div class="egg-sub">全局第 '+(ordinal||'-')+' / 336 关</div>'+
-    '<div id="eggBody"></div>'+
-    '<div class="egg-actions"><button class="btn primary" id="eggClose" style="display:none">收下碎片</button></div>'+
+  box.innerHTML='<div class="egg-stage">'+
+    '<div class="egg-title">✨ 过关彩蛋<span class="sub">拿起锤子，敲碎彩蛋盒</span></div>'+
+    '<div class="egg-gift" id="eggGift">🎁</div>'+
+    '<div class="egg-hammer" id="eggHammer">🔨</div>'+
   '</div>';
   document.body.appendChild(box);
-  const cap=box.querySelector('#eggCap'),body=box.querySelector('#eggBody'),close=box.querySelector('#eggClose');
-  let opened=false;
-  cap.onclick=()=>{
-    if(opened)return;opened=true;
-    for(let i=0;i<14;i++){const p=document.createElement('span');p.className='egg-particle '+(rare?'rare':'common');const ang=(Math.PI*2*i)/14;const d=70+Math.random()*50;p.style.setProperty('--dx',Math.cos(ang)*d+'px');p.style.setProperty('--dy',Math.sin(ang)*d+'px');p.style.animation='eggfly .7s ease-out forwards';box.appendChild(p)}
-    cap.classList.add('opened');
-    const label=rare?'稀有碎片':'普通碎片';
-    body.innerHTML='<div class="egg-reveal '+(rare?'rare':'common')+'"><span class="big">'+(rare?'💎':'🧱')+'</span><div class="t">'+label+' +1</div><div class="msg">恭喜你获得'+label+'一个，'+needText+'</div></div>';
-    close.style.display='';
-    speakZh('恭喜你获得'+label+'一个，'+needText);
-  };
-  close.onclick=()=>{box.remove();_eggOpen=false;render()};
+  const stage=box.querySelector('.egg-stage');
+  let smashed=false;
+  function thud(){
+    try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ctx=new AC();const o=ctx.createOscillator(),g=ctx.createGain();o.type='square';o.frequency.setValueAtTime(180,ctx.currentTime);o.frequency.exponentialRampToValueAtTime(55,ctx.currentTime+.12);g.gain.setValueAtTime(.22,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.14);o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.15);}catch(e){}
+  }
+  function particles(){
+    for(let i=0;i<14;i++){const p=document.createElement('span');p.className='egg-particle '+(rare?'rare':'common');const ang=(Math.PI*2*i)/14;const d=70+Math.random()*50;p.style.setProperty('--dx',Math.cos(ang)*d+'px');p.style.setProperty('--dy',Math.sin(ang)*d+'px');p.style.animation='eggfly .7s ease-out forwards';stage.appendChild(p)}
+  }
+  function smash(){
+    if(smashed)return;smashed=true;
+    const gift=box.querySelector('#eggGift'),hammer=box.querySelector('#eggHammer');
+    thud();particles();
+    if(hammer)hammer.classList.add('smash');
+    if(gift){gift.classList.add('shake');setTimeout(()=>gift.classList.add('cracked'),180);}
+    setTimeout(showCard,360);
+  }
+  box.querySelector('#eggGift').onclick=smash;
+  box.querySelector('#eggHammer').onclick=smash;
+
+  function showCard(){
+    stage.innerHTML='';
+    const card=document.createElement('div');card.className='egg-card';
+    card.innerHTML='<div class="face">'+
+      '<span class="ic">'+icon+'</span>'+
+      '<div class="nm '+(rare?'rare':'common')+'">'+label+' +1</div>'+
+      '<div class="ds">恭喜你获得'+label+'一个，'+needText+'</div>'+
+    '</div><canvas id="eggCanvas"></canvas>';
+    stage.appendChild(card);
+    const hint=document.createElement('div');hint.className='egg-hintline';hint.textContent='在卡片上涂抹涂层，揭开奖励';
+    stage.appendChild(hint);
+    const actions=document.createElement('div');actions.className='egg-actions';
+    actions.innerHTML='<button class="btn ghost" id="eggRevealBtn">直接揭开</button><button class="btn primary" id="eggClose" style="display:none">收下碎片</button>';
+    stage.appendChild(actions);
+    const cv=card.querySelector('#eggCanvas'),ctx=cv.getContext('2d');
+    const close=actions.querySelector('#eggClose'),revBtn=actions.querySelector('#eggRevealBtn');
+    let revealed=false;
+    function paintCoating(){
+      const r=card.getBoundingClientRect();cv.width=Math.max(160,r.width);cv.height=Math.max(120,r.height);
+      ctx.fillStyle='#5b6478';ctx.fillRect(0,0,cv.width,cv.height);
+      ctx.strokeStyle='rgba(255,255,255,.10)';ctx.lineWidth=2;
+      for(let x=-cv.height;x<cv.width;x+=18){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+cv.height,cv.height);ctx.stroke();}
+      ctx.fillStyle='rgba(255,255,255,.85)';ctx.font='15px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText('🧴 涂抹涂层揭开奖励',cv.width/2,cv.height/2);
+    }
+    paintCoating();
+    function eraseRatio(){
+      try{const d=ctx.getImageData(0,0,cv.width,cv.height).data;let clear=0,total=0;for(let i=3;i<d.length;i+=4*6){total++;if(d[i]===0)clear++;}return total?clear/total:0;}catch(e){return 0;}
+    }
+    function eraser(e){
+      if(revealed)return;
+      const r=cv.getBoundingClientRect();const x=(e.clientX-r.left),y=(e.clientY-r.top);
+      ctx.globalCompositeOperation='destination-out';ctx.beginPath();ctx.arc(x,y,18,0,Math.PI*2);ctx.fill();
+      if(eraseRatio()>=.55)reveal();
+    }
+    cv.addEventListener('pointerdown',eraser);
+    cv.addEventListener('pointermove',function(e){if(e.buttons===1)eraser(e);});
+    revBtn.onclick=reveal;
+    function reveal(){
+      if(revealed)return;revealed=true;
+      card.classList.add('reveal');
+      const c=cv;if(c)c.remove();
+      hint.style.display='none';revBtn.style.display='none';close.style.display='';
+      speakZh('恭喜你获得'+label+'一个，'+needText);
+    }
+    close.onclick=()=>{box.remove();_eggOpen=false;render()};
+  }
 }
 function cardLogHTML(x,limit){
   let log=cardLogOf(x).slice().reverse();if(limit)log=log.slice(0,limit);
@@ -2275,7 +2338,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21ac · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；勋章与词汇评级仅荣誉不计分；阅读打卡、练习通过/满分不单独计分，阅读+打卡+练习当日捆绑全完成才 +80；积分明细按现行规则重算对齐；暗区页面提供切换账号、退出账号按钮与右上角主页小房子，退出即回暗区登录界面，小房子回主页登录界面；暗区与中招走格子已移除方向键，直接点击相邻格子移动、点击选项作答即可；暗区顶部版式恢复为上下排列，版本选项卡与做题面板不再横向挤叠；暗区地图信息栏为顶部横条，地图收窄居中、整体下移与顶部状态栏留出间距，格子不再被遮挡出格；答满目标后撤离点自动显现，点撤离点会提示先走到相邻格，走到相邻格即可撤离结算；进入暗区作战时自动隐藏全局导航，点作战面板外空白处呼出，点回作战面板（格子/选项/按钮）即自动收起；全局导航可按住拖动到页面任意位置，摆放位置本机记住；免扫地/免作业 400 分，免叫家长/免留校 600 分；排名仅学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号；过关门槛：对战与整库解锁 ≥80%，单人挑战 ≥85%，在整局规定时限内完成即可，不限 4 分钟；教师登录后可在单人挑战 / 本机对战 / 暗区本地体验碎片彩蛋，体验进度与碎片仅存本机、不上云；教师演示账号首关达标即拆开一次演示彩蛋领取演示碎片，学生仍按第 7、14、21… 关发放） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21ad · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；勋章与词汇评级仅荣誉不计分；阅读打卡、练习通过/满分不单独计分，阅读+打卡+练习当日捆绑全完成才 +80；积分明细按现行规则重算对齐；暗区页面提供切换账号、退出账号按钮与右上角主页小房子，退出即回暗区登录界面，小房子回主页登录界面；暗区与中招走格子已移除方向键，直接点击相邻格子移动、点击选项作答即可；暗区顶部版式恢复为上下排列，版本选项卡与做题面板不再横向挤叠；暗区地图信息栏为顶部横条，地图收窄居中、整体下移与顶部状态栏留出间距，格子不再被遮挡出格；答满目标后撤离点自动显现，点撤离点会提示先走到相邻格，走到相邻格即可撤离结算；进入暗区作战时自动隐藏全局导航，点作战面板外空白处呼出，点回作战面板（格子/选项/按钮）即自动收起；全局导航可按住拖动到页面任意位置，摆放位置本机记住；免扫地/免作业 400 分，免叫家长/免留校 600 分；排名仅学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号；过关门槛：对战与整库解锁 ≥80%，单人挑战 ≥85%，在整局规定时限内完成即可，不限 4 分钟；教师登录后可在单人挑战 / 本机对战 / 暗区本地体验碎片彩蛋，体验进度与碎片仅存本机、不上云；教师演示账号首关达标即拆开一次演示彩蛋领取演示碎片，学生仍按第 7、14、21… 关发放；过关彩蛋在作战区域中央出现，拿起锤子敲碎彩蛋盒，刮开卡片涂层后奖励放大并语音播报） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
