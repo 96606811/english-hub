@@ -338,6 +338,15 @@ details[open] summary{margin-bottom:10px}
 .dz-title{font-size:16px;font-weight:800;letter-spacing:.2px}
 .dz-sub{font-size:11px;color:#9fb3a2;margin-top:3px;line-height:1.6}
 .dz-pill{flex:0 0 auto;font-size:11px;background:rgba(127,216,74,.14);color:#9be36a;border:1px solid rgba(127,216,74,.32);padding:4px 10px;border-radius:999px;white-space:nowrap}
+.dz-acct-bar{flex:0 0 auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.dz-who{font-size:12px;font-weight:700;color:#fff5cf;text-align:right;line-height:1.3}
+.dz-who small{display:block;font-size:10px;color:#9fb3a2;font-weight:500}
+.dz-btn{display:inline-flex;align-items:center;gap:5px;border:1px solid #7fd84a;background:rgba(127,216,74,.1);color:#9be36a;font-weight:700;font-size:12px;padding:7px 11px;border-radius:9px;cursor:pointer;font-family:inherit;white-space:nowrap;transition:.15s}
+.dz-btn:active{transform:scale(.96)}
+.dz-btn:hover{background:rgba(127,216,74,.2)}
+.dz-home-btn{flex:none;width:36px;height:36px;border-radius:10px;border:1px solid #f0c674;background:rgba(255,255,255,.03);color:#f0c674;font-size:17px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:.15s}
+.dz-home-btn:active{transform:scale(.95)}
+.dz-home-btn:hover{background:rgba(240,198,116,.12)}
 .dz-shell{width:100%;height:70vh;min-height:460px;border-radius:16px;overflow:hidden;border:1px solid #1a2a1e;background:#070a09;box-shadow:var(--shadow)}
 .dz-frame{width:100%;height:100%;border:0;display:block;background:#070a09}
 .dz-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
@@ -2087,15 +2096,45 @@ const DZ_GAMES={
 };
 function dzCur(){return DZ_GAMES[window.__dzGame]?window.__dzGame:'campaign';}
 function viewDarkzone(){
-  const sid=(state.identity&&state.identity.sid)||'',cur=dzCur();
+  const sid=(state.identity&&state.identity.sid)||'',nm=(state.identity&&state.identity.name)||'',cur=dzCur();
   let tabs='<div class="dz-tabs">';
   for(const k in DZ_GAMES){const g=DZ_GAMES[k];tabs+='<button type="button" class="dz-tab'+(k===cur?' on':'')+'" data-dz="'+k+'">'+g.name+'<small>'+g.desc+'</small></button>';}
   tabs+='</div>';
+  let bar='<div class="dz-acct-bar">';
+  if(sid){
+    bar+='<div class="dz-who">👤 '+esc(nm||'')+'<small>学号 '+esc(sid)+'</small></div>';
+    bar+='<button class="dz-btn" data-dzact="switchAccount">🔄 切换账号</button>';
+    bar+='<button class="dz-btn" data-dzact="logoutAccount">🚪 退出账号</button>';
+  }else{
+    bar+='<div class="dz-who">未登录<small>暗区需先登录学生账号</small></div>';
+    bar+='<button class="dz-btn" data-dzact="loginAccount">🔑 登录账号</button>';
+  }
+  bar+='<button class="dz-home-btn" data-dzact="goHome" title="返回主页登录界面">🏠</button></div>';
   return '<div class="dz-hero"><div class="dz-hero-l"><div class="dz-title">🎮 词汇暗区突围版</div>'
     +'<div class="dz-sub">英语词汇撤离行动 · 与「词汇王者版」共用同一学号，积分与关卡进度云端实时互通</div></div>'
-    +'<div class="dz-pill">'+(sid?('学号 '+sid):'未登录学号')+'</div></div>'
+    +bar
     +tabs
     +'<div class="dz-shell"><iframe id="dzFrame" class="dz-frame" title="词汇暗区突围版" allow="autoplay; fullscreen"></iframe></div>';
+}
+function dzAct(a){
+  if(a==='loginAccount'){openIdentityModal();return}
+  if(a==='switchAccount'){openSwitchModal();return}
+  if(a==='logoutAccount'){
+    stopPkBattleAudio();
+    state.identity=null;
+    practiceState.articleId=null;practiceState.submitted=false;practiceState.user={};practiceState.result=null;
+    save();
+    activeTab='darkzone';render();window.scrollTo(0,0);
+    mountDarkzone();
+    toast('已退出账号，请到暗区登录界面重新登录');
+    if(typeof openIdentityModal==='function')openIdentityModal();
+    return;
+  }
+  if(a==='goHome'){
+    stopPkBattleAudio();
+    activeTab='course';render();window.scrollTo(0,0);
+    if(!state.identity&&!staffAuthed()){showLoginPage('auto')}else{hideLoginPage()}
+  }
 }
 function dzFit(){
   const f=document.getElementById('dzFrame');if(!f||!f.parentNode)return;
@@ -2141,6 +2180,8 @@ function announceDarkzone(){
   setTimeout(function(){speakZh(line,{male:true,rate:1.18,pitch:0.82,volume:1});},300);
 }
 document.addEventListener('click',function(e){
+  const act=e.target&&e.target.closest?e.target.closest('[data-dzact]'):null;
+  if(act&&act.dataset.dzact){dzAct(act.dataset.dzact);return}
   const b=e.target&&e.target.closest?e.target.closest('.dz-tab'):null;if(!b||!b.dataset.dz||!DZ_GAMES[b.dataset.dz])return;
   window.__dzGame=b.dataset.dz;
   document.querySelectorAll('.dz-tab').forEach(function(x){x.classList.toggle('on',x===b);});
@@ -2212,7 +2253,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21r · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；勋章与词汇评级仅荣誉不计分；阅读打卡、练习通过/满分不单独计分，阅读+打卡+练习当日捆绑全完成才 +80；积分明细按现行规则重算对齐；免扫地/免作业 400 分，免叫家长/免留校 600 分；排名仅学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号；过关门槛：对战与整库解锁 ≥80%，单人挑战 ≥85%，在整局规定时限内完成即可，不限 4 分钟；教师登录后可在单人挑战 / 本机对战 / 暗区本地体验碎片彩蛋，体验进度与碎片仅存本机、不上云） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21s · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；勋章与词汇评级仅荣誉不计分；阅读打卡、练习通过/满分不单独计分，阅读+打卡+练习当日捆绑全完成才 +80；积分明细按现行规则重算对齐；暗区页面提供切换账号、退出账号按钮与右上角主页小房子，退出即回暗区登录界面，小房子回主页登录界面；免扫地/免作业 400 分，免叫家长/免留校 600 分；排名仅学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号；过关门槛：对战与整库解锁 ≥80%，单人挑战 ≥85%，在整局规定时限内完成即可，不限 4 分钟；教师登录后可在单人挑战 / 本机对战 / 暗区本地体验碎片彩蛋，体验进度与碎片仅存本机、不上云） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
