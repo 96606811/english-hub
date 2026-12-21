@@ -71,6 +71,8 @@ main{flex:1;padding:18px 16px calc(96px + env(safe-area-inset-bottom,0px))}
 .tabbar button{flex:1;border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 0;font-size:11px;cursor:pointer;border-radius:10px;transition:.18s}
 .tabbar button .ic{font-size:19px;line-height:1}
 .tabbar button.active{color:var(--primary);font-weight:700;background:var(--soft)}
+.tabbar.nav-drag{position:fixed!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;margin:0;z-index:40;user-select:none;touch-action:none;cursor:grab;border-radius:12px;box-shadow:0 6px 22px rgba(0,0,0,.28)}
+.tabbar.nav-drag.dragging{cursor:grabbing;opacity:.9}
 @media(min-width:768px){
   .app{padding-bottom:0}
   .tabbar{position:sticky;top:66px;bottom:auto;max-width:860px;margin:0 auto;border-top:0;border-bottom:1px solid var(--line);padding:6px 16px}
@@ -1103,7 +1105,7 @@ const SUMMARY=[
 /* ======================= 状态管理 ======================= */
 const KEY='engHub_v1';
 const DATA_FIELDS=['points','totalEarned','totalSeconds','vocabSeconds','practiceSeconds','daily','badges','redeemed','cardLog','streak','longestStreak','lastCheckDate','totalCheckins','totalCorrect','totalQuestions','practiceByType','readArticles','perfect','createdAt','vocab','practiceRewarded','heroAcct','org','lastLogin','lastLoginBy','wrongBook','shards','shardDropped','shardLog'];
-function defState(){return{wrongBook:[],points:0,totalEarned:0,totalSeconds:0,vocabSeconds:0,practiceSeconds:0,daily:{},badges:[],redeemed:[],streak:0,longestStreak:0,lastCheckDate:null,totalCheckins:0,totalCorrect:0,totalQuestions:0,practiceByType:{grammar:0,cloze:0,reading:0},readArticles:[],perfect:false,createdAt:new Date().toISOString(),identity:null,roster:{},practiceRewarded:{},heroAcct:null,cardLog:[],org:{},lastLogin:null,lastLoginBy:'',teacherPin:'1234',shards:{common:0,rare:0},shardDropped:{},shardLog:[],vocab:{basic:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false,attempts:{},passes:{}},adv:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false,attempts:{},passes:{}}}}}
+function defState(){return{wrongBook:[],points:0,totalEarned:0,totalSeconds:0,vocabSeconds:0,practiceSeconds:0,daily:{},badges:[],redeemed:[],streak:0,longestStreak:0,lastCheckDate:null,totalCheckins:0,totalCorrect:0,totalQuestions:0,practiceByType:{grammar:0,cloze:0,reading:0},readArticles:[],perfect:false,createdAt:new Date().toISOString(),identity:null,roster:{},practiceRewarded:{},heroAcct:null,cardLog:[],org:{},lastLogin:null,lastLoginBy:'',teacherPin:'1234',shards:{common:0,rare:0},shardDropped:{},shardLog:[],navPos:null,vocab:{basic:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false,attempts:{},passes:{}},adv:{best:{},merit:0,medals:{S:0,A:0,B:0,C:0},hit:0,miss:0,mistakes:{},finale:false,attempts:{},passes:{}}}}}
 function vocabAgg(sv){ // 词汇四版本聚合（基础/进阶/课本/高阶，兼容旧扁平结构）
   const b=(sv&&sv.basic)||sv||{},a=(sv&&sv.adv)||{},k=(sv&&sv.book)||{},h=(sv&&sv.high)||{};
   const best=Object.assign({},b.best||{},a.best||{},k.best||{},h.best||{});
@@ -2153,11 +2155,16 @@ function dzFeedSid(f,sid,allow){
   try{const d=f.contentDocument;if(d){['soldierSid','p1sid','soloSid','netSid','wbSid'].forEach(function(id){const el=d.getElementById(id);if(el&&!el.value)el.value=sid;});}}catch(_){}
   try{if(f.contentWindow)f.contentWindow.postMessage({type:'dz-set-sid',sid:sid},'*');}catch(_){}
 }
+function injectPanelHook(f){
+  try{const d=f.contentDocument;if(!d||d.__dzHook)return;d.__dzHook=true;
+    d.addEventListener('click',function(){try{f.contentWindow.postMessage({type:'dz-panel-click'},'*');}catch(_){}});
+  }catch(_){}
+}
 function mountDarkzone(){
   const f=document.getElementById('dzFrame');if(!f)return;
   const sid=playSid(),g=DZ_GAMES[dzCur()];
   if(!window.__dzResizeBound){window.__dzResizeBound=true;window.addEventListener('resize',dzFit,{passive:true});}
-  f.onload=function(){dzFeedSid(f,sid,g.sync);try{const d=f.contentDocument;if(d){d.addEventListener('click',function(){try{f.contentWindow.postMessage({type:'dz-panel-click'},'*');}catch(_){}});}}catch(_){}};
+  f.onload=function(){dzFeedSid(f,sid,g.sync);injectPanelHook(f);};
   const b64=window[g.b64];
   if(typeof b64==='string'&&b64.length>100){
     try{const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);f.srcdoc=new TextDecoder('utf-8').decode(u);}catch(_){}
@@ -2166,6 +2173,8 @@ function mountDarkzone(){
     f.src=g.file+(sid&&g.sync?('?sid='+encodeURIComponent(sid)):'');
   }
   setTimeout(dzFit,30);
+  setTimeout(()=>injectPanelHook(f),150);
+  setTimeout(()=>injectPanelHook(f),400);
 }
 /* 暗区入场：播报台词（男声、节奏紧迫），并附带一段入场号角音效 */
 function announceDarkzone(){
@@ -2257,7 +2266,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21y · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；勋章与词汇评级仅荣誉不计分；阅读打卡、练习通过/满分不单独计分，阅读+打卡+练习当日捆绑全完成才 +80；积分明细按现行规则重算对齐；暗区页面提供切换账号、退出账号按钮与右上角主页小房子，退出即回暗区登录界面，小房子回主页登录界面；暗区与中招走格子已移除方向键，直接点击相邻格子移动、点击选项作答即可；暗区顶部版式恢复为上下排列，版本选项卡与做题面板不再横向挤叠；暗区地图信息栏为顶部横条，地图收窄居中、整体下移与顶部状态栏留出间距，格子不再被遮挡出格；进入暗区作战时自动隐藏全局顶部/底部导航，点击作战面板外的空白处可呼出导航，点回作战面板自动收起，不再遮挡；免扫地/免作业 400 分，免叫家长/免留校 600 分；排名仅学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号；过关门槛：对战与整库解锁 ≥80%，单人挑战 ≥85%，在整局规定时限内完成即可，不限 4 分钟；教师登录后可在单人挑战 / 本机对战 / 暗区本地体验碎片彩蛋，体验进度与碎片仅存本机、不上云） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21z · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；勋章与词汇评级仅荣誉不计分；阅读打卡、练习通过/满分不单独计分，阅读+打卡+练习当日捆绑全完成才 +80；积分明细按现行规则重算对齐；暗区页面提供切换账号、退出账号按钮与右上角主页小房子，退出即回暗区登录界面，小房子回主页登录界面；暗区与中招走格子已移除方向键，直接点击相邻格子移动、点击选项作答即可；暗区顶部版式恢复为上下排列，版本选项卡与做题面板不再横向挤叠；暗区地图信息栏为顶部横条，地图收窄居中、整体下移与顶部状态栏留出间距，格子不再被遮挡出格；进入暗区作战时自动隐藏全局导航，点作战面板外空白处呼出，点回作战面板自动收起；全局导航可按住拖动到页面任意位置，摆放位置本机记住；免扫地/免作业 400 分，免叫家长/免留校 600 分；排名仅学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号；过关门槛：对战与整库解锁 ≥80%，单人挑战 ≥85%，在整局规定时限内完成即可，不限 4 分钟；教师登录后可在单人挑战 / 本机对战 / 暗区本地体验碎片彩蛋，体验进度与碎片仅存本机、不上云） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
@@ -4541,6 +4550,32 @@ function doCheckin(id){
 
 /* ======================= 事件绑定 ======================= */
 $('#tabbar').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;const _prev=activeTab;activeTab=b.dataset.tab;render();window.scrollTo(0,0);if(_prev==='darkzone'&&activeTab!=='darkzone'&&state.identity&&state.identity.sid){try{cloudPullMe(state.identity.sid,true)}catch(_){}}});
+/* 全局导航可拖拽摆放，位置持久化到本机 */
+function initNavDrag(){
+  const t=document.getElementById('tabbar');if(!t)return;
+  if(state.navPos&&typeof state.navPos.x==='number'){t.classList.add('nav-drag');t.style.left=state.navPos.x+'px';t.style.top=state.navPos.y+'px';t.style.right='auto';t.style.bottom='auto';}
+  let sx=0,sy=0,ox=0,oy=0,armed=false,drag=false;
+  t.addEventListener('pointerdown',function(e){
+    if(e.target.closest('button'))return;
+    armed=true;drag=false;sx=e.clientX;sy=e.clientY;const r=t.getBoundingClientRect();ox=r.left;oy=r.top;
+    try{t.setPointerCapture(e.pointerId);}catch(_){}
+  });
+  t.addEventListener('pointermove',function(e){
+    if(!armed)return;
+    if(!drag&&Math.abs(e.clientX-sx)<4&&Math.abs(e.clientY-sy)<4)return;
+    drag=true;t.classList.add('nav-drag','dragging');
+    let x=ox+(e.clientX-sx),y=oy+(e.clientY-sy);
+    x=Math.max(0,Math.min(x,window.innerWidth-t.offsetWidth));
+    y=Math.max(0,Math.min(y,window.innerHeight-t.offsetHeight));
+    t.style.left=x+'px';t.style.top=y+'px';t.style.right='auto';t.style.bottom='auto';
+  });
+  const up=function(){
+    if(armed&&drag){state.navPos={x:parseFloat(t.style.left),y:parseFloat(t.style.top)};save();}
+    armed=false;drag=false;t.classList.remove('dragging');
+  };
+  t.addEventListener('pointerup',up);t.addEventListener('pointercancel',up);
+}
+initNavDrag();
 /* 词典悬浮提示：悬停内置词库收录的单词，显示词性与释义 */
 document.addEventListener('mouseover',function(e){
   const el=e.target.closest&&e.target.closest('.dict-w');
