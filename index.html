@@ -815,7 +815,15 @@ function shardCardRarity(cardId){
 }
 function shardOwnedCards(cardId){return cardLogOf(state).filter(e=>e&&e.type==='shard'&&e.card===cardId).length}
 function shardMaybeDrop(levelKey,ordinal,sid){
-  if(!levelKey||!(ordinal>0)||ordinal%7!==0)return false;
+  if(!levelKey||!(ordinal>0))return false;
+  const isTeacherDemo=sid===TEACHER_DEMO_SID;
+  if(isTeacherDemo){
+    /* 教师演示账号：首关达标即发一次演示碎片，便于验收体验，之后不再重复弹 */
+    if(state.shardDropped['__teacher_demo__'])return false;
+    levelKey='__teacher_demo__';
+  }else{
+    if(ordinal%7!==0)return false;
+  }
   if(state.shardDropped[levelKey])return false;
   state.shardDropped[levelKey]=1;
   const rare=Math.random()<SHARD_RARE_RATE;
@@ -2267,7 +2275,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21ab · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；勋章与词汇评级仅荣誉不计分；阅读打卡、练习通过/满分不单独计分，阅读+打卡+练习当日捆绑全完成才 +80；积分明细按现行规则重算对齐；暗区页面提供切换账号、退出账号按钮与右上角主页小房子，退出即回暗区登录界面，小房子回主页登录界面；暗区与中招走格子已移除方向键，直接点击相邻格子移动、点击选项作答即可；暗区顶部版式恢复为上下排列，版本选项卡与做题面板不再横向挤叠；暗区地图信息栏为顶部横条，地图收窄居中、整体下移与顶部状态栏留出间距，格子不再被遮挡出格；答满目标后撤离点自动显现，点撤离点会提示先走到相邻格，走到相邻格即可撤离结算；进入暗区作战时自动隐藏全局导航，点作战面板外空白处呼出，点回作战面板（格子/选项/按钮）即自动收起；全局导航可按住拖动到页面任意位置，摆放位置本机记住；免扫地/免作业 400 分，免叫家长/免留校 600 分；排名仅学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号；过关门槛：对战与整库解锁 ≥80%，单人挑战 ≥85%，在整局规定时限内完成即可，不限 4 分钟；教师登录后可在单人挑战 / 本机对战 / 暗区本地体验碎片彩蛋，体验进度与碎片仅存本机、不上云） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21ac · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；勋章与词汇评级仅荣誉不计分；阅读打卡、练习通过/满分不单独计分，阅读+打卡+练习当日捆绑全完成才 +80；积分明细按现行规则重算对齐；暗区页面提供切换账号、退出账号按钮与右上角主页小房子，退出即回暗区登录界面，小房子回主页登录界面；暗区与中招走格子已移除方向键，直接点击相邻格子移动、点击选项作答即可；暗区顶部版式恢复为上下排列，版本选项卡与做题面板不再横向挤叠；暗区地图信息栏为顶部横条，地图收窄居中、整体下移与顶部状态栏留出间距，格子不再被遮挡出格；答满目标后撤离点自动显现，点撤离点会提示先走到相邻格，走到相邻格即可撤离结算；进入暗区作战时自动隐藏全局导航，点作战面板外空白处呼出，点回作战面板（格子/选项/按钮）即自动收起；全局导航可按住拖动到页面任意位置，摆放位置本机记住；免扫地/免作业 400 分，免叫家长/免留校 600 分；排名仅学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号；过关门槛：对战与整库解锁 ≥80%，单人挑战 ≥85%，在整局规定时限内完成即可，不限 4 分钟；教师登录后可在单人挑战 / 本机对战 / 暗区本地体验碎片彩蛋，体验进度与碎片仅存本机、不上云；教师演示账号首关达标即拆开一次演示彩蛋领取演示碎片，学生仍按第 7、14、21… 关发放） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
@@ -2837,7 +2845,7 @@ function viewPoints(){
     +'<div class="shard-chip"><span class="ic">🧱</span><div><div class="nm">普通碎片</div><div class="ct">'+sc.common+'</div></div></div>'
     +'<div class="shard-chip rare"><span class="ic">💎</span><div><div class="nm">稀有碎片</div><div class="ct">'+sc.rare+'</div></div></div>'
     +'</div>'
-    +'<div class="hint" style="margin-bottom:6px">每通过第 7、14、21… 关可拆开过关彩蛋，随机获得碎片；攒够后可合成减免卡。</div>'
+    +'<div class="hint" style="margin-bottom:6px">'+(staffAuthed()?'教师演示：首关达标即可拆开过关彩蛋，领取一次演示碎片（仅存本机，不上云）。':'每通过第 7、14、21… 关可拆开过关彩蛋，随机获得碎片；攒够后可合成减免卡。')+'</div>'
     +shardShopRow('nohw','📝','免作业卡','3 普通')
     +shardShopRow('nosweep','🧹','免扫地卡','3 普通')
     +shardShopRow('noparent','☎️','免叫家长卡','5 稀有')
