@@ -711,6 +711,7 @@ function cardEventCost(e){
   return 0;
 }
 function vocabBonusTotal(x){x=x||state;return Math.round(+(((x.vocab||{}).rw||{}).p)||0)}
+function bundleDaysOf(x){x=x||state;const daily=x.daily||{};let n=0;Object.keys(daily).forEach(function(k){const d=daily[k];if(d&&d.bonus&&(d.checked||[]).length>0)n++});return n}
 function cardLogOf(x){x=x||state;return Array.isArray(x.cardLog)?x.cardLog:[]}
 function cardEventId(){return 'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,9)}
 function cardAppend(x,e){if(!x.cardLog)x.cardLog=[];if(!x.cardLog.some(function(a){return a.id===e.id}))x.cardLog.push(e)}
@@ -2211,7 +2212,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21q · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；勋章仅荣誉不计分；阅读打卡、练习通过/满分不单独计分，阅读+打卡+练习当日捆绑全完成才 +80；免扫地/免作业 400 分，免叫家长/免留校 600 分；排名仅学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号；过关门槛：对战与整库解锁 ≥80%，单人挑战 ≥85%，在整局规定时限内完成即可，不限 4 分钟；教师登录后可在单人挑战 / 本机对战 / 暗区本地体验碎片彩蛋，体验进度与碎片仅存本机、不上云） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-21r · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；勋章与词汇评级仅荣誉不计分；阅读打卡、练习通过/满分不单独计分，阅读+打卡+练习当日捆绑全完成才 +80；积分明细按现行规则重算对齐；免扫地/免作业 400 分，免叫家长/免留校 600 分；排名仅学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号；过关门槛：对战与整库解锁 ≥80%，单人挑战 ≥85%，在整局规定时限内完成即可，不限 4 分钟；教师登录后可在单人挑战 / 本机对战 / 暗区本地体验碎片彩蛋，体验进度与碎片仅存本机、不上云） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
@@ -2733,11 +2734,11 @@ function myRewardHTML(){
     if(vd&&vd.HEROES)heroAll=vd.HEROES.length;
   }catch(e){}
   /* 积分构成（与教师端口径一致） */
-  /* 新口径：阅读打卡、练习通过/满分不再单独计分；阅读+打卡+练习当日捆绑全完成才 +80/天 */
-  const ck=days.filter(function(k){return (state.daily[k]||{}).bonus}).length*50;
+  /* 新口径：阅读打卡、练习通过/满分不再单独计分；阅读+打卡+练习当日捆绑全完成才 +80/天；词汇评级仅荣誉不计分 */
+  const bp=pointsBreakdown(state);
+  const ck=bp.bonus;
   const pr=0;
-  const VP={S:15,A:10,B:8};
-  const vg=Object.keys(va.best||{}).reduce(function(n,k){return n+(VP[va.best[k]]||0)},0);
+  const vg=0;
   const bd=badges.reduce(function(n,id){const b=BADGES.filter(function(x){return x.id===id})[0];return n+(b?b.p:0)},0);
   const rd=red.reduce(function(n,id){const r=REWARDS.filter(function(x){return x.id===id&&!x.card})[0];return n+(r?r.cost:0)},0)+cardSpend(state);
   let h='<div class="card"><div class="section-title">🎁 我的奖励与荣誉 <span class="tag">实时</span></div>';
@@ -2752,8 +2753,8 @@ function myRewardHTML(){
   h+='<table class="sum-table"><tr><th>积分来源</th><th>获得</th></tr>'
     +'<tr><td>🤝 捆绑全完成（阅读+打卡+练习）</td><td>+'+ck+'</td></tr>'
     +'<tr><td>📖 阅读打卡 / ✍️ 练习通过</td><td>0（不单独计分）</td></tr>'
-    +'<tr><td>🎯 词汇评级（S+15 / A+10 / B+8）</td><td>+'+vg+'</td></tr>'
-    +'<tr><td>🕹 过关 / 周月 / 整库奖励</td><td>+'+(vocabBonusTotal(state)||0)+'</td></tr>'
+    +'<tr><td>🎯 词汇评级（S/A/B）</td><td>荣誉展示，不计分</td></tr>'
+    +'<tr><td>🕹 过关 / 周月 / 整库奖励</td><td>+'+(bp.vocabBonus||0)+'</td></tr>'
     +'<tr><td>🏅 勋章（仅荣誉，不计分）</td><td>0</td></tr>'
     +'<tr><td>🧾 兑换扣除</td><td style="color:var(--accent)">-'+(rd||0)+'</td></tr>'
     +'<tr><td><b>当前可用</b></td><td><b>'+myPtsFmt(state.points)+'⭐</b></td></tr></table>';
@@ -2797,18 +2798,17 @@ function viewPoints(){
     h+='<div class="row" style="gap:8px;margin:8px 0 10px"><button class="btn primary sm" data-sectrank="school" style="flex:1">📚 词汇风云榜</button><button class="btn ghost sm" data-rank="school" style="flex:1">🏆 学校积分榜</button></div>';
     h+=classBarHTML();
     h+=rankSectionHTML();
-    const VP={S:15,A:10,B:8};
     const rows=visibleRoster().map(x=>{
-      const days=Object.keys(x.daily||{});
-      const bo=days.filter(k=>x.daily[k].bonus).length*50;
+      const bp=pointsBreakdown(x);
+      const bo=bp.bonus;
       const pr=0;
-      const vg=Object.values(vocabAgg(x.vocab).best||{}).reduce((n,r)=>n+(VP[r]||0),0);
-      const rd=(x.redeemed||[]).reduce((n,rid)=>{const r=REWARDS.find(y=>y.id===rid&&!y.card);return n+(r?r.cost:0)},0)+cardSpend(x);
+      const vg=bp.vocabBonus;
+      const rd=bp.spent;
       return{nm:x.identity.name||'未命名',sid:x.identity.sid||'',cls:classLabelOf(x.identity.sid||''),p:x.points||0,ck:bo,pr:pr,vg:vg,rd:rd};
     }).sort((a,b)=>b.p-a.p);
     const tot=rows.reduce((a,r)=>({p:a.p+r.p,ck:a.ck+r.ck,pr:a.pr+r.pr,vg:a.vg+r.vg,rd:a.rd+r.rd}),{p:0,ck:0,pr:0,vg:0,rd:0});
-    h+='<div class="card"><div class="section-title">📊 班级积分总览 <span class="tag">'+rows.length+' 名学生 · '+esc(adminAuthed?'全部班级':(classFilter==='all'?'全部可见班级':(classFilter==='none'?'未分班':className(classFilter))))+'</span></div><div class="hint" style="margin-bottom:8px">积分项目：阅读打卡、练习通过/满分均<b>不单独计分</b>；阅读+打卡+练习当日捆绑全完成 <b>+80</b> · 词汇通关（S+15 / A+10 / B+8）· 兑换扣除；勋章仅作荣誉，不计入积分。点击学生行查看详情。</div>';
-    h+='<table class="sum-table"><tr><th>学生</th><th>班级</th><th>当前积分</th><th>捆绑</th><th>练习</th><th>词汇</th><th>兑换</th></tr>';
+    h+='<div class="card"><div class="section-title">📊 班级积分总览 <span class="tag">'+rows.length+' 名学生 · '+esc(adminAuthed?'全部班级':(classFilter==='all'?'全部可见班级':(classFilter==='none'?'未分班':className(classFilter))))+'</span></div><div class="hint" style="margin-bottom:8px">积分项目：阅读打卡、练习通过/满分均<b>不单独计分</b>；阅读+打卡+练习当日捆绑全完成 <b>+80</b> · 词汇过关/周月/整库奖励 · 兑换扣除；勋章与词汇评级仅作荣誉，不计入积分。点击学生行查看详情。</div>';
+    h+='<table class="sum-table"><tr><th>学生</th><th>班级</th><th>当前积分</th><th>捆绑</th><th>练习</th><th>词汇奖励</th><th>兑换</th></tr>';
     rows.forEach(r=>{
       h+='<tr class="stu-row" data-student="'+esc(r.sid)+'" style="cursor:pointer"><td><b>'+esc(r.nm)+'</b> <span class="muted" style="font-size:11px">'+esc(r.sid)+'</span></td><td style="font-size:11px">'+esc(r.cls)+'</td><td><b>'+r.p+'</b>⭐</td><td>+'+r.ck+'</td><td>+'+r.pr+'</td><td>+'+r.vg+'</td><td style="color:var(--accent)">'+(r.rd?'-'+r.rd:'0')+'</td></tr>';
     });
@@ -4057,17 +4057,18 @@ function openOrgImport(){
 /* 积分项目汇总：把学生积分拆成打卡 / 全完成 / 练习 / 词汇 / 勋章 / 兑换，用于教师查看任一学生 */
 function pointsBreakdown(s){
   s=s||{};
-  const VP={S:15,A:10,B:8};
   const days=Object.keys(s.daily||{});
   let ckDays=0,bonusDays=0;
-  days.forEach(k=>{const d=s.daily[k]||{};ckDays+=((d.checked||[]).length)||0;if(d.bonus)bonusDays++});
+  days.forEach(k=>{const d=s.daily[k]||{};ckDays+=((d.checked||[]).length)||0;if(d.bonus&&(d.checked||[]).length>0)bonusDays++});
   const checkin=0,bonus=bonusDays*80;
   const practice=0;
-  const vocab=Object.values(vocabAgg(s.vocab).best||{}).reduce((n,r)=>n+(VP[r]||0),0);
-  const badges=badgePointSum(s);
+  const vocab=0; /* 词汇评级 S/A/B 仅荣誉展示，不计分 */
+  const vocabBonus=vocabBonusTotal(s);
   const spent=(s.redeemed||[]).reduce((n,id)=>{const r=REWARDS.find(x=>x.id===id&&!x.card);return n+(r?r.cost:0)},0)+cardSpend(s);
-  return {ckDays:ckDays,bonusDays:bonusDays,checkin:checkin,bonus:bonus, practice:practice,vocab:vocab,vocabBonus:vocabBonusTotal(s),badges:badges,
-    spent:spent,spentN:(s.redeemed||[]).filter(id=>!REWARDS.find(x=>x.id===id&&x.card)).length+cardLogOf(s).filter(e=>e.type==='buy').length,vocabBonus:vocabBonusTotal(s),earned:checkin+bonus+practice+vocab+vocabBonusTotal(s),cur:s.points||0,totalEarned:s.totalEarned||0};
+  const spentN=(s.redeemed||[]).filter(id=>!REWARDS.find(x=>x.id===id&&x.card)).length+cardLogOf(s).filter(e=>e.type==='buy').length;
+  const earned=checkin+bonus+practice+vocabBonus;
+  return {ckDays:ckDays,bonusDays:bonusDays,checkin:checkin,bonus:bonus, practice:practice,vocab:vocab,vocabBonus:vocabBonus,badges:badgePointSum(s),
+    spent:spent,spentN:spentN,earned:earned,cur:s.points||0,totalEarned:s.totalEarned||0};
 }
 function openStudentDetail(sid){
   const s=state.roster[sid];if(!s)return;
@@ -4093,8 +4094,8 @@ function openStudentDetail(sid){
     +'<tr><td>📖 阅读打卡</td><td>共 '+bp.ckDays+' 篇 · 不单独计分</td><td>+0</td></tr>'
     +'<tr><td>🎯 捆绑全完成</td><td>阅读打卡 + 练习全部过关，'+bp.bonusDays+' 天 × 80</td><td>+'+bp.bonus+'</td></tr>'
     +'<tr><td>📝 练习通过 / 满分</td><td>不单独计分</td><td>+0</td></tr>'
-    +'<tr><td>🕹 词汇评级</td><td>S+15 / A+10 / B+8</td><td>+'+bp.vocab+'</td></tr>'
-    +'<tr><td>🎯 过关 / 周月 / 整库奖励</td><td>过一关+20、周奖励、整库奖励</td><td>+'+bp.vocabBonus+'</td></tr>'
+    +'<tr><td>🎯 词汇评级（S/A/B）</td><td>荣誉展示，不计分</td><td>+0</td></tr>'
+    +'<tr><td>🕹 过关 / 周月 / 整库奖励</td><td>过一关+20、周奖励、整库奖励</td><td>+'+bp.vocabBonus+'</td></tr>'
     +'<tr><td>🏅 勋章</td><td>仅荣誉，不计入积分</td><td>0</td></tr>'
     +'<tr><td style="color:var(--accent)">🎁 兑换扣除</td><td>已兑换 '+bp.spentN+' 项</td><td style="color:var(--accent)">-'+bp.spent+'</td></tr>'
     +'<tr><td><b>合计</b></td><td>捆绑 + 词汇全部奖励 − 兑换（阅读打卡、练习不单独计分；勋章不计分）</td><td><b>'+calc+'</b></td></tr></table>'
