@@ -1561,6 +1561,19 @@ function mergeProgress(local,cloud){
       Object.keys(cv||{}).forEach(function(x){m[x]=Math.max(+m[x]||0,+cv[x]||0)});
       o[k]=m;return;
     }
+    if(k==='shards'){
+      const lsh=lv||{},csh=cv||{};
+      o[k]={common:Math.max(0,Math.floor(numMax(lsh.common,csh.common))),rare:Math.max(0,Math.floor(numMax(lsh.rare,csh.rare)))};return;
+    }
+    if(k==='shardDropped'){
+      const m=Object.assign({},lv||{});
+      Object.keys(cv||{}).forEach(function(x){m[x]=1});
+      o[k]=m;return;
+    }
+    if(k==='shardLog'){
+      const m={};[].concat(Array.isArray(lv)?lv:[],Array.isArray(cv)?cv:[]).forEach(function(x){if(x&&x.id)m[x.id]=x});
+      o[k]=Object.keys(m).map(function(id){return m[id]}).sort(function(a,b){return String(a.at).localeCompare(String(b.at))});return;
+    }
     if(MERGE_UNION.indexOf(k)>=0){
       const arr=[].concat(Array.isArray(lv)?lv:[],Array.isArray(cv)?cv:[]);
       o[k]=arr.filter(function(x,i){return arr.indexOf(x)===i});
