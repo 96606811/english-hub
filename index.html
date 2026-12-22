@@ -1674,8 +1674,8 @@ function normalizeSid(sid){
   if(/^2[0-46-9]\d{2}$/.test(sd))return '25'+sd;
   return sd;
 }
-/* 合法学号：25 级六位（252101），或旧式 21 / 22 开头四位、六位（2101 / 210101） */
-function validStudentSid(sid){const sd=normalizeSid(String(sid||'').trim());return /^2[5-9]\d{4}$/.test(sd)||/^2[12]\d{4}$/.test(sd)}
+/* 合法学号：必须正好 6 位数字，21 / 22 / 25～29 开头（如 252101）；拒绝两位、四位及含字母汉字的残缺号 */
+function validStudentSid(sid){const sd=String(sid||'').trim();return /^2[125-9]\d{4}$/.test(sd)}
 /* 真实姓名：仅允许汉字，可含一个间隔号「·」（少数民族姓名）；去掉间隔号后汉字 2–6 个，拒绝数字/英文/空格/其他符号 */
 function validRealName(raw){
   const n=String(raw||'').trim();
@@ -2369,7 +2369,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-22aj · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；证书/头像框/主题/优惠券按累计获得积分达标自动点亮、不扣积分、无需手动兑换；登录姓名须为汉字真实姓名；班级按学号自动分配、无需教师手动分班；教师可文件导入或粘贴名单批量增添学生、勾选后批量删除；积分明细按班级一人一行列出捆绑打卡、词汇过关奖励、减免卡扣款、累计获得与当前汇总积分；载入时按记录推算值校准主账余额与累计获得、消除历史偏差，此后新增积分仍按现行规则加减；勋章与词汇评级仅荣誉不计分；阅读打卡、练习通过/满分不单独计分，阅读+打卡+练习当日捆绑全完成才 +80；积分明细按现行规则重算对齐；过关奖励同步计入主积分账，修复主账与过关奖励明细账脱节导致的过关积分为 0；暗区页面提供切换账号、退出账号按钮与右上角主页小房子，退出即回暗区登录界面，小房子回主页登录界面；暗区与中招走格子已移除方向键，直接点击相邻格子移动、点击选项作答即可；暗区顶部版式恢复为上下排列，版本选项卡与做题面板不再横向挤叠；暗区地图信息栏为顶部横条，地图收窄居中、整体下移与顶部状态栏留出间距，格子不再被遮挡出格；答满目标后撤离点自动显现，点撤离点会提示先走到相邻格，走到相邻格即可撤离结算；进入暗区作战时自动隐藏全局导航，点作战面板外空白处呼出，点回作战面板（格子/选项/按钮）即自动收起；全局导航可按住拖动到页面任意位置，摆放位置本机记住；免扫地/免作业 400 分，免叫家长/免留校 600 分；排名仅学校；已移除「学校与地区」卡片的区域积分榜标签；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号；班级称号按当前积分档位评定（≥400 班级学神、≥250 班级学霸、≥150 班级达人、≥60 班级能手、其余勤学学子），纯荣誉不扣积分；过关门槛：对战与整库解锁 ≥80%，单人挑战 ≥85%，在整局规定时限内完成即可，不限 4 分钟；教师登录后可在单人挑战 / 本机对战 / 暗区本地体验碎片彩蛋，体验进度与碎片仅存本机、不上云；教师演示账号首关达标即拆开一次演示彩蛋领取演示碎片，学生仍按第 7、14、21… 关发放；过关彩蛋在作战区域中央出现，拿起锤子敲碎彩蛋盒，刮开卡片涂层后奖励放大并语音播报） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-22ak · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；证书/头像框/主题/优惠券按累计获得积分达标自动点亮、不扣积分、无需手动兑换；登录姓名须为汉字真实姓名；学号必须为 6 位数规范号（如 252101），拒绝两位/四位及含字母汉字的残缺号；班级按学号自动分配、无需教师手动分班；教师可文件导入或粘贴名单批量增添学生、勾选后批量删除；积分明细按班级一人一行列出捆绑打卡、词汇过关奖励、减免卡扣款、累计获得与当前汇总积分；载入时按记录推算值校准主账余额与累计获得、消除历史偏差，此后新增积分仍按现行规则加减；勋章与词汇评级仅荣誉不计分；阅读打卡、练习通过/满分不单独计分，阅读+打卡+练习当日捆绑全完成才 +80；积分明细按现行规则重算对齐；过关奖励同步计入主积分账，修复主账与过关奖励明细账脱节导致的过关积分为 0；暗区页面提供切换账号、退出账号按钮与右上角主页小房子，退出即回暗区登录界面，小房子回主页登录界面；暗区与中招走格子已移除方向键，直接点击相邻格子移动、点击选项作答即可；暗区顶部版式恢复为上下排列，版本选项卡与做题面板不再横向挤叠；暗区地图信息栏为顶部横条，地图收窄居中、整体下移与顶部状态栏留出间距，格子不再被遮挡出格；答满目标后撤离点自动显现，点撤离点会提示先走到相邻格，走到相邻格即可撤离结算；进入暗区作战时自动隐藏全局导航，点作战面板外空白处呼出，点回作战面板（格子/选项/按钮）即自动收起；全局导航可按住拖动到页面任意位置，摆放位置本机记住；免扫地/免作业 400 分，免叫家长/免留校 600 分；排名仅学校；已移除「学校与地区」卡片的区域积分榜标签；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号；班级称号按当前积分档位评定（≥400 班级学神、≥250 班级学霸、≥150 班级达人、≥60 班级能手、其余勤学学子），纯荣誉不扣积分；过关门槛：对战与整库解锁 ≥80%，单人挑战 ≥85%，在整局规定时限内完成即可，不限 4 分钟；教师登录后可在单人挑战 / 本机对战 / 暗区本地体验碎片彩蛋，体验进度与碎片仅存本机、不上云；教师演示账号首关达标即拆开一次演示彩蛋领取演示碎片，学生仍按第 7、14、21… 关发放；过关彩蛋在作战区域中央出现，拿起锤子敲碎彩蛋盒，刮开卡片涂层后奖励放大并语音播报） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
@@ -3203,7 +3203,7 @@ function drawLoginPage(){
   h+='<section class="lp-panel p-stu'+(curRole==='student'?' on':'')+'" data-panel="student">';
   h+='<div class="lp-ph" data-focus="lpSid"><span class="lp-pi" draggable="false">👨‍🎓</span><div class="lp-pht"><div class="lp-pn">学生</div><div class="lp-pd">刷题 · 打卡 · 攒积分</div></div>'+(curRole==='student'?'<span class="lp-now">当前</span>':'')+'</div>';
   h+='<div class="lp-form"><div class="hint" style="margin-bottom:10px">学生登录<b>必须同时输入学号和姓名，二者匹配才能登录（缺一不可）</b>；系统按学号自动归班（21 开头→2521班、22 开头→2522班、25 级按前四位）。同一学号只保留一个人。</div>';
-  h+='<input id="lpSid" placeholder="请输入学号（如 252101，旧学号 2101 也可）" inputmode="numeric" maxlength="6" autocomplete="off">';
+  h+='<input id="lpSid" placeholder="请输入学号（6 位数，如 252101）" inputmode="numeric" maxlength="6" autocomplete="off">';
   h+='<input id="lpName" placeholder="请输入姓名（须与学号匹配）" autocomplete="off">';
   h+='<button class="btn primary" id="lpStuGo">登录学生身份</button>';
   const ids=Object.keys(state.roster).filter(sid=>sid.indexOf('pkroom_')!==0&&state.roster[sid]&&state.roster[sid].identity);
@@ -3334,7 +3334,7 @@ function openIdentityModal(){
   if(ORG.classes.length){
     cls='<div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">班级</div><select id="idClass" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px;background:#fff"><option value="">未分班（由老师分配）</option>'+ORG.classes.map(c=>'<option value="'+esc(c.id)+'"'+(classOf(id.sid)===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></div>';
   }
-  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>👤 学生身份认证</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:14px">请同时输入<b>学号和姓名</b>，二者匹配才能登录（缺一不可）。系统按学号自动归班；同一学号只保留一个人。</div><div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学号</div><input id="idSid" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="如 252101，旧学号 2101 也可" inputmode="numeric" maxlength="6" value="'+esc(id.sid||'')+'"></div><div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">姓名</div><input id="idName" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入姓名（须与学号匹配）" autocomplete="off" value="'+esc(id.name||'')+'"></div>'+cls+'<button class="btn primary" id="saveIdentity" style="width:100%;padding:13px">登录并开始</button></div></div>';
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>👤 学生身份认证</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:14px">请同时输入<b>学号和姓名</b>，二者匹配才能登录（缺一不可）。系统按学号自动归班；同一学号只保留一个人。</div><div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">学号</div><input id="idSid" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="6 位数，如 252101" inputmode="numeric" maxlength="6" value="'+esc(id.sid||'')+'"></div><div style="margin-bottom:16px"><div class="hint" style="margin-bottom:5px">姓名</div><input id="idName" style="width:100%;border:1px solid var(--line);border-bottom:2px solid var(--primary);border-radius:9px;padding:11px;font-size:15px" placeholder="请输入姓名（须与学号匹配）" autocomplete="off" value="'+esc(id.name||'')+'"></div>'+cls+'<button class="btn primary" id="saveIdentity" style="width:100%;padding:13px">登录并开始</button></div></div>';
   m.classList.remove('hidden');
   $('#closeModal').onclick=closeModal;
   $('#saveIdentity').onclick=async()=>{
@@ -3345,7 +3345,7 @@ function openIdentityModal(){
 /* 学号校验见上（25 级 6 位，validStudentSid） */
 function studentPasswordSet(sid){const s=state.roster[sid];return !!(s&&s.studentPin)}
 function setStudentPassword(sid,pin){
-  if(!validStudentSid(normalizeSid(sid))){toast('学号须为 25 开头的六位数（如 252101）');return false}
+  if(!validStudentSid(sid)){toast('学号须为 6 位数（如 252101）');return false}
   if(!/^\d{4,12}$/.test(String(pin||''))){toast('学生密码须为 4–12 位数字');return false}
   if(!state.roster[sid])return false;
   state.roster[sid].studentPin=String(pin);save();return true;
@@ -3387,8 +3387,8 @@ async function studentLoginWithName(rawSid,rawName,classId){
   if(!raw){toast('请输入学号');return false}
   if(!nm){toast('请输入姓名（学号与姓名缺一不可）');return false}
   if(!validRealName(nm)){toast(invalidRealNameMsg(nm));return false}
+  if(!validStudentSid(raw)){toast('学号须为 6 位数（如 252101）');return false}
   const sid=normalizeSid(raw);
-  if(!validStudentSid(sid)){toast('学号须为 25 开头的六位数（如 252101，旧学号 2101 也可）');return false}
   const known=studentKnownName(sid);
   if(known&&known!==nm){toast('学号与姓名不匹配，请核对后重试');return false}
   if(!known&&cloudReady()){
@@ -3409,8 +3409,8 @@ async function studentLoginWithName(rawSid,rawName,classId){
 function studentLoginById(rawSid,classId,optName){
   const raw=String(rawSid||'').trim();
   if(!raw){toast('请输入学号');return false}
+  if(!validStudentSid(raw)){toast('学号须为 6 位数（如 252101）');return false}
   const sid=normalizeSid(raw),upgraded=raw!==sid;
-  if(!validStudentSid(sid)){toast('学号须为 25 开头的六位数（如 252101，旧学号 2101 也可）');return false}
   const rawName=String(optName||'').trim();
   if(!rawName){toast('请输入姓名（学号与姓名缺一不可）');return false}
   if(!validRealName(rawName)){toast(invalidRealNameMsg(rawName));return false}
@@ -3456,8 +3456,9 @@ function openStudentPinChange(){
   $('#changeStuPinSave').onclick=()=>{const a=$('#changeStuPin').value.trim(),b=$('#changeStuPin2').value.trim();if(a!==b){toast('两次输入的密码不一致');return}if(a===STUDENT_INITIAL_PIN){toast('新密码不能与初始密码相同');return}if(setStudentPassword(sid,a)){closeModal();render();toast('学生密码已修改')}};
 }
 function switchStudent(name,sid,classId){
-  sid=normalizeSid(sid);
-  if(!validStudentSid(sid)){toast('学号须为 25 开头的六位数（如 252101，旧学号 2101 也可）');return false}
+  const rawSid=String(sid||'').trim();
+  if(!validStudentSid(rawSid)){toast('学号须为 6 位数（如 252101）');return false}
+  sid=normalizeSid(rawSid);
   syncRoster();
   const s=state.roster[sid],fresh=defState();
   DATA_FIELDS.forEach(k=>{state[k]=s&&s[k]!==undefined?JSON.parse(JSON.stringify(s[k])):fresh[k]});
@@ -3940,7 +3941,7 @@ function parseRosterCells(cells){
   const arr=(cells||[]).map(function(x){return String(x==null?'':x).trim()}).filter(Boolean);
   if(!arr.length)return null;
   let si=-1;
-  for(let i=0;i<arr.length;i++){if(validStudentSid(arr[i])||/^2[12]\d{2,4}$/.test(arr[i])){si=i;break}}
+  for(let i=0;i<arr.length;i++){if(validStudentSid(arr[i])){si=i;break}}
   if(si<0)return null;
   const sid=normalizeSid(arr[si]);
   let name='';
@@ -4035,7 +4036,7 @@ function openEnrollModal(cid){
   if(c&&!adminAuthed&&teacherClassIds().indexOf(cid)<0){toast('你没有被授权管理该班');return}
   const m=$('#modal');
   m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>👥 批量增添学生'+(c?(' · '+esc(c.name)):'')+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">'
-    +'<div class="hint" style="margin-bottom:8px">每行一位学生，格式「学号 姓名」或「姓名 学号」，例如 <b>252101 张小明</b>（旧学号 2101 会自动补成 252101）。姓名须为汉字；班级按学号自动归班，无需手动分班。学生登录不需要加入码。</div>'
+    +'<div class="hint" style="margin-bottom:8px">每行一位学生，格式「学号 姓名」或「姓名 学号」，例如 <b>252101 张小明</b>。学号须为 6 位数；姓名须为汉字；班级按学号自动归班，无需手动分班。学生登录不需要加入码。</div>'
     +'<textarea id="enrollText" rows="9" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;font-size:14px;line-height:1.7" placeholder="252101 张小明&#10;252102 李小红&#10;252103 王小刚"></textarea>'
     +'<div class="hint" id="enrollTip" style="margin-top:8px">学号须为 25 开头的六位数（旧四位数会自动补 25）；重复学号只保留第一条。</div>'
     +'<button class="btn primary" id="enrollGo" style="width:100%;margin-top:10px;padding:12px">增添这些学生</button></div></div>';
@@ -4046,7 +4047,7 @@ function openEnrollModal(cid){
     let ok=0,skip=[];const seenSid={};
     lines.forEach(function(line){
       const parts=line.split(/[\s,，、\t]+/).filter(Boolean);
-      const si=parts.findIndex(function(p){return validStudentSid(p)||/^2[12]\d{2,4}$/.test(p)});
+      const si=parts.findIndex(function(p){return validStudentSid(p)});
       if(si<0){skip.push(line+'（未识别到学号）');return}
       const sid=normalizeSid(parts[si]),name=parts.filter(function(p,i){return i!==si}).join('')||sid;
       if(!validRealName(name)){skip.push(line+'（姓名须为汉字）');return}
@@ -4123,7 +4124,7 @@ function orgManageHTML(){
   h+='<div class="row" style="gap:8px;flex-wrap:wrap;margin:2px 0 12px;padding:9px;background:var(--soft);border-radius:10px"><button class="btn primary sm" id="adminPinBtn">🔑 修改管理员密码</button><button class="btn ghost sm" id="orgExport">导出配置</button><button class="btn ghost sm" id="orgImport">导入配置</button></div>';
   h+='<div class="section-title" style="font-size:13px;margin-top:6px">🏷 班级 <span class="tag">'+ORG.classes.length+' 个</span></div>';
   h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0 6px"><input id="newClassName" placeholder="如 2521班" style="flex:1;min-width:130px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><button class="btn primary sm" id="addClassBtn">＋ 新建班级</button><button class="btn ghost sm" id="autoClassBtn">⚡ 建2521/2522班</button><button class="btn ghost sm" id="sid25Btn">🚀 学号升级为25前缀</button><button class="btn ghost sm" id="dedupeBtn">🧹 合并重复学号</button><button class="btn ghost sm" id="rescreenClassBtn">🔄 重新筛选班级</button></div>';
-  h+='<div class="hint" style="margin-bottom:10px;font-size:11px">归班规则（强制）：学号 <b>2521</b> 开头一律归「2521班」，<b>2522</b> 开头归「2522班」，登录即生效，手动分班表与旧班级记录都不再覆盖。旧学号（2101 等）会自动升级为 252101；点「🚀 学号升级为25前缀」可一次性把本机与云端的旧学号全部改成新学号并保留历史数据。</div>';
+  h+='<div class="hint" style="margin-bottom:10px;font-size:11px">归班规则（强制）：学号 <b>2521</b> 开头一律归「2521班」，<b>2522</b> 开头归「2522班」，登录即生效，手动分班表与旧班级记录都不再覆盖。学号须为 6 位数；点「🚀 学号升级为25前缀」可一次性把本机与云端的旧学号全部改成新学号并保留历史数据。</div>';
   if(!ORG.classes.length)h+='<div class="hint" style="margin-bottom:8px">还没有班级。学生按学号自动归班，无需手动分班。</div>';
   if((ORG.delKeys||[]).length)h+='<div class="hint" style="margin-bottom:8px;font-size:11px">已删除的班级键：<b>'+esc(ORG.delKeys.join('、'))+'</b>（需要恢复时，用同名班级「＋ 新建班级」即可，如 2521班）。</div>';
   ORG.classes.forEach(c=>{
@@ -4407,8 +4408,8 @@ function openSidEditModal(oldSid){
 }
 function saveSidChange(oldSid,newSid){
   if(!staffAuthed()){toast('仅教师/管理员可修改学号');return}
+  if(!validStudentSid(newSid)){toast('学号须为 6 位数（如 252101）');return}
   newSid=normalizeSid(newSid);
-  if(!validStudentSid(newSid)){toast('学号须为 25 开头的六位数（如 252101）');return}
   if(newSid===oldSid){closeModal();toast('学号未改变');return}
   if(state.roster[newSid]){toast('该学号已存在，请先处理重复学生');return}
   const s=state.roster[oldSid];if(!s){toast('学生不存在');return}
@@ -11078,15 +11079,15 @@ function pkAcctModal(i){
 }
 /* 学号：25 级 6 位（252101）；旧四位 2101 自动补 25 前缀 */
 function vNormSid(s){s=String(s||'').trim();return /^2[12]\d{2}$/.test(s)?('25'+s):s}
-/* 25 级六位，或旧式 21/22 开头四位/六位（2101 / 210101）都可登录；21→2521班、22→2522班 */
-function vSidOK(s){const d=vNormSid(s);return /^2[5-9]\d{4}$/.test(d)||/^2[12]\d{4}$/.test(d)}
+/* 必须正好 6 位数字（21/22/25～29 开头，如 252101）；21→2521班、22→2522班 */
+function vSidOK(s){return /^2[125-9]\d{4}$/.test(String(s||'').trim())}
 function pkAcctLogin(i){
   i=parseInt(i,10);if(!(i>=0))return;
   const d=pkDraft[i]||{};
   const sid=vNormSid(d.sid),pin=String(d.pin||'').trim();
   const focus=k=>{const e=document.querySelector('[data-pk'+k+'="'+i+'"]');if(e){try{e.focus()}catch(_){}}};
-  if(!sid){toast('玩家 '+(i+1)+'：请先填学号（25 开头的六位数，如 252101）');focus('sid');return}
-  if(!vSidOK(sid)){toast('学号应为 25 开头的六位数，如 252101');focus('sid');return}
+  if(!sid){toast('玩家 '+(i+1)+'：请先填学号（6 位数，如 252101）');focus('sid');return}
+  if(!vSidOK(sid)){toast('学号应为 6 位数，如 252101');focus('sid');return}
   if(!pin){toast('玩家 '+(i+1)+'：请填密码（首次为 985211）');focus('pin');return}
   if(pkBindAcct(i,sid,pin)){
     delete pkDraft[i];
@@ -11173,7 +11174,7 @@ function vReadyHTML(){
         '<small>'+hero.name+' · '+hero.skill+'</small></div>'+
         '<span class="vo-badge r">待登录</span></div>'+
         '<div class="v-acct-login"><span class="v-acct-no">'+(i+1)+'</span>'+
-        '<input class="v-acct-in" data-pksid="'+i+'" inputmode="numeric" autocomplete="off" placeholder="学号（如 2101）" value="'+esc(d.sid||'')+'">'+
+        '<input class="v-acct-in" data-pksid="'+i+'" inputmode="numeric" autocomplete="off" placeholder="学号（6 位，如 252101）" value="'+esc(d.sid||'')+'">'+
         '<input class="v-acct-in" data-pkpin="'+i+'" type="password" inputmode="numeric" autocomplete="off" placeholder="密码（首次 985211）" value="'+esc(d.pin||'')+'">'+
         '<button class="vo-btn" data-vact="pkAcctLogin" data-i="'+i+'">登录</button>'+
         '<button class="vo-btn ghost" data-vact="pkAcct" data-i="'+i+'" title="本机名单里没有这位同学时，从全班名单里选">名单</button></div>';
