@@ -705,6 +705,18 @@ const REWARDS=[
   {id:'nohw',n:'免作业卡',ic:'📝',face:'📚',bg:'linear-gradient(135deg,#a5b4fc,#4f46e5)',d:'免除一次周末作业；提交申请并注明周次，到教师处核销时扣 400 积分并生效',cost:400,card:true},
   {id:'nocamp',n:'免留校卡',ic:'🏃',face:'🏃',bg:'linear-gradient(135deg,#fdba74,#ea580c)',d:'免除一次留校；提交申请后到教师处核销，核销时扣 600 积分并生效',cost:600,card:true}
 ];
+/* v20261222af：非卡奖励（证书/头像框/主题/优惠券）按累计获得积分达标自动入墙，不扣积分；减免卡仍走教师核销 */
+function autoGrantRewards(x){
+  if(!x||typeof x!=='object')return false;
+  if(!Array.isArray(x.redeemed))x.redeemed=[];
+  const earned=+(x.totalEarned!=null?x.totalEarned:x.points||0)||0;
+  let changed=false;
+  REWARDS.forEach(function(r){
+    if(r.card)return;
+    if(earned>=(+r.cost||0)&&!x.redeemed.includes(r.id)){x.redeemed.push(r.id);changed=true}
+  });
+  return changed;
+}
 /* 奖励虚拟头像：r.img 有值时显示照片，否则显示虚拟形象（后期可直接给奖励配照片 URL） */
 function rewardAvaHTML(r,got,sz){
   sz=sz?' '+sz:'';
@@ -956,9 +968,10 @@ function cardLogHTML(x,limit){
 function redeemReward(id){
   const r=REWARDS.find(function(x){return x.id===id});if(!r)return false;
   if(r.card){toast('卡片不能自行兑换：请点「申请使用」提交日期与事由，到老师处核销时才扣积分并发卡');return false}
-  if(state.redeemed.includes(id)){toast('该奖励已兑换');return false}
-  if(state.points<r.cost){toast('积分不足，还差 '+(r.cost-state.points)+' 分');return false}
-  state.points-=r.cost;state.redeemed.push(id);save();return true;
+  if(state.redeemed.includes(id)){toast('该奖励已解锁');return false}
+  /* v20261222af：非卡奖励达标自动解锁、不扣积分；此函数仅作兜底，正常由 autoGrantRewards 自动入墙 */
+  autoGrantRewards(state);
+  return state.redeemed.includes(id);
 }
 function openCardUseModal(id){
   const r=REWARDS.find(function(x){return x.id===id});if(!r||!r.card)return;
@@ -1095,14 +1108,14 @@ function openRewardModal(id){
     return;
   }
   const got=state.redeemed.includes(id);
+  const earned=+(state.totalEarned!=null?state.totalEarned:state.points||0)||0;
+  const reach=earned>=(+r.cost||0);
   let h='<div class="sheet"><div class="sheet-head"><h3>🎁 奖励详情</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
-  h+='<div class="card" style="text-align:center">'+rewardAvaHTML(r,got,'big')+'<div style="font-weight:800;font-size:15px;margin-top:12px">'+esc(r.n)+'</div><div class="hint" style="margin-top:4px">'+esc(r.d)+'</div><div style="margin-top:8px">'+(got?'<span class="badge g">✓ 已获得</span>':'<span class="badge o">'+r.cost+'⭐ · 未获得</span>')+'</div></div>';
-  if(!got)h+='<div class="card"><div class="hint">当前积分 <b>'+state.points+'</b>，'+(state.points>=r.cost?'足够兑换啦！':'还差 '+(r.cost-state.points)+' 分，继续加油！')+'</div>'+(state.points>=r.cost?'<button class="btn primary" id="rwRedeemBtn" style="width:100%;margin-top:8px">用 '+r.cost+'⭐ 兑换</button>':'')+'</div>';
-  else h+='<div class="card"><div class="hint">✨ 这个奖励已收入囊中，头像墙上已点亮。</div></div>';
+  h+='<div class="card" style="text-align:center">'+rewardAvaHTML(r,got,'big')+'<div style="font-weight:800;font-size:15px;margin-top:12px">'+esc(r.n)+'</div><div class="hint" style="margin-top:4px">'+esc(r.d)+'</div><div style="margin-top:8px">'+(got?'<span class="badge g">✓ 已获得</span>':'<span class="badge o">累计 '+r.cost+' 分自动解锁</span>')+'</div></div>';
+  if(!got)h+='<div class="card"><div class="hint">累计获得 <b>'+earned+'</b> 积分 · 达到 <b>'+r.cost+'</b> 分后自动点亮，<b>不扣积分</b>。'+(reach?'已达标，即将自动入墙～':'还差 '+(r.cost-earned)+' 分，继续加油！')+'</div></div>';
+  else h+='<div class="card"><div class="hint">✨ 这个奖励已收入囊中，头像墙上已点亮（累计达标自动解锁，未扣积分）。</div></div>';
   h+='</div></div>';
   m.innerHTML=h;m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
-  const btn=$('#rwRedeemBtn');
-  if(btn)btn.onclick=()=>{if(!redeemReward(id))return;closeModal();render();toast('兑换成功：'+r.n)};
 }
 
 /* 词性转换与高频短语总结（按文章归纳） */
@@ -1215,7 +1228,7 @@ function syncRoster(){
   if(state.roster[sid]&&state.roster[sid].studentPin)snap.studentPin=state.roster[sid].studentPin;
   state.roster[sid]=snap;
 }
-function save(){syncRoster();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){};cloudPush()}
+function save(){autoGrantRewards(state);syncRoster();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){};cloudPush()}
 /* ===== 云端汇总（Supabase）：学生做题自动上传，教师后台拉取汇总 =====
    用法：在下方 CLOUD.url / CLOUD.key 填入 Supabase 的 Project URL 与 anon public key。
    留空时功能关闭，平台保持原样（纯本地）。anon key 是公开只读/可写设计，仅用于班级教学，勿放敏感数据。 */
@@ -1366,6 +1379,7 @@ async function cloudPull(){
       DATA_FIELDS.forEach(k=>{if(mg[k]!==undefined)cur[k]=mg[k]});
       cur.identity=d.identity||{name:r.name||'',sid:sid};
       cur.lastActive=r.updated_at||cur.lastActive;
+      autoGrantRewards(cur);
       state.roster[sid]=cur;n++;
     });
     Object.keys(state.roster).forEach(sid=>{const cid=classOf(sid);if(cid&&state.roster[sid]&&state.roster[sid].identity)state.roster[sid].identity.class=cid});
@@ -1396,6 +1410,7 @@ async function cloudPullMe(sid,forceAdopt){
       cur.identity.sid=sid;
       if(cid&&!cur.identity.class)cur.identity.class=cid;
       cur.lastActive=new Date().toISOString();
+      autoGrantRewards(cur);
       state.roster[sid]=cur;
       if(state.identity&&state.identity.sid===sid)state.identity=cur.identity;
       try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
@@ -1649,6 +1664,22 @@ function normalizeSid(sid){
 }
 /* 合法学号：25 级六位（252101），或旧式 21 / 22 开头四位、六位（2101 / 210101） */
 function validStudentSid(sid){const sd=normalizeSid(String(sid||'').trim());return /^2[5-9]\d{4}$/.test(sd)||/^2[12]\d{4}$/.test(sd)}
+/* 真实姓名：仅允许汉字，可含一个间隔号「·」（少数民族姓名）；去掉间隔号后汉字 2–6 个，拒绝数字/英文/空格/其他符号 */
+function validRealName(raw){
+  const n=String(raw||'').trim();
+  if(!/^[\u4e00-\u9fa5]+(·[\u4e00-\u9fa5]+)?$/.test(n))return false;
+  const han=n.replace(/·/g,'');
+  return han.length>=2&&han.length<=6;
+}
+function invalidRealNameMsg(n){
+  const n2=String(n||'').trim();
+  if(!n2)return '请输入姓名';
+  if(/[0-9a-zA-Z\s]/.test(n2)||!/^[\u4e00-\u9fa5]+(·[\u4e00-\u9fa5]+)?$/.test(n2))return '姓名须为汉字，不能包含数字、英文或符号';
+  const han=n2.replace(/·/g,'');
+  if(han.length<2)return '姓名至少 2 个汉字';
+  if(han.length>6)return '姓名过长，请核对真实姓名';
+  return '姓名格式不正确';
+}
 /* 学号→班级键：21 开头一律 2521，22 开头一律 2522；25 级按前四位 */
 function sidClassKey(sid){
   const raw=String(sid||'').trim(),sd=normalizeSid(raw);
@@ -1841,21 +1872,6 @@ function setStudentClass(sid,cid){
   saveOrg();
   try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
   return true;
-}
-function assignClassBulk(cid,prefix,force){
-  let n=0;
-  Object.keys(state.roster).forEach(sid=>{
-    if(badKey(sid)||sid.indexOf('pkroom_')===0)return;
-    const r=state.roster[sid];if(!r||!r.identity)return;
-    if(prefix&&String(sid).indexOf(prefix)!==0)return;
-    if(classOf(sid)&&!force)return;
-    ORG.studentClass[sid]=cid;
-    r.identity=Object.assign({},r.identity,{sid:sid,class:cid});
-    n++;
-  });
-  saveOrg();
-  try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
-  return n;
 }
 function syncRosterIdentityClass(){
   Object.keys(state.roster).forEach(sid=>{const r=state.roster[sid];if(r&&r.identity)r.identity=Object.assign({},r.identity,{sid:sid,class:classOf(sid)})});
@@ -2341,7 +2357,7 @@ function viewCourse(){
     h+='</div>';
   });
   h+='<div class="card"><details><summary>ℹ️ 使用说明</summary><div class="kv">课程中心是<b>外链导航</b>，内容由第三方网站提供，本站无法控制其广告与访问限制。<b>打卡</b>页提供站内精选文章（推荐），<b>练习</b>页由这些文章改编成高考题型。所有学习记录保存在本机浏览器中，不会上传。</div></details></div>';
-  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-22ae · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；勋章与词汇评级仅荣誉不计分；阅读打卡、练习通过/满分不单独计分，阅读+打卡+练习当日捆绑全完成才 +80；积分明细按现行规则重算对齐；过关奖励同步计入主积分账，修复主账与过关奖励明细账脱节导致的过关积分为 0；暗区页面提供切换账号、退出账号按钮与右上角主页小房子，退出即回暗区登录界面，小房子回主页登录界面；暗区与中招走格子已移除方向键，直接点击相邻格子移动、点击选项作答即可；暗区顶部版式恢复为上下排列，版本选项卡与做题面板不再横向挤叠；暗区地图信息栏为顶部横条，地图收窄居中、整体下移与顶部状态栏留出间距，格子不再被遮挡出格；答满目标后撤离点自动显现，点撤离点会提示先走到相邻格，走到相邻格即可撤离结算；进入暗区作战时自动隐藏全局导航，点作战面板外空白处呼出，点回作战面板（格子/选项/按钮）即自动收起；全局导航可按住拖动到页面任意位置，摆放位置本机记住；免扫地/免作业 400 分，免叫家长/免留校 600 分；排名仅学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号；过关门槛：对战与整库解锁 ≥80%，单人挑战 ≥85%，在整局规定时限内完成即可，不限 4 分钟；教师登录后可在单人挑战 / 本机对战 / 暗区本地体验碎片彩蛋，体验进度与碎片仅存本机、不上云；教师演示账号首关达标即拆开一次演示彩蛋领取演示碎片，学生仍按第 7、14、21… 关发放；过关彩蛋在作战区域中央出现，拿起锤子敲碎彩蛋盒，刮开卡片涂层后奖励放大并语音播报） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
+  h+='<div class="card hint" style="text-align:center">📌 版本 v2026-12-22ag · 单文件版（无需其他文件，已内联三套词库、每日文章、王者音效与 143 位英雄真实头像；阅读悬停单词可查词性释义；错题本按学号云端同步；奖励卡仅教师核销时扣积分并发卡，支持赎回退回积分；证书/头像框/主题/优惠券按累计获得积分达标自动点亮、不扣积分、无需手动兑换；登录姓名须为汉字真实姓名；班级按学号自动分配、无需教师手动分班；教师可文件导入或粘贴名单批量增添学生、勾选后批量删除；积分明细按班级一人一行列出捆绑打卡、词汇过关奖励、减免卡扣款、累计获得与当前汇总积分；勋章与词汇评级仅荣誉不计分；阅读打卡、练习通过/满分不单独计分，阅读+打卡+练习当日捆绑全完成才 +80；积分明细按现行规则重算对齐；过关奖励同步计入主积分账，修复主账与过关奖励明细账脱节导致的过关积分为 0；暗区页面提供切换账号、退出账号按钮与右上角主页小房子，退出即回暗区登录界面，小房子回主页登录界面；暗区与中招走格子已移除方向键，直接点击相邻格子移动、点击选项作答即可；暗区顶部版式恢复为上下排列，版本选项卡与做题面板不再横向挤叠；暗区地图信息栏为顶部横条，地图收窄居中、整体下移与顶部状态栏留出间距，格子不再被遮挡出格；答满目标后撤离点自动显现，点撤离点会提示先走到相邻格，走到相邻格即可撤离结算；进入暗区作战时自动隐藏全局导航，点作战面板外空白处呼出，点回作战面板（格子/选项/按钮）即自动收起；全局导航可按住拖动到页面任意位置，摆放位置本机记住；免扫地/免作业 400 分，免叫家长/免留校 600 分；排名仅学校；词汇风云榜按名次授予盟主 / 宗师 / 达人 / 能手 / 学子称号；过关门槛：对战与整库解锁 ≥80%，单人挑战 ≥85%，在整局规定时限内完成即可，不限 4 分钟；教师登录后可在单人挑战 / 本机对战 / 暗区本地体验碎片彩蛋，体验进度与碎片仅存本机、不上云；教师演示账号首关达标即拆开一次演示彩蛋领取演示碎片，学生仍按第 7、14、21… 关发放；过关彩蛋在作战区域中央出现，拿起锤子敲碎彩蛋盒，刮开卡片涂层后奖励放大并语音播报） · 若整页空白或按钮点不动，请点页面顶部的红色提示条，或长按刷新</div>';
   return h;
 }
 
@@ -2869,7 +2885,7 @@ function myRewardHTML(){
   const pr=0;
   const vg=0;
   const bd=badges.reduce(function(n,id){const b=BADGES.filter(function(x){return x.id===id})[0];return n+(b?b.p:0)},0);
-  const rd=red.reduce(function(n,id){const r=REWARDS.filter(function(x){return x.id===id&&!x.card})[0];return n+(r?r.cost:0)},0)+cardSpend(state);
+  const rd=cardSpend(state); /* v20261222af：非卡奖励自动解锁不扣分，仅减免卡扣款计入扣除 */
   let h='<div class="card"><div class="section-title">🎁 我的奖励与荣誉 <span class="tag">实时</span></div>';
   h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">'
     +'<span class="badge g">积分 '+myPtsFmt(state.points)+'⭐</span>'
@@ -2885,14 +2901,14 @@ function myRewardHTML(){
     +'<tr><td>🎯 词汇评级（S/A/B）</td><td>荣誉展示，不计分</td></tr>'
     +'<tr><td>🕹 过关 / 周月 / 整库奖励</td><td>+'+(bp.vocabBonus||0)+'</td></tr>'
     +'<tr><td>🏅 勋章（仅荣誉，不计分）</td><td>0</td></tr>'
-    +'<tr><td>🧾 兑换扣除</td><td style="color:var(--accent)">-'+(rd||0)+'</td></tr>'
+    +'<tr><td>🎫 减免卡扣款</td><td style="color:var(--accent)">-'+(rd||0)+'</td></tr>'
     +'<tr><td><b>当前可用</b></td><td><b>'+myPtsFmt(state.points)+'⭐</b></td></tr></table>';
   h+='<div class="hint" style="font-size:11px;margin-top:6px">积分明细口径与教师端一致；词汇奖牌：基础 S/A/B/C '+medalN(mb)+' 枚 · 进阶 '+medalN(ma)+' 枚 · 战功 '+coin+' · 星章 '+stars+(heroAll?(' · 英雄 '+heroOwned+'/'+heroAll):'')+'</div>';
   const gotBadges=badges.map(function(id){const b=BADGES.filter(function(x){return x.id===id})[0];return b?(b.ic+' '+b.n):''}).filter(Boolean);
   const gotRewards=red.map(function(id){const r=REWARDS.filter(function(x){return x.id===id})[0];return r?(r.ic+' '+r.n):''}).filter(Boolean);
   if(gotBadges.length)h+='<div style="font-size:12px;font-weight:700;margin-top:8px">🏅 已获勋章</div><div class="rw-chips">'+gotBadges.map(function(t){return '<span class="rw-chip">'+esc(t)+'</span>'}).join('')+'</div>';
-  if(gotRewards.length)h+='<div style="font-size:12px;font-weight:700;margin-top:8px">🎁 已兑换奖励</div><div class="rw-chips">'+gotRewards.map(function(t){return '<span class="rw-chip">'+esc(t)+'</span>'}).join('')+'</div>';
-  if(!gotBadges.length&&!gotRewards.length)h+='<div class="hint" style="margin-top:6px">还没有获得勋章或兑换奖励，完成打卡、练习和词汇王者版就能解锁。</div>';
+  if(gotRewards.length)h+='<div style="font-size:12px;font-weight:700;margin-top:8px">🎁 已获奖励</div><div class="rw-chips">'+gotRewards.map(function(t){return '<span class="rw-chip">'+esc(t)+'</span>'}).join('')+'</div>';
+  if(!gotBadges.length&&!gotRewards.length)h+='<div class="hint" style="margin-top:6px">还没有获得勋章或奖励，完成打卡、练习和词汇王者版即可自动解锁。</div>';
   h+='</div>';
   return h;
 }
@@ -2929,46 +2945,51 @@ function viewPoints(){
     h+=rankSectionHTML();
     const rows=visibleRoster().map(x=>{
       const bp=pointsBreakdown(x);
-      const bo=bp.bonus;
-      const pr=0;
-      const vg=bp.vocabBonus;
-      const rd=bp.spent;
-      return{nm:x.identity.name||'未命名',sid:x.identity.sid||'',cls:classLabelOf(x.identity.sid||''),p:x.points||0,ck:bo,pr:pr,vg:vg,rd:rd};
-    }).sort((a,b)=>b.p-a.p);
-    const tot=rows.reduce((a,r)=>({p:a.p+r.p,ck:a.ck+r.ck,pr:a.pr+r.pr,vg:a.vg+r.vg,rd:a.rd+r.rd}),{p:0,ck:0,pr:0,vg:0,rd:0});
-    h+='<div class="card"><div class="section-title">📊 班级积分总览 <span class="tag">'+rows.length+' 名学生 · '+esc(adminAuthed?'全部班级':(classFilter==='all'?'全部可见班级':(classFilter==='none'?'未分班':className(classFilter))))+'</span></div><div class="hint" style="margin-bottom:8px">积分项目：阅读打卡、练习通过/满分均<b>不单独计分</b>；阅读+打卡+练习当日捆绑全完成 <b>+80</b> · 词汇过关/周月/整库奖励 · 兑换扣除；勋章与词汇评级仅作荣誉，不计入积分。点击学生行查看详情。</div>';
-    h+='<table class="sum-table"><tr><th>学生</th><th>班级</th><th>当前积分</th><th>捆绑</th><th>练习</th><th>词汇奖励</th><th>兑换</th></tr>';
-    rows.forEach(r=>{
-      h+='<tr class="stu-row" data-student="'+esc(r.sid)+'" style="cursor:pointer"><td><b>'+esc(r.nm)+'</b> <span class="muted" style="font-size:11px">'+esc(r.sid)+'</span></td><td style="font-size:11px">'+esc(r.cls)+'</td><td><b>'+r.p+'</b>⭐</td><td>+'+r.ck+'</td><td>+'+r.pr+'</td><td>+'+r.vg+'</td><td style="color:var(--accent)">'+(r.rd?'-'+r.rd:'0')+'</td></tr>';
+      return{nm:x.identity.name||'未命名',sid:x.identity.sid||'',cls:classLabelOf(x.identity.sid||''),p:x.points||0,ck:bp.bonus,vg:bp.vocabBonus,rd:bp.spent,earned:bp.earned};
     });
-    if(!rows.length)h+='<tr><td colspan="7"><span class="hint">当前范围暂无学生数据</span></td></tr>';
-    else h+='<tr><td><b>合计</b></td><td></td><td><b>'+tot.p+'</b>⭐</td><td>+'+tot.ck+'</td><td>+'+tot.pr+'</td><td>+'+tot.vg+'</td><td style="color:var(--accent)">-'+tot.rd+'</td></tr>';
+    const groups={};rows.forEach(r=>{(groups[r.cls]=groups[r.cls]||[]).push(r)});
+    const tot=rows.reduce((a,r)=>({p:a.p+r.p,ck:a.ck+r.ck,vg:a.vg+r.vg,rd:a.rd+r.rd,earned:a.earned+r.earned}),{p:0,ck:0,vg:0,rd:0,earned:0});
+    h+='<div class="card"><div class="section-title">📊 学生积分明细 <span class="tag">'+rows.length+' 名学生 · '+esc(adminAuthed?'全部班级':(classFilter==='all'?'全部可见班级':(classFilter==='none'?'未分班':className(classFilter))))+'</span></div><div class="hint" style="margin-bottom:8px">按班级一人一行：捆绑打卡分（阅读+打卡+练习当日全完成 <b>+80</b>）· 词汇/过关奖励 · 减免卡扣款 · 累计获得 · 当前积分。阅读打卡、练习通过/满分不单独计分；勋章与词汇评级仅荣誉不计分；证书/头像框/主题/优惠券达标自动解锁、不扣积分。点击学生行查看详情。</div>';
+    h+='<table class="sum-table"><tr><th>学号</th><th>姓名</th><th>班级</th><th>捆绑打卡</th><th>词汇过关奖励</th><th>减免卡扣款</th><th>累计获得</th><th>当前积分</th></tr>';
+    if(!rows.length)h+='<tr><td colspan="8"><span class="hint">当前范围暂无学生数据</span></td></tr>';
+    Object.keys(groups).sort((a,b)=>a.localeCompare(b,'zh')).forEach(cls=>{
+      const g=groups[cls].sort((a,b)=>b.p-a.p);
+      const sub=g.reduce((a,r)=>({p:a.p+r.p,ck:a.ck+r.ck,vg:a.vg+r.vg,rd:a.rd+r.rd,earned:a.earned+r.earned}),{p:0,ck:0,vg:0,rd:0,earned:0});
+      g.forEach(r=>{
+        h+='<tr class="stu-row" data-student="'+esc(r.sid)+'" style="cursor:pointer"><td style="font-size:11px">'+esc(r.sid)+'</td><td><b>'+esc(r.nm)+'</b></td><td style="font-size:11px">'+esc(r.cls)+'</td><td>+'+r.ck+'</td><td>+'+r.vg+'</td><td style="color:var(--accent)">'+(r.rd?'-'+r.rd:'0')+'</td><td>'+r.earned+'</td><td><b>'+r.p+'</b>⭐</td></tr>';
+      });
+      h+='<tr style="background:var(--soft)"><td colspan="3"><b>'+esc(cls)+' 小计</b></td><td>+'+sub.ck+'</td><td>+'+sub.vg+'</td><td style="color:var(--accent)">-'+sub.rd+'</td><td>'+sub.earned+'</td><td><b>'+sub.p+'</b>⭐</td></tr>';
+    });
+    if(rows.length)h+='<tr style="background:var(--soft)"><td colspan="3"><b>总计</b></td><td>+'+tot.ck+'</td><td>+'+tot.vg+'</td><td style="color:var(--accent)">-'+tot.rd+'</td><td>'+tot.earned+'</td><td><b>'+tot.p+'</b>⭐</td></tr>';
     h+='</table></div>';
   }else{
-    h+='<div class="card"><div class="hint">👩‍🏫 教师 / 管理员登录后，可在此查看班级每个学生的积分与积分项目明细（打卡 / 练习 / 词汇通关 / 兑换；勋章仅荣誉不计分）。</div></div>';
+    h+='<div class="card"><div class="hint">👩‍🏫 教师 / 管理员登录后，可在此按班级查看每个学生的积分明细：捆绑打卡、词汇过关奖励、减免卡扣款、累计获得与当前积分（勋章仅荣誉不计分）。</div></div>';
   }
   h+='<div class="card"><div class="section-title">🏅 勋章墙 <span class="tag">'+state.badges.length+'/'+BADGES.length+'</span></div><div class="badge-grid">';
   BADGES.forEach(b=>{const got=state.badges.includes(b.id);h+='<div class="badge-item '+(got?'':'locked')+'" title="'+b.d+'"><div class="badge-ic">'+b.ic+'</div><div class="badge-nm">'+b.n+'</div><div class="muted" style="font-size:10px">'+(got?'已获得 · 荣誉勋章':'未获得')+'</div></div>'});
   h+='</div></div>';
   h+='<div class="card"><div class="section-title">🏆 奖励头像墙 <span class="tag">'+state.redeemed.length+'/'+REWARDS.length+' 已获得</span></div><div class="hint" style="margin-bottom:8px">每个奖励都是一枚专属虚拟头像，点亮即代表已获得；点击头像可查看详情，后期可上传真实照片替换虚拟形象。</div><div class="rw-wall">';
-  REWARDS.forEach(r=>{const got=state.redeemed.includes(r.id);h+='<div class="rw-item '+(got?'got':'')+'" data-rwid="'+r.id+'">'+rewardAvaHTML(r,got,'')+'<div class="rw-nm">'+r.n+'</div><div class="muted" style="font-size:10px">'+(got?'已获得':'未获得')+'</div></div>'});
+  REWARDS.forEach(r=>{const got=state.redeemed.includes(r.id);const tip=got?'已获得':(r.card?'未获得':'累计'+r.cost+'分解锁');h+='<div class="rw-item '+(got?'got':'')+'" data-rwid="'+r.id+'">'+rewardAvaHTML(r,got,'')+'<div class="rw-nm">'+r.n+'</div><div class="muted" style="font-size:10px">'+tip+'</div></div>'});
   h+='</div></div>';
-  h+='<div class="card"><div class="section-title">🎁 积分兑换 <span class="tag">'+state.points+' 可用</span></div><div class="hint" style="margin-bottom:8px">卡片不能自行兑换：点「申请使用」提交后，到老师处核销时才扣积分并发卡（驳回不扣分）。「可换 N 张」= 当前积分扣除待核销占用后还能换的张数。</div>';
+  h+='<div class="card"><div class="section-title">🎁 奖励与减免卡 <span class="tag">'+state.points+' 积分可用</span></div><div class="hint" style="margin-bottom:8px">证书 / 头像框 / 主题 / 优惠券：累计获得积分达到门槛后<b>自动点亮、不扣积分</b>；减免卡不能自行兑换：点「申请使用」提交后，到老师处核销时才扣积分并发卡（驳回不扣分）。</div>';
   REWARDS.forEach(r=>{
     if(r.card){
       const n=cardExchangeable(r.id),pend=cardPending(r.id),used=cardUsed(r.id);
       h+='<div class="reward">'+rewardAvaHTML(r,used>0||pend>0,'sm')+'<div class="reward-info"><div class="reward-nm">'+r.n+' <span class="muted" style="font-weight:400;font-size:11px">'+r.cost+'⭐/张</span></div><div class="reward-desc">'+r.d+'</div><div class="hint" style="font-size:11px">可换 <b>'+n+'</b> 张'+(pend>0?' · 待核销 '+pend+' 张':'')+(used>0?' · 已核销 '+used+' 次':'')+'</div></div><button class="btn sm '+(n>0?'primary':'ghost')+'" data-carduse="'+r.id+'">申请使用</button></div>';
     }else{
-      const n=state.redeemed.includes(r.id)?1:0;
-      h+='<div class="reward">'+rewardAvaHTML(r,n>0,'sm')+'<div class="reward-info"><div class="reward-nm">'+r.n+'</div><div class="reward-desc">'+r.d+'</div></div><button class="btn sm '+(n>0?'ghost':'primary')+'" data-redeem="'+r.id+'">'+(n>0?'已兑换':r.cost+'⭐')+'</button></div>';
+      const got=state.redeemed.includes(r.id);
+      const earned=+(state.totalEarned!=null?state.totalEarned:state.points||0)||0;
+      const reach=earned>=(+r.cost||0);
+      const lbl=got?'已获得':(reach?'已达标·自动解锁':'累计'+r.cost+'分解锁');
+      h+='<div class="reward">'+rewardAvaHTML(r,got,'sm')+'<div class="reward-info"><div class="reward-nm">'+r.n+'</div><div class="reward-desc">'+r.d+'</div></div><span class="badge '+(got?'g':'o')+'">'+lbl+'</span></div>';
     }
   });
   h+='</div>';
-  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡：读完一篇文章并打卡（阅读时长超 4 分钟），<b>不单独计分</b><br>• 练习 ≥80% 通过、练习满分：<b>不单独计分</b>（未达 80% 打回重做；成绩与最佳准确率照常记录）<br>• 捆绑全完成（阅读 + 打卡 + 练习）：当日课程文章全部打卡 <b>且</b> 今日专属练习全部 ≥80% 过关，<b>+80</b>（三项缺一不可，未全部完成不发捆绑分；阅读打卡、练习通过都不再另发分）<br>• 词汇王者版每达标通过一关：<b>+20</b><br>• <b>周奖励</b>：自然周（周一~周日）过 <b>5</b> 个不同关卡 <b>+50</b>；第 <b>6</b> 关起，当周每再过一个不同关卡再 <b>+20</b><br>• <b>整库奖励</b>：基础或进阶整个词库全部通关，每个词库额外 <b>+200</b><br>• <b>月奖励</b>：同一自然月内完成基础或进阶整个词库，每个词库再额外 <b>+500</b>；180 天内完成基础与进阶两个词库，再额外 <b>+1000</b><br>• 勋章：仅作荣誉展示，<b>不计入总积分</b><br>• 减免卡不能自行兑换：提交申请后到教师处核销时才扣积分并发卡并记录日期与备注，教师驳回不扣分；免留校卡/免叫家长卡 <b>600</b> 分/张，免扫地卡/免作业卡 <b>400</b> 分/张；旧版已兑换但未使用的卡自动还原成积分</div></div>';
+  h+='<div class="card"><div class="section-title">📜 积分规则</div><div class="kv">• 阅读打卡：读完一篇文章并打卡（阅读时长超 4 分钟），<b>不单独计分</b><br>• 练习 ≥80% 通过、练习满分：<b>不单独计分</b>（未达 80% 打回重做；成绩与最佳准确率照常记录）<br>• 捆绑全完成（阅读 + 打卡 + 练习）：当日课程文章全部打卡 <b>且</b> 今日专属练习全部 ≥80% 过关，<b>+80</b>（三项缺一不可，未全部完成不发捆绑分；阅读打卡、练习通过都不再另发分）<br>• 词汇王者版每达标通过一关：<b>+20</b><br>• <b>周奖励</b>：自然周（周一~周日）过 <b>5</b> 个不同关卡 <b>+50</b>；第 <b>6</b> 关起，当周每再过一个不同关卡再 <b>+20</b><br>• <b>整库奖励</b>：基础或进阶整个词库全部通关，每个词库额外 <b>+200</b><br>• <b>月奖励</b>：同一自然月内完成基础或进阶整个词库，每个词库再额外 <b>+500</b>；180 天内完成基础与进阶两个词库，再额外 <b>+1000</b><br>• 勋章：仅作荣誉展示，<b>不计入总积分</b><br>• 证书 / 头像框 / 主题皮肤 / 优惠券：按<b>累计获得积分</b>达标自动点亮（优惠券 80、头像框 120、证书 150、主题 200），<b>不扣积分、无需手动兑换</b><br>• 减免卡不能自行兑换：提交申请后到教师处核销时才扣积分并发卡并记录日期与备注，教师驳回不扣分；免留校卡/免叫家长卡 <b>600</b> 分/张，免扫地卡/免作业卡 <b>400</b> 分/张；旧版已兑换但未使用的卡自动还原成积分</div></div>';
   const pending=cardPendingList(state);
   if(pending.length)h+='<div class="card"><div class="section-title">⏳ 待教师核销</div>'+cardLogHTML({cardLog:pending})+'</div>';
   if(cardLogOf(state).length)h+='<div class="card"><div class="section-title">🎫 我的卡片与核销记录</div>'+cardLogHTML(state)+'</div>';
-  if(state.redeemed.length)h+='<div class="card"><div class="section-title">🧾 兑换记录</div>'+state.redeemed.map(id=>{const r=REWARDS.find(x=>x.id===id);return '<div class="row" style="padding:5px 0">'+rewardAvaHTML(r,true,'sm')+'<div style="font-size:12px;font-weight:700">'+r.n+'</div><span class="muted" style="font-size:11px;margin-left:auto">'+r.cost+'⭐</span></div>'}).join('')+'</div>';
+  if(state.redeemed.length)h+='<div class="card"><div class="section-title">🎁 已获奖励</div>'+state.redeemed.map(id=>{const r=REWARDS.find(x=>x.id===id);return '<div class="row" style="padding:5px 0">'+rewardAvaHTML(r,true,'sm')+'<div style="font-size:12px;font-weight:700">'+r.n+'</div><span class="muted" style="font-size:11px;margin-left:auto">累计达标自动解锁</span></div>'}).join('')+'</div>';
   return h;
 }
 
@@ -3353,6 +3374,7 @@ async function studentLoginWithName(rawSid,rawName,classId){
   const raw=String(rawSid||'').trim(),nm=String(rawName||'').trim();
   if(!raw){toast('请输入学号');return false}
   if(!nm){toast('请输入姓名（学号与姓名缺一不可）');return false}
+  if(!validRealName(nm)){toast(invalidRealNameMsg(nm));return false}
   const sid=normalizeSid(raw);
   if(!validStudentSid(sid)){toast('学号须为 25 开头的六位数（如 252101，旧学号 2101 也可）');return false}
   const known=studentKnownName(sid);
@@ -3379,6 +3401,7 @@ function studentLoginById(rawSid,classId,optName){
   if(!validStudentSid(sid)){toast('学号须为 25 开头的六位数（如 252101，旧学号 2101 也可）');return false}
   const rawName=String(optName||'').trim();
   if(!rawName){toast('请输入姓名（学号与姓名缺一不可）');return false}
+  if(!validRealName(rawName)){toast(invalidRealNameMsg(rawName));return false}
   let r=state.roster[sid];
   const mem=ORG.members&&ORG.members[sid],isNew=!r;
   /* 已有姓名必须与输入一致；无记录或占位姓名（学号本身）时以本次输入为准并登记 */
@@ -3500,7 +3523,7 @@ function classRankHTML(){
   const scope=classFilter==='all'?'全部可见班级':(classFilter==='none'?'未分班':className(classFilter));
   const top=list.slice(0,10);
   let h='<div class="card"><div class="section-title">🏆 班级积分榜 <span class="tag">'+esc(scope)+' · 前 '+top.length+' 名</span></div>';
-  h+='<div class="hint" style="margin-bottom:8px">按学生当前积分排序（打卡、练习、词汇通关、兑换后余额；勋章仅荣誉不计分）；点「👁 查看」可看该生全部明细。</div>';
+  h+='<div class="hint" style="margin-bottom:8px">按学生当前积分排序（捆绑打卡、词汇过关奖励、减免卡扣款后余额；勋章仅荣誉不计分）；点「👁 查看」可看该生全部明细。</div>';
   h+='<div style="display:flex;flex-direction:column;gap:6px">';
   top.forEach(function(s,i){
     const id=s.identity||{},rk=(i+1)+'.';
@@ -3756,6 +3779,7 @@ function rosterRows(){
   list.sort((a,b)=>sortVal(b)-sortVal(a));
   if(!list.length)return '<div class="hint">当前范围内暂无学生。'+(classFilter==='all'?'学生完成打卡或练习后会自动出现在这里。':'可切换上方「班级栏」查看其它班级，或先「刷新云端」。')+'</div>';
   let h='',ts=today();
+  h+='<div class="row" style="gap:8px;align-items:center;margin:0 0 10px;padding:9px 11px;background:var(--soft);border-radius:10px"><label class="hint" style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="delCheckAll" style="width:18px;height:18px">全选当前列表</label><button class="btn ghost sm" id="batchDelBtn" style="color:var(--accent)">🗑 批量删除所选</button><span class="hint" style="font-size:11px">勾选后可一次删除多名学生（含云端记录，不可恢复）</span></div>';
   list.forEach(s=>{
     const id=s.identity||{},sday=(s.daily||{})[ts]||{},days=Object.keys(s.daily||{});
     const cd=days.filter(k=>((s.daily[k]||{}).checked||[]).length>0).length;
@@ -3769,7 +3793,7 @@ function rosterRows(){
     const vMin=Math.round((s.vocabSeconds||0)/60),pMin=Math.round((s.practiceSeconds||0)/60),rMin=Math.max(0,Math.round((s.totalSeconds||0)/60)-vMin-pMin);
     const dupN=nameCnt[id.name||'']||0;
     const cl=classLabelOf(id.sid||'');
-    h+='<div class="stu-row" data-student="'+esc(id.sid||'')+'"><div class="row"><div><b>'+esc(id.name||'未命名')+'</b> <span class="muted" style="font-size:11px">'+esc(id.sid||'')+'</span> <span class="badge'+(cl==='未分班'?' o':'')+'" style="font-size:10px">🏷 '+esc(cl)+'</span>'+(dupN>1?' <span class="badge o" title="同名不同学号视为不同人员">重名 ×'+dupN+'</span>':'')+'</div><div style="display:flex;align-items:center;gap:6px"><span class="badge '+(tc?'g':'')+'">'+(tc?'今日已打卡 '+tc+' 篇':'今日未打卡')+'</span><button class="btn ghost sm" data-student="'+esc(id.sid||'')+'" title="查看该生积分与全部学习数据" style="padding:2px 8px">👁 查看</button><button class="btn ghost sm" data-editsid="'+esc(id.sid||'')+'" title="修改学号" style="padding:2px 8px">✏️</button><button class="btn ghost sm" data-delstu="'+esc(id.sid||'')+'" title="删除该学生" style="padding:2px 8px;color:var(--accent)">🗑</button></div></div><div class="stu-meta"><span>打卡 '+cd+' 天</span><span>练习 '+acc+'% · 词汇 '+vAcc+'%</span><span>用时 词'+vMin+'分/练'+pMin+'分/读'+rMin+'分</span><span>'+(s.points||0)+'⭐</span><span>🎯词汇 '+vCleared+'/'+vTotal+' · '+Math.round(vb.merit||0)+'战功</span>'+(vMk?'<span>常错:'+esc(vMk)+'</span>':'')+'</div>'+(first?'<div class="hint" style="font-size:11px;margin-top:4px">今日专属题：'+esc(first.title)+'</div>':'')+'</div>';
+    h+='<div class="stu-row" data-student="'+esc(id.sid||'')+'"><div class="row" style="align-items:flex-start"><input type="checkbox" class="del-check" data-delcheck="'+esc(id.sid||'')+'" style="width:18px;height:18px;margin-top:3px;flex:none"><div style="flex:1"><b>'+esc(id.name||'未命名')+'</b> <span class="muted" style="font-size:11px">'+esc(id.sid||'')+'</span> <span class="badge'+(cl==='未分班'?' o':'')+'" style="font-size:10px">🏷 '+esc(cl)+'</span>'+(dupN>1?' <span class="badge o" title="同名不同学号视为不同人员">重名 ×'+dupN+'</span>':'')+'<div style="display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap"><span class="badge '+(tc?'g':'')+'">'+(tc?'今日已打卡 '+tc+' 篇':'今日未打卡')+'</span><button class="btn ghost sm" data-student="'+esc(id.sid||'')+'" title="查看该生积分与全部学习数据" style="padding:2px 8px">👁 查看</button><button class="btn ghost sm" data-editsid="'+esc(id.sid||'')+'" title="修改学号" style="padding:2px 8px">✏️</button><button class="btn ghost sm" data-delstu="'+esc(id.sid||'')+'" title="删除该学生" style="padding:2px 8px;color:var(--accent)">🗑</button></div></div></div><div class="stu-meta"><span>打卡 '+cd+' 天</span><span>练习 '+acc+'% · 词汇 '+vAcc+'%</span><span>用时 词'+vMin+'分/练'+pMin+'分/读'+rMin+'分</span><span>'+(s.points||0)+'⭐</span><span>🎯词汇 '+vCleared+'/'+vTotal+' · '+Math.round(vb.merit||0)+'战功</span>'+(vMk?'<span>常错:'+esc(vMk)+'</span>':'')+'</div>'+(first?'<div class="hint" style="font-size:11px;margin-top:4px">今日专属题：'+esc(first.title)+'</div>':'')+'</div>';
   });
   return h;
 }
@@ -3816,11 +3840,11 @@ function enrollHTML(){
   const mems=ORG.members||{};
   let h='<div class="card"><div class="section-title">👥 学生加入 <span class="tag">老师统一导入 · 学生可直接加入</span></div>';
   h+='<div class="hint" style="margin-bottom:8px">学生无需加入码和密码：在登录页<b>同时输入学号和姓名（必须匹配）</b>即可进入并自动归班；老师也可以在这里统一导入名单，同一学号只保留一个人。</div>';
-  h+='<div class="row" style="margin:0 0 8px;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn primary sm" data-import="all">📥 一键导入学生名单</button><span class="hint" style="font-size:11px">支持 Excel(.xlsx) / CSV / TXT，选文件后自动按学号分到 2521 / 2522 班，不用逐行粘贴</span></div>';
+  h+='<div class="row" style="margin:0 0 8px;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn primary sm" data-import="all">📥 文件导入名单</button><button class="btn ghost sm" data-enroll="all">📋 粘贴名单增添</button><span class="hint" style="font-size:11px">文件支持 Excel(.xlsx) / CSV / TXT；班级按学号自动归班，无需手动分班</span></div>';
   mine.forEach(function(c){
     const list=Object.keys(mems).filter(function(sid){const m=mems[sid];return m&&(m.cid===c.id)});
     const names=list.slice(0,8).map(function(sid){return (mems[sid].name||sid)}).join('、');
-    h+='<div class="org-row"><div style="flex:1;min-width:0"><b>'+esc(c.name)+'</b><div class="hint" style="font-size:11px">已加入 <b>'+list.length+'</b> 人'+(names?(' · '+esc(names)+(list.length>8?'…':'')):'')+'</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn ghost sm" data-import="'+esc(c.id)+'">📥 导入</button><button class="btn ghost sm" data-enroll="'+esc(c.id)+'">批量加入</button></div></div>';
+    h+='<div class="org-row"><div style="flex:1;min-width:0"><b>'+esc(c.name)+'</b><div class="hint" style="font-size:11px">已加入 <b>'+list.length+'</b> 人'+(names?(' · '+esc(names)+(list.length>8?'…':'')):'')+'</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn ghost sm" data-import="'+esc(c.id)+'">📥 导入</button><button class="btn ghost sm" data-enroll="'+esc(c.id)+'">增添</button></div></div>';
   });
   h+='<div class="hint" style="margin-top:8px;font-size:11px">换设备时用管理员后台「导出配置 / 导入配置」同步名单；学生自助加入的账号会自动出现在对应班级里。</div></div>';
   return h;
@@ -3908,6 +3932,7 @@ function parseRosterCells(cells){
   let name='';
   for(let i=0;i<arr.length;i++){if(i===si)continue;if(/^\d+$/.test(arr[i]))continue;if(/^(序号|学号|姓名|班级|性别|备注)$/.test(arr[i]))continue;name=arr[i];break}
   if(!name||name===sid)return null;
+  if(!validRealName(name))return {sid:sid,name:name,badName:true};
   return {sid:sid,name:name};
 }
 async function readRosterFile(file){
@@ -3945,6 +3970,7 @@ async function importRosterFile(file,scope){
   rows.forEach(function(cells){
     const p=parseRosterCells(cells);
     if(!p)return;
+    if(p.badName){res.skip++;if(res.lines.length<10)res.lines.push(p.name+' '+p.sid+'：姓名须为汉字，已跳过');return}
     const sid=p.sid,name=p.name;
     /* 同一份表格里同一学号出现两次：只认第一条，后面的视为重复学号 */
     if(seenSid[sid]&&seenSid[sid]!==name){
@@ -3990,45 +4016,46 @@ function openImportResult(res){
   $('#impDone').onclick=closeModal;
 }
 function openEnrollModal(cid){
-  const c=classById(cid);if(!c||!staffAuthed())return;
-  if(!adminAuthed&&teacherClassIds().indexOf(cid)<0){toast('你没有被授权管理该班');return}
+  if(!staffAuthed())return;
+  const c=classById(cid);
+  if(c&&!adminAuthed&&teacherClassIds().indexOf(cid)<0){toast('你没有被授权管理该班');return}
   const m=$('#modal');
-  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>👥 批量加入 · '+esc(c.name)+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">'
-    +'<div class="hint" style="margin-bottom:8px">每行一位学生，格式「学号 姓名」或「姓名 学号」，例如 <b>252101 张小明</b>（旧学号 2101 会自动补成 252101）。学生登录不需要加入码。</div>'
+  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>👥 批量增添学生'+(c?(' · '+esc(c.name)):'')+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">'
+    +'<div class="hint" style="margin-bottom:8px">每行一位学生，格式「学号 姓名」或「姓名 学号」，例如 <b>252101 张小明</b>（旧学号 2101 会自动补成 252101）。姓名须为汉字；班级按学号自动归班，无需手动分班。学生登录不需要加入码。</div>'
     +'<textarea id="enrollText" rows="9" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;font-size:14px;line-height:1.7" placeholder="252101 张小明&#10;252102 李小红&#10;252103 王小刚"></textarea>'
-    +'<div class="hint" id="enrollTip" style="margin-top:8px">学号须为 25 开头的六位数（旧四位数会自动补 25）；重复学号会自动覆盖姓名。</div>'
-    +'<button class="btn primary" id="enrollGo" style="width:100%;margin-top:10px;padding:12px">加入这些学生</button></div></div>';
+    +'<div class="hint" id="enrollTip" style="margin-top:8px">学号须为 25 开头的六位数（旧四位数会自动补 25）；重复学号只保留第一条。</div>'
+    +'<button class="btn primary" id="enrollGo" style="width:100%;margin-top:10px;padding:12px">增添这些学生</button></div></div>';
   m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
   $('#enrollGo').onclick=function(){
     const lines=String($('#enrollText').value||'').split(/\r?\n/).map(function(x){return x.trim()}).filter(Boolean);
     if(!lines.length){toast('请先粘贴学生名单');return}
-    const prefixOfClass=classKeyOfName(c.name);
     let ok=0,skip=[];const seenSid={};
     lines.forEach(function(line){
       const parts=line.split(/[\s,，、\t]+/).filter(Boolean);
       const si=parts.findIndex(function(p){return validStudentSid(p)||/^2[12]\d{2,4}$/.test(p)});
-      if(si<0){skip.push(line);return}
+      if(si<0){skip.push(line+'（未识别到学号）');return}
       const sid=normalizeSid(parts[si]),name=parts.filter(function(p,i){return i!==si}).join('')||sid;
-      const pref=sidClassKey(sid);
-      if(prefixOfClass&&pref!==prefixOfClass){skip.push(line+'（学号不属于本班）');return}
+      if(!validRealName(name)){skip.push(line+'（姓名须为汉字）');return}
       if(seenSid[sid]&&seenSid[sid]!==name){skip.push(line+'（与「'+seenSid[sid]+'」学号重复）');return}
       seenSid[sid]=name;
       const pm=ORG.members[sid],ps=state.roster[sid];
       const used=!!(pm&&pm.name&&pm.name!==name&&ps&&((ps.totalEarned||0)>0||Object.keys(ps.daily||{}).length));
       if(used){skip.push(line+'（学号已属「'+pm.name+'」，同一学号只能一人使用）');return}
-      ORG.members[sid]=Object.assign({},ORG.members[sid]||{},{name:name,cid:cid,at:Date.now(),by:teacherName()});
+      const cid2=autoClassIdBySid(sid)||(c?cid:'');
+      if(!adminAuthed&&teacherClassIds().indexOf(cid2)<0){skip.push(line+'（不在你授权的班级）');return}
+      ORG.members[sid]=Object.assign({},ORG.members[sid]||{},{name:name,cid:cid2,at:Date.now(),by:teacherName()});
       const r=state.roster[sid]||defState();
       r.name=name;
-      r.identity=Object.assign({},r.identity||{},{name:name,sid:sid,class:cid});
+      r.identity=Object.assign({},r.identity||{},{name:name,sid:sid,class:cid2});
       if(!r.studentPin)r.studentPin=STUDENT_INITIAL_PIN;
       state.roster[sid]=r;
-      ORG.studentClass[sid]=cid;
+      ORG.studentClass[sid]=cid2;
       ok++;
     });
     saveOrg();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
     const dd=dedupeSids();
     closeModal();render();
-    toast('已加入 '+ok+' 名学生'+(dd.removed?('，自动合并重复学号 '+dd.removed+' 条'):'')+(skip.length?('，跳过 '+skip.length+' 行（格式、学号不符或学号已被占用）'):''));
+    toast('已增添 '+ok+' 名学生'+(dd.removed?('，自动合并重复学号 '+dd.removed+' 条'):'')+(skip.length?('，跳过 '+skip.length+' 行（格式、姓名/学号不符或学号已被占用）'):''));
   };
 }
 /* ===== 管理员：教师开通码 ===== */
@@ -4083,12 +4110,12 @@ function orgManageHTML(){
   h+='<div class="section-title" style="font-size:13px;margin-top:6px">🏷 班级 <span class="tag">'+ORG.classes.length+' 个</span></div>';
   h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0 6px"><input id="newClassName" placeholder="如 2521班" style="flex:1;min-width:130px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><button class="btn primary sm" id="addClassBtn">＋ 新建班级</button><button class="btn ghost sm" id="autoClassBtn">⚡ 建2521/2522班</button><button class="btn ghost sm" id="sid25Btn">🚀 学号升级为25前缀</button><button class="btn ghost sm" id="dedupeBtn">🧹 合并重复学号</button><button class="btn ghost sm" id="rescreenClassBtn">🔄 重新筛选班级</button></div>';
   h+='<div class="hint" style="margin-bottom:10px;font-size:11px">归班规则（强制）：学号 <b>2521</b> 开头一律归「2521班」，<b>2522</b> 开头归「2522班」，登录即生效，手动分班表与旧班级记录都不再覆盖。旧学号（2101 等）会自动升级为 252101；点「🚀 学号升级为25前缀」可一次性把本机与云端的旧学号全部改成新学号并保留历史数据。</div>';
-  if(!ORG.classes.length)h+='<div class="hint" style="margin-bottom:8px">还没有班级。新建后可用「批量分班」按学号前缀一次性归班。</div>';
+  if(!ORG.classes.length)h+='<div class="hint" style="margin-bottom:8px">还没有班级。学生按学号自动归班，无需手动分班。</div>';
   if((ORG.delKeys||[]).length)h+='<div class="hint" style="margin-bottom:8px;font-size:11px">已删除的班级键：<b>'+esc(ORG.delKeys.join('、'))+'</b>（需要恢复时，用同名班级「＋ 新建班级」即可，如 2521班）。</div>';
   ORG.classes.forEach(c=>{
     const n=base.filter(o=>classOf(o.sid)===c.id).length;
     const ts=(ORG.teachers||[]).filter(t=>classesForTeacher(t).indexOf(c.id)>=0).map(t=>t.name||t.phone).join('、');
-    h+='<div class="org-row"><div style="flex:1;min-width:0"><b>'+esc(c.name)+'</b><div class="hint" style="font-size:11px">'+n+' 人 · '+(ts?('教师：'+esc(ts)):'未分配教师')+'</div></div><button class="btn ghost sm" data-classview="'+esc(c.id)+'">👥 学生与积分</button><button class="btn ghost sm" data-renclass="'+esc(c.id)+'">改名</button><button class="btn ghost sm" data-batchclass="'+esc(c.id)+'">批量分班</button><button class="btn ghost sm" data-delclass="'+esc(c.id)+'" style="color:var(--accent)">删除</button></div>';
+    h+='<div class="org-row"><div style="flex:1;min-width:0"><b>'+esc(c.name)+'</b><div class="hint" style="font-size:11px">'+n+' 人 · '+(ts?('教师：'+esc(ts)):'未分配教师')+'</div></div><button class="btn ghost sm" data-classview="'+esc(c.id)+'">👥 学生与积分</button><button class="btn ghost sm" data-renclass="'+esc(c.id)+'">改名</button><button class="btn ghost sm" data-delclass="'+esc(c.id)+'" style="color:var(--accent)">删除</button></div>';
   });
   h+='<div class="section-title" style="font-size:13px;margin-top:12px">👩‍🏫 教师账号 <span class="tag">'+ORG.teachers.length+' 位</span></div>';
   h+='<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0 10px"><input id="newTPhone" type="tel" inputmode="numeric" maxlength="11" placeholder="手机号" style="flex:1;min-width:110px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><input id="newTName" placeholder="姓名" style="flex:1;min-width:80px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><input id="newTPin" type="password" inputmode="numeric" maxlength="12" placeholder="初始密码" style="flex:1;min-width:90px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px"><button class="btn primary sm" id="addTeacherBtn">＋ 添加教师</button></div>';
@@ -4112,16 +4139,6 @@ function autoCreatePrefixClasses(){
   });
   const rs=rescreenSidClasses();render();
   toast((added.length?('已创建 '+added.join('、')+'；'):'2521班 / 2522班 已存在；')+'已按学号重新筛选：2521 开头 '+rs.n21+' 人、2522 开头 '+rs.n22+' 人已归班'+(rs.clean?('，清理误分 '+rs.clean+' 人'):''));
-}
-function openBatchClassModal(cid){
-  const c=classById(cid);if(!c||!adminAuthed)return;
-  const m=$('#modal');
-  m.innerHTML='<div class="sheet"><div class="sheet-head"><h3>🏷 批量分班 · '+esc(c.name)+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body"><div class="hint" style="margin-bottom:10px">按学号前缀把学生归入该班（留空表示全部学生）。默认只处理未分班学生；勾选「覆盖已有班级」会改掉已归班的学生。</div><input id="bcPrefix" placeholder="学号前缀，如 210（留空=全部）" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:11px;font-size:14px"><label class="hint" style="display:flex;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" id="bcForce" style="width:18px;height:18px">覆盖已有班级</label><button class="btn primary" id="bcGo" style="width:100%;margin-top:12px;padding:12px">开始分班</button></div></div>';
-  m.classList.remove('hidden');$('#closeModal').onclick=closeModal;
-  $('#bcGo').onclick=()=>{
-    const n=assignClassBulk(cid,$('#bcPrefix').value.trim(),$('#bcForce').checked);
-    closeModal();render();toast(n?('已把 '+n+' 名学生归入 '+c.name):'没有符合条件的学生');
-  };
 }
 function openRenameClassModal(cid){
   const c=classById(cid);if(!c||!adminAuthed)return;
@@ -4193,8 +4210,9 @@ function pointsBreakdown(s){
   const practice=0;
   const vocab=0; /* 词汇评级 S/A/B 仅荣誉展示，不计分 */
   const vocabBonus=vocabBonusTotal(s);
-  const spent=(s.redeemed||[]).reduce((n,id)=>{const r=REWARDS.find(x=>x.id===id&&!x.card);return n+(r?r.cost:0)},0)+cardSpend(s);
-  const spentN=(s.redeemed||[]).filter(id=>!REWARDS.find(x=>x.id===id&&x.card)).length+cardLogOf(s).filter(e=>e.type==='buy').length;
+  /* v20261222af：证书/头像框/主题/优惠券按累计达标自动解锁、不扣积分，不计入兑换支出；仅减免卡扣款计入 */
+  const spent=cardSpend(s);
+  const spentN=cardLogOf(s).filter(e=>e.type==='buy').length;
   const earned=checkin+bonus+practice+vocabBonus;
   return {ckDays:ckDays,bonusDays:bonusDays,checkin:checkin,bonus:bonus, practice:practice,vocab:vocab,vocabBonus:vocabBonus,badges:badgePointSum(s),
     spent:spent,spentN:spentN,earned:earned,cur:s.points||0,totalEarned:s.totalEarned||0};
@@ -4204,7 +4222,7 @@ function openStudentDetail(sid){
   const id=s.identity||{},days=Object.keys(s.daily||{}).sort().reverse();
   let h='<div class="sheet"><div class="sheet-head"><h3>'+esc(id.name||'学生')+' · '+esc(id.sid||'')+'</h3><button class="close-x" id="closeModal">×</button></div><div class="sheet-body">';
   const pinState=!s.studentPin?'未设置':(s.studentPin==='985211'?'初始密码（985211）':'已自定义');
-  h+='<div class="card"><div class="hint" style="margin:0 0 8px">🏷 班级：<b>'+esc(classLabelOf(id.sid||sid))+'</b>'+(ORG.classes.length&&staffAuthed()?' <select id="stuClassSel" style="border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px;background:#fff;margin-left:6px"><option value="">未分班</option>'+ORG.classes.map(c=>'<option value="'+esc(c.id)+'"'+(classOf(id.sid||sid)===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select>':'')+'</div>'+'<div class="row" style="flex-wrap:wrap;gap:8px"><div class="hint" style="margin:0;flex:1;min-width:140px">当前学号：<b>'+esc(id.sid||'—')+'</b></div><button class="btn primary sm" id="impersonateStuBtn">🎓 以学生身份登录</button><button class="btn ghost sm" id="exportStuBtn">📤 导出该生报告</button><button class="btn ghost sm" id="editSidBtn">✏️ 修改学号</button><button class="btn ghost sm" id="resetStuPinBtn">🔑 重置学生密码</button><button class="btn ghost sm" id="delStudentBtn" style="color:var(--accent)">🗑 删除学生</button></div><div class="hint" style="margin-top:6px">最近登录：<b>'+(s.lastLogin?new Date(s.lastLogin).toLocaleString('zh-CN')+(s.lastLoginBy?'（'+esc(s.lastLoginBy)+'）':''):'—')+'</b> · 最近活跃：<b>'+(s.lastActive?new Date(s.lastActive).toLocaleString('zh-CN'):'—')+'</b> · 登录密码：<b>'+pinState+'</b> · 累计获得 <b>'+(s.totalEarned||0)+'⭐</b> · 累计学习 <b>'+Math.round((s.totalSeconds||0)/60)+' 分钟</b></div><div class="hint" style="margin-top:4px">同名不同学号视为不同人员；删除会连同云端记录一起移除，不可恢复。</div></div>';
+  h+='<div class="card"><div class="hint" style="margin:0 0 8px">🏷 班级：<b>'+esc(classLabelOf(id.sid||sid))+'</b> <span class="muted" style="font-size:11px">（按学号自动归班）</span></div>'+'<div class="row" style="flex-wrap:wrap;gap:8px"><div class="hint" style="margin:0;flex:1;min-width:140px">当前学号：<b>'+esc(id.sid||'—')+'</b></div><button class="btn primary sm" id="impersonateStuBtn">🎓 以学生身份登录</button><button class="btn ghost sm" id="exportStuBtn">📤 导出该生报告</button><button class="btn ghost sm" id="editSidBtn">✏️ 修改学号</button><button class="btn ghost sm" id="resetStuPinBtn">🔑 重置学生密码</button><button class="btn ghost sm" id="delStudentBtn" style="color:var(--accent)">🗑 删除学生</button></div><div class="hint" style="margin-top:6px">最近登录：<b>'+(s.lastLogin?new Date(s.lastLogin).toLocaleString('zh-CN')+(s.lastLoginBy?'（'+esc(s.lastLoginBy)+'）':''):'—')+'</b> · 最近活跃：<b>'+(s.lastActive?new Date(s.lastActive).toLocaleString('zh-CN'):'—')+'</b> · 登录密码：<b>'+pinState+'</b> · 累计获得 <b>'+(s.totalEarned||0)+'⭐</b> · 累计学习 <b>'+Math.round((s.totalSeconds||0)/60)+' 分钟</b></div><div class="hint" style="margin-top:4px">同名不同学号视为不同人员；删除会连同云端记录一起移除，不可恢复。</div></div>';
   h+='<div class="grid3"><div class="card stat-card"><div class="stat-num">'+(s.points||0)+'</div><div class="stat-unit">积分</div></div><div class="card stat-card"><div class="stat-num">'+(s.totalQuestions?Math.round(s.totalCorrect/s.totalQuestions*100):0)+'%</div><div class="stat-unit">正确率</div></div><div class="card stat-card"><div class="stat-num">'+days.filter(k=>(s.daily[k].checked||[]).length).length+'</div><div class="stat-unit">打卡天数</div></div></div>';
   const svb=vocabAgg(s.vocab);
   const svAcc=svb.hit+svb.miss?Math.round(svb.hit/(svb.hit+svb.miss)*100):0;
@@ -4226,11 +4244,11 @@ function openStudentDetail(sid){
     +'<tr><td>🎯 词汇评级（S/A/B）</td><td>荣誉展示，不计分</td><td>+0</td></tr>'
     +'<tr><td>🕹 过关 / 周月 / 整库奖励</td><td>过一关+20、周奖励、整库奖励</td><td>+'+bp.vocabBonus+'</td></tr>'
     +'<tr><td>🏅 勋章</td><td>仅荣誉，不计入积分</td><td>0</td></tr>'
-    +'<tr><td style="color:var(--accent)">🎁 兑换扣除</td><td>已兑换 '+bp.spentN+' 项</td><td style="color:var(--accent)">-'+bp.spent+'</td></tr>'
-    +'<tr><td><b>合计</b></td><td>捆绑 + 词汇全部奖励 − 兑换（阅读打卡、练习不单独计分；勋章不计分）</td><td><b>'+calc+'</b></td></tr></table>'
+    +'<tr><td style="color:var(--accent)">🎫 减免卡扣款</td><td>核销/购卡 '+bp.spentN+' 项</td><td style="color:var(--accent)">-'+bp.spent+'</td></tr>'
+    +'<tr><td><b>合计</b></td><td>捆绑 + 词汇全部奖励 − 减免卡扣款（阅读打卡、练习不单独计分；勋章不计分）</td><td><b>'+calc+'</b></td></tr></table>'
     +'<div class="hint" style="margin-top:6px">'+(bp.cur===calc?'✅ 与当前积分一致':'⚠️ 当前积分 '+bp.cur+'，按记录推算 '+calc+'（差 '+(bp.cur-calc)+'，多为旧规则或历史数据）')+'</div></div>';
   h+='<div class="card"><div class="section-title">🏅 已获勋章</div><div class="hint">'+((s.badges||[]).map(x=>{const b=BADGES.find(y=>y.id===x);return b?b.ic+' '+b.n:''}).filter(Boolean).join('、')||'暂无')+'</div></div>';
-  h+='<div class="card"><div class="section-title">🎁 已兑换奖励 <span class="tag">'+((s.redeemed||[]).length)+'/'+REWARDS.length+'</span></div>'+(s.redeemed&&s.redeemed.length?'<div class="row" style="flex-wrap:wrap;gap:10px">'+s.redeemed.map(id=>{const r=REWARDS.find(x=>x.id===id);return r?'<div style="text-align:center;width:60px"><div style="display:flex;justify-content:center">'+rewardAvaHTML(r,true,'sm')+'</div><div style="font-size:10px;font-weight:700;margin-top:3px">'+r.n+'</div></div>':''}).join('')+'</div>':'<div class="hint">暂无兑换记录</div>')+'</div>';
+  h+='<div class="card"><div class="section-title">🎁 已获奖励 <span class="tag">'+((s.redeemed||[]).length)+'/'+REWARDS.length+'</span></div>'+(s.redeemed&&s.redeemed.length?'<div class="row" style="flex-wrap:wrap;gap:10px">'+s.redeemed.map(id=>{const r=REWARDS.find(x=>x.id===id);return r?'<div style="text-align:center;width:60px"><div style="display:flex;justify-content:center">'+rewardAvaHTML(r,true,'sm')+'</div><div style="font-size:10px;font-weight:700;margin-top:3px">'+r.n+'</div></div>':''}).join('')+'</div>':'<div class="hint">暂无奖励记录</div>')+'</div>';
   const pendingCards=cardPendingList(s);
   h+='<div class="card"><div class="section-title">🎫 卡片与核销 <span class="tag">待核销 '+pendingCards.length+'</span></div>';
   REWARDS.filter(r=>r.card).forEach(r=>{h+='<div class="row" style="padding:6px 0"><span style="flex:1;font-size:12px">'+r.ic+' '+r.n+' <span class="muted">('+r.cost+'⭐/张)</span></span><span class="badge">可换 '+cardExchangeable(r.id,s)+' 张</span><span class="badge o">待核销 '+cardPending(r.id,s)+'</span><span class="badge">已核销 '+cardUsed(r.id,s)+' 次</span><button class="btn ghost sm" data-carddirect="'+esc(sid)+'" data-card="'+r.id+'" style="padding:2px 8px">直接核销</button></div>'});
@@ -4290,7 +4308,6 @@ function openStudentDetail(sid){
   $('#resetStuPinBtn').onclick=()=>openStudentPinReset(sid);
   $('#exportStuBtn').onclick=()=>exportStudentReport(sid);
   if($('#impersonateStuBtn'))$('#impersonateStuBtn').onclick=()=>teacherLoginAsStudent(sid);
-  if($('#stuClassSel'))$('#stuClassSel').onchange=()=>{const v=$('#stuClassSel').value;setStudentClass(sid,v);toast('已设为 '+(v?className(v):'未分班'));openStudentDetail(sid)};
 }
 /* 教师导出单个学生完整报告（JSON，含积分明细与全部学习记录） */
 function exportStudentReport(sid){
@@ -4320,19 +4337,45 @@ function deleteStudentConfirm(sid){
   if(!confirm('确定删除学生「'+nm+' · '+sid+'」吗？\n其全部学习记录将被移除，云端记录同步删除。此操作不可恢复！'))return;
   deleteStudent(sid);
 }
+function cloudDeleteOne(sid){
+  if(!cloudReady())return Promise.resolve(false);
+  return fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?sid=eq.'+encodeURIComponent(sid),{method:'DELETE',headers:cloudHeaders({'Prefer':'return=minimal'})})
+    .then(r=>r.ok).catch(()=>false);
+}
 function deleteStudent(sid){
   if(!staffAuthed()){toast('仅教师/管理员可删除学生');return}
   if(!state.roster[sid])return;
   clearTimeout(_cloudTimer);
   delete state.roster[sid];
+  if(ORG.members)delete ORG.members[sid];
+  if(ORG.studentClass)delete ORG.studentClass[sid];
   if(state.identity&&state.identity.sid===sid){state.identity=null;practiceState.articleId=null;practiceState.submitted=false;practiceState.user={};practiceState.result=null;}
-  try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
+  saveOrg();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
   closeModal();render();
   toast('已删除学生 '+sid+(cloudReady()?'，正在删除云端记录…':'（云端未配置，仅删本机）'));
-  if(!cloudReady())return;
-  fetch(CLOUD.url+'/rest/v1/'+CLOUD.table+'?sid=eq.'+encodeURIComponent(sid),{method:'DELETE',headers:cloudHeaders({'Prefer':'return=minimal'})})
-    .then(r=>{cloudState=r.ok?'on':'error';toast(r.ok?'云端记录已删除':'云端删除失败：请点「刷新云端」核对')})
-    .catch(()=>{cloudState='error';toast('云端删除失败：请点「刷新云端」核对')});
+  cloudDeleteOne(sid).then(ok=>{cloudState=cloudReady()?(ok?'on':'error'):cloudState;toast(ok?'云端记录已删除':'云端删除失败：请点「刷新云端」核对')});
+}
+function deleteStudents(sids){
+  if(!staffAuthed()){toast('仅教师/管理员可删除学生');return}
+  sids=(sids||[]).filter(sid=>state.roster[sid]);
+  if(!sids.length){toast('请先勾选要删除的学生');return}
+  const names=sids.map(sid=>((state.roster[sid].identity&&state.roster[sid].identity.name)||sid)+' · '+sid).join('\n');
+  if(!confirm('确定批量删除以下 '+sids.length+' 名学生吗？\n其全部学习记录将被移除，云端记录同步删除。此操作不可恢复！\n\n'+names))return;
+  clearTimeout(_cloudTimer);
+  sids.forEach(sid=>{
+    delete state.roster[sid];
+    if(ORG.members)delete ORG.members[sid];
+    if(ORG.studentClass)delete ORG.studentClass[sid];
+  });
+  if(state.identity&&sids.indexOf(state.identity.sid)>=0){state.identity=null;practiceState.articleId=null;practiceState.submitted=false;practiceState.user={};practiceState.result=null;}
+  saveOrg();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
+  closeModal();render();
+  toast('已删除 '+sids.length+' 名学生'+(cloudReady()?'，正在删除云端记录…':'（云端未配置，仅删本机）'));
+  Promise.all(sids.map(cloudDeleteOne)).then(results=>{
+    const okN=results.filter(Boolean).length;
+    cloudState=cloudReady()?(okN===sids.length?'on':'error'):cloudState;
+    toast(okN===sids.length?'云端记录已全部删除':('云端删除 '+okN+'/'+sids.length+'，失败请点「刷新云端」核对'));
+  });
 }
 function openSidEditModal(oldSid){
   if(!staffAuthed())return;
@@ -4706,8 +4749,6 @@ $('#main').addEventListener('click',e=>{
     saveOrg();syncRosterIdentityClass();render();
     toast('已删除「'+c.name+'」：该班学生回到未分班，系统不会再自动建回这个班');return;
   }
-  const bc=e.target.closest('[data-batchclass]');
-  if(bc){openBatchClassModal(bc.dataset.batchclass);return}
   if(e.target.id==='addTeacherBtn'){
     if(!adminAuthed)return;
     const ph=$('#newTPhone').value.trim(),nm=$('#newTName').value.trim(),pin=$('#newTPin').value.trim();
@@ -4780,6 +4821,9 @@ $('#main').addEventListener('click',e=>{
   if(det){const dt=det.dataset.detailCat!==undefined?'cat':(det.dataset.detailPractice!==undefined?'practice':(det.dataset.detailDay!==undefined?'day':det.dataset.detail));const dv=det.dataset.detailCat!==undefined?det.dataset.detailCat:(det.dataset.detailDay!==undefined?det.dataset.detailDay:det.dataset.detailPractice);openDetail(dt,dv);return}
   const ident=e.target.closest('[data-act="identity"]');
   if(ident){openIdentityModal();return}
+  if(e.target.id==='batchDelBtn'){const sids=Array.prototype.slice.call(document.querySelectorAll('.del-check:checked')).map(c=>c.dataset.delcheck);deleteStudents(sids);return}
+  if(e.target.id==='delCheckAll'){const ck=e.target.checked;document.querySelectorAll('.del-check').forEach(c=>c.checked=ck);return}
+  if(e.target.closest('.del-check')){e.stopPropagation();return}
   const editsid=e.target.closest('[data-editsid]');
   if(editsid){openSidEditModal(editsid.dataset.editsid);return}
   const delstu=e.target.closest('[data-delstu]');
@@ -4836,8 +4880,6 @@ $('#main').addEventListener('click',e=>{
   if(rw){openRewardModal(rw.dataset.rwid);return}
   const cu=e.target.closest('[data-carduse]');if(cu){openCardUseModal(cu.dataset.carduse);return}
   const sx=e.target.closest('[data-shard-ex]');if(sx){const cid=sx.dataset.shardEx;if(shardExchange(cid)){toast('兑换成功：'+cardName(cid));render()}return}
-  const rd=e.target.closest('[data-redeem]');
-  if(rd){const id=rd.dataset.redeem;if(redeemReward(id)){toast('兑换成功：'+cardName(id));render()}return}
   if(e.target.id==='exportReport'){exportReport();return}
   if(e.target.id==='exportData'){
     const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='english-hub-backup-'+today()+'.json';a.click();URL.revokeObjectURL(a.href);toast('备份已导出');
@@ -10141,6 +10183,7 @@ function addPointsToSid(sid,n,why){
   if(sid===TEACHER_DEMO_SID){addPoints(n,why);return state.points}
   const r=state.roster&&state.roster[sid];if(!r)return 0;
   r.points=(r.points||0)+n;r.totalEarned=(r.totalEarned||0)+n;r.lastActive=new Date().toISOString();
+  autoGrantRewards(r);
   if(typeof cloudAwardToSid==='function')cloudAwardToSid(sid,n);
   return r.points;
 }
