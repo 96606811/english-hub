@@ -5417,7 +5417,7 @@ window.TW_CAL_SEED = null;
     return String(v).slice(0, 4) + "……";
   }
 
-  function confirmDialog(title, message, onOk) {
+  function confirmDialog(title, message, onOk, onCancel) {
     var overlay = $("#tw-confirm");
     $("#confirm-title").textContent = title;
     $("#confirm-msg").textContent = message;
@@ -5425,8 +5425,8 @@ window.TW_CAL_SEED = null;
     var ok = $("#confirm-ok"), cancel = $("#confirm-cancel");
     function close() { overlay.classList.remove("show"); ok.onclick = null; cancel.onclick = null; }
     ok.onclick = function () { close(); onOk(); };
-    cancel.onclick = close;
-    overlay.onclick = function (e) { if (e.target === overlay) close(); };
+    cancel.onclick = function () { close(); if (onCancel) onCancel(); };
+    overlay.onclick = function (e) { if (e.target === overlay) { close(); if (onCancel) onCancel(); } };
   }
 
   function modalOpen(id) { $("#" + id).classList.add("show"); }
@@ -16961,6 +16961,7 @@ var qrcode = function() {
       if (mode === "login") {
         if (!saved || lockHash(p) !== saved.h) return fail("密码错误，请重试");
         if (rem && rem.checked) trustGrant(); else trustRevoke();
+        window._twCloudPwd = p; // 仅存内存：云端同步用访问密码加密，不落盘
         unlock();
       } else if (mode === "setup" || mode === "forgot-set") {
         if (p.length < 4) return fail("密码至少 4 位");
@@ -16968,6 +16969,7 @@ var qrcode = function() {
         if (!q.value.trim() || !a.value.trim()) return fail("请填写密保问题与答案");
         lockWrite({ h: lockHash(p), q: q.value.trim(), a: lockHash(a.value.trim().toLowerCase()) });
         saved = lockRead();
+        window._twCloudPwd = p; // 仅存内存：云端同步用访问密码加密
         if (rem && rem.checked) trustGrant(); else trustRevoke();
         unlock();
       } else if (mode === "change") {
@@ -16979,6 +16981,7 @@ var qrcode = function() {
           a: a.value.trim() ? lockHash(a.value.trim().toLowerCase()) : saved.a
         });
         saved = lockRead();
+        window._twCloudPwd = pwd2.value; // 新密码即刻成为云端加密密码
         trustRevoke();
         setMode("login");
         err.textContent = "密码已修改，请用新密码进入";
@@ -17036,6 +17039,7 @@ var qrcode = function() {
       var first = A.$(".nav-item[data-view='dashboard']");
       if (first) first.classList.add("active");
       A.switchView("dashboard");
+      if (window.TWCloud) TWCloud.boot();
     }).catch(function (err) {
       showFatal(err && err.message ? err.message : String(err));
     });
@@ -17051,6 +17055,335 @@ var qrcode = function() {
     refreshTopBar: refreshTopBar,
     resetViewState: resetViewState
   };
+})();
+
+</script>
+<script>
+/* SECTION: app-cloud 云端同步（Supabase + AES：全量数据加密上传，任何设备同密码即可取回同一份数据） */
+(function () {
+  "use strict";
+
+  var A = window.TWApp;
+  var SB_URL = "https://strpngixbjziivgbttzc.supabase.co";
+  var SB_KEY = "sb_publishable_m2pMJxkdHH5NE6g-oNwY3g_c6CSn1k-";
+  var TABLE = "workbench_state";
+  var SCOPE = "main";
+  var META_KEY = "tw_cloud_meta_v1";
+  var DEBOUNCE_MS = 5000;
+
+  var meta = (function () {
+    try { return JSON.parse(localStorage.getItem(META_KEY) || "{}") || {}; } catch (e) { return {}; }
+  })();
+  if (meta.enabled === undefined) meta.enabled = true; // 默认开启：数据跟着云端走
+  function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch (e) { } }
+
+  function pwd() { return window._twCloudPwd || ""; }
+  function fmtTime(iso) {
+    if (!iso) return "—";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    function p(n) { return n < 10 ? "0" + n : "" + n; }
+    return (d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+  function status() {
+    return {
+      configured: !!(SB_URL && SB_KEY),
+      enabled: !!meta.enabled,
+      hasPwd: !!pwd(),
+      lastPushAt: meta.lastPushAt || "",
+      lastPullAt: meta.lastPullAt || "",
+      cloudUpdatedAt: meta.lastCloudUpdatedAt || "",
+      cloudInfo: meta.cloudInfo || null,
+      lastError: meta.lastError || ""
+    };
+  }
+  window.TWCloud = {
+    status: status,
+    boot: boot,
+    pushNow: function () { return pushNow(false); }
+  };
+
+  function headers(extra) {
+    var h = { "apikey": SB_KEY };
+    if (extra) for (var k in extra) h[k] = extra[k];
+    return h;
+  }
+  function errMsg(r) {
+    return r.json().catch(function () { return {}; }).then(function (j) {
+      return "HTTP " + r.status + ((j && j.message) ? "：" + j.message : "");
+    });
+  }
+  function fetchRow() {
+    return fetch(SB_URL + "/rest/v1/" + TABLE + "?scope=eq." + SCOPE + "&select=*", { headers: headers() })
+      .then(function (r) {
+        if (!r.ok) return errMsg(r).then(function (t) { throw new Error("云端读取失败（" + t + "）"); });
+        return r.json();
+      })
+      .then(function (rows) { return (rows && rows.length) ? rows[0] : null; });
+  }
+
+  var pushing = false, pullBusy = false, pushTimer = null;
+  function countExams(payload) {
+    var n = 0;
+    (payload.settings || []).forEach(function (s) {
+      if (/^meta@/.test(s.id || "") && s.value && s.value.exams) n += s.value.exams.length;
+    });
+    return n;
+  }
+  function pushNow(silent) {
+    if (silent && !meta.enabled) return Promise.resolve(false);
+    if (!SB_URL) return Promise.resolve(false);
+    if (!pwd()) {
+      meta.lastError = "本机还没有输入访问密码（本机信任自动进入时不知道密码），暂不能上传";
+      saveMeta();
+      if (!silent) A.toast(meta.lastError, "warn");
+      return Promise.resolve(false);
+    }
+    if (pushing) return Promise.resolve(false);
+    pushing = true;
+    return TWDB.exportBackup().then(function (payload) {
+      payload.savedAt = new Date().toISOString();
+      var cipher = sjcl.encrypt(pwd(), JSON.stringify(payload));
+      var info = JSON.stringify({
+        savedAt: payload.savedAt,
+        classes: (payload.classes || []).length,
+        students: (payload.students || []).length,
+        scores: (payload.scores || []).length,
+        exams: countExams(payload)
+      });
+      return fetch(SB_URL + "/rest/v1/" + TABLE + "?on_conflict=scope", {
+        method: "POST",
+        headers: headers({ "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates,return=representation" }),
+        body: JSON.stringify([{ scope: SCOPE, cipher: cipher, info: info, updated_at: payload.savedAt }])
+      }).then(function (r) {
+        if (!r.ok) return errMsg(r).then(function (t) { throw new Error("云端上传失败（" + t + "）"); });
+        return r.json();
+      }).then(function (rows) {
+        var row = rows && rows[0];
+        if (row && row.updated_at) meta.lastCloudUpdatedAt = row.updated_at;
+        if (row && row.info) { try { meta.cloudInfo = JSON.parse(row.info); } catch (e) { } }
+        meta.lastPushAt = payload.savedAt;
+        meta.lastError = "";
+        saveMeta();
+        if (!silent) { A.toast("已上传到云端（" + fmtTime(payload.savedAt) + "）", "ok"); refreshCard(); }
+        return true;
+      });
+    }).catch(function (e) {
+      meta.lastError = (e && e.message) || "上传失败"; saveMeta();
+      if (!silent) { A.toast("云端上传失败：" + meta.lastError, "warn"); refreshCard(); }
+      return false;
+    }).then(function (ok) { pushing = false; return ok; });
+  }
+  function schedulePush() {
+    if (!meta.enabled) return;
+    if (pushTimer) clearTimeout(pushTimer);
+    pushTimer = setTimeout(function () { pushTimer = null; pushNow(true); }, DEBOUNCE_MS);
+  }
+
+  /* ---------- 密码对话框：本机信任自动进入时密码不在内存，需要时补问一次 ---------- */
+  function openPwdDialog(msg, preErr) {
+    return new Promise(function (resolve) {
+      var ov = document.getElementById("cloud-pwd-overlay");
+      if (!ov) {
+        ov = document.createElement("div");
+        ov.id = "cloud-pwd-overlay";
+        ov.className = "modal-overlay";
+        ov.innerHTML = '<div class="modal-panel confirm-panel">' +
+          '<div class="modal-head"><span id="cloud-pwd-title">输入访问密码</span></div>' +
+          '<div class="modal-body"><p class="confirm-msg" id="cloud-pwd-msg"></p>' +
+          '<input type="password" id="cloud-pwd-input" class="input" style="width:100%" autocomplete="current-password" placeholder="工作台访问密码">' +
+          '<p class="hint" id="cloud-pwd-err" style="color:#b91c1c;margin:6px 0 0"></p></div>' +
+          '<div class="modal-foot"><button class="btn ghost" id="cloud-pwd-cancel">取消</button>' +
+          '<button class="btn primary" id="cloud-pwd-ok">确定</button></div></div>';
+        document.body.appendChild(ov);
+      }
+      var input = ov.querySelector("#cloud-pwd-input"), err = ov.querySelector("#cloud-pwd-err");
+      ov.querySelector("#cloud-pwd-msg").textContent = msg || "云端数据用工作台访问密码加密，请输入以继续";
+      err.textContent = preErr || "";
+      input.value = "";
+      ov.classList.add("show");
+      setTimeout(function () { input.focus(); }, 30);
+      function cleanup() {
+        ov.querySelector("#cloud-pwd-ok").onclick = null;
+        ov.querySelector("#cloud-pwd-cancel").onclick = null;
+        input.onkeydown = null;
+        ov.onclick = null;
+      }
+      function done(v) { ov.classList.remove("show"); cleanup(); resolve(v || ""); }
+      function ok() { var v = input.value; if (!v) { err.textContent = "请输入密码"; return; } window._twCloudPwd = v; done(v); }
+      function cancel() { done(""); }
+      ov.querySelector("#cloud-pwd-ok").onclick = ok;
+      ov.querySelector("#cloud-pwd-cancel").onclick = cancel;
+      input.onkeydown = function (e) { if (e.key === "Enter") ok(); };
+      ov.onclick = function (e) { if (e.target === ov) cancel(); };
+    });
+  }
+  function ensurePwd(msg, preErr) {
+    if (pwd()) return Promise.resolve(pwd());
+    return openPwdDialog(msg, preErr);
+  }
+
+  /* ---------- 载入云端 / 首次接管 ---------- */
+  function doImport(plain, row) {
+    var payload;
+    try { payload = JSON.parse(plain); } catch (e) { return Promise.reject(new Error("云端数据解析失败")); }
+    if (!payload || payload.app !== "teacher-workbench") return Promise.reject(new Error("云端数据不是本工作台的备份"));
+    return TWDB.importBackup(payload).then(function () {
+      if (row && row.updated_at) meta.lastCloudUpdatedAt = row.updated_at;
+      if (row && row.info) { try { meta.cloudInfo = JSON.parse(row.info); } catch (e) { } }
+      meta.lastPullAt = new Date().toISOString();
+      meta.lastError = "";
+      saveMeta();
+      try {
+        if (window.TWBoot) { TWBoot.refreshClassSelect(); TWBoot.refreshTopBar(); }
+        A.switchView(A.state.view || "dashboard");
+      } catch (e) { }
+      A.toast("已载入云端数据（" + fmtTime(meta.lastPullAt) + "）", "ok");
+      refreshCard();
+    });
+  }
+  function applyCloud(row) {
+    return ensurePwd("云端数据用工作台访问密码加密，请输入以载入").then(function (p) {
+      if (!p) return Promise.reject(new Error("已取消：未输入密码"));
+      var plain;
+      try { plain = sjcl.decrypt(p, row.cipher); } catch (e1) {
+        window._twCloudPwd = "";
+        return openPwdDialog("密码不正确，请重试", "解密失败：请输入设置云端数据时使用的访问密码").then(function (p2) {
+          if (!p2) return Promise.reject(new Error("已取消：未输入密码"));
+          try { plain = sjcl.decrypt(p2, row.cipher); } catch (e2) {
+            return Promise.reject(new Error("密码仍不正确：云端数据是用另一台设备设置的访问密码加密的，请各设备使用同一密码"));
+          }
+          return doImport(plain, row);
+        });
+      }
+      return doImport(plain, row);
+    });
+  }
+  function pullNow(opts) {
+    opts = opts || {};
+    if (!SB_URL || pullBusy) return Promise.resolve("busy");
+    pullBusy = true;
+    return fetchRow().then(function (row) {
+      if (!row) {
+        // 云端还没有数据：把本机当前数据作为云端第一份
+        return pushNow(!opts.interactive).then(function () { return "adopted"; });
+      }
+      if (meta.lastCloudUpdatedAt && row.updated_at === meta.lastCloudUpdatedAt) {
+        if (row.info) { try { meta.cloudInfo = JSON.parse(row.info); } catch (e) { } saveMeta(); }
+        return "same";
+      }
+      if (opts.force) return applyCloud(row).then(function () { return "pulled"; });
+      var info = {};
+      try { info = JSON.parse(row.info || "{}"); } catch (e) { }
+      return new Promise(function (resolve) {
+        var desc = "云端已有数据" +
+          (info.savedAt ? "（更新时间 " + fmtTime(info.savedAt) +
+            (info.classes !== undefined ? "：" + info.classes + " 个班 / " + info.students + " 名学生 / " + info.exams + " 场考试" : "") + "）" : "") +
+          "。载入云端将覆盖本机全部班级数据。";
+        A.confirmDialog("云端同步", desc, function () {
+          applyCloud(row).then(function () { resolve("pulled"); }).catch(function (e) {
+            A.toast(e.message || "载入失败", "warn"); resolve("error");
+          });
+        }, function () { resolve("declined"); });
+      });
+    }).catch(function (e) {
+      meta.lastError = (e && e.message) || "云端连接失败"; saveMeta();
+      if (opts.interactive) { A.toast("云端：" + meta.lastError, "warn"); refreshCard(); }
+      return "error";
+    }).then(function (r) { pullBusy = false; return r; });
+  }
+
+  /* ---------- 自动同步钩子：任何数据改动 → 防抖 5 秒后自动上传 ---------- */
+  var MUTATORS = ["saveStudent", "saveStudents", "deleteStudent", "deleteStudentKeepScores",
+    "saveScore", "saveScores", "deleteScores", "deleteScoresOfExam", "deleteCommentsOfExam",
+    "saveComment", "saveComments", "deleteComment", "saveMeta", "saveSetting", "saveSeating",
+    "deleteSeating", "createClass", "renameClass", "deleteClass", "seedFromClassData",
+    "saveAiConfig", "wipeAll", "resetToSeed", "recalcClassRank", "migrateToMultiClass"];
+  function hookFn(obj, k, thisArg) {
+    var orig = obj[k];
+    if (typeof orig !== "function" || orig._cloudHooked) return;
+    var wrapped = function () {
+      var r = orig.apply(thisArg || obj, arguments);
+      schedulePush();
+      return r;
+    };
+    wrapped._cloudHooked = true;
+    obj[k] = wrapped;
+  }
+  function hookMutators() {
+    MUTATORS.forEach(function (k) { hookFn(TWDB, k, TWDB); });
+    ["papers", "resources", "lessons", "gradings", "todos", "journal", "events"].forEach(function (rk) {
+      var repo = TWDB[rk];
+      if (repo && typeof repo === "object") Object.keys(repo).forEach(function (k) { hookFn(repo, k, repo); });
+    });
+  }
+
+  /* ---------- 数据管理页「云端同步」卡片 ---------- */
+  function statusLine(st) {
+    var parts = [];
+    parts.push("云端更新：" + fmtTime((st.cloudInfo && st.cloudInfo.savedAt) || st.cloudUpdatedAt));
+    parts.push("云端内容：" + (st.cloudInfo
+      ? [(st.cloudInfo.classes || 0) + " 班", (st.cloudInfo.students || 0) + " 学生", (st.cloudInfo.exams || 0) + " 场考试"].join(" · ")
+      : "—"));
+    parts.push("本机上次上传：" + fmtTime(st.lastPushAt));
+    parts.push("本机上次载入：" + fmtTime(st.lastPullAt));
+    return parts.join("　|　");
+  }
+  function renderCard(root) {
+    var st = status();
+    var tag = !st.configured ? "未配置" : !st.enabled ? "自动同步已关" : (st.lastError ? "有异常" : "自动同步中");
+    var html = '<section class="panel" id="tw-cloud-panel">' +
+      '<div class="panel-head"><h3>☁️ 云端同步</h3><span class="tag" id="cloud-state-tag">' + tag + '</span></div>' +
+      '<p class="hint" style="padding:0 16px;margin:6px 0 0">' + A.esc(statusLine(st)) + '</p>' +
+      (st.lastError ? '<p class="hint" style="padding:0 16px;margin:4px 0 0;color:#b91c1c">' + A.esc(st.lastError) + '</p>' : '') +
+      '<div class="head-actions" style="padding:10px 16px;flex-wrap:wrap">' +
+        '<button class="btn primary" id="cloud-btn-push">立即上传云端</button>' +
+        '<button class="btn ghost" id="cloud-btn-pull">从云端恢复</button>' +
+        '<button class="btn ghost" id="cloud-btn-pwd"' + (st.hasPwd ? ' style="display:none"' : '') + '>输入同步密码</button>' +
+        '<button class="btn ghost" id="cloud-btn-toggle">' + (st.enabled ? "关闭自动同步" : "开启自动同步") + '</button>' +
+      '</div>' +
+      '<p class="hint" style="padding:0 16px 14px;margin:0">全部班级数据用<b>访问密码</b>AES 加密后存云端：本机数据一有改动就自动上传；在另一台设备打开同一网址、用<b>同一个访问密码</b>进入，提示时选「载入云端」即可看到同一份数据。各设备的访问密码请保持一致（锁屏密码与云端加密是同一把钥匙）。</p>' +
+    '</section>';
+    root.insertAdjacentHTML("beforeend", html);
+    var panel = root.querySelector("#tw-cloud-panel");
+    panel.querySelector("#cloud-btn-push").onclick = function () {
+      var st2 = status();
+      var cloudNewer = st2.cloudUpdatedAt && st2.cloudUpdatedAt !== meta.lastCloudUpdatedAt;
+      A.confirmDialog("上传到云端",
+        cloudNewer ? "云端有一份与本机记录不一致的数据，上传将以本机当前数据覆盖云端。继续吗？"
+          : "将以本机当前数据更新云端（全部班级）。继续吗？",
+        function () { pushNow(false); });
+    };
+    panel.querySelector("#cloud-btn-pull").onclick = function () {
+      A.confirmDialog("从云端恢复", "将用云端数据覆盖本机的全部班级数据。建议先用本页「导出备份文件」留一份本机备份。继续吗？", function () {
+        pullNow({ force: true, interactive: true }).then(function (r) { if (r === "pulled") refreshCard(); });
+      });
+    };
+    panel.querySelector("#cloud-btn-pwd").onclick = function () {
+      openPwdDialog("输入访问密码后即可自动上传/载入云端数据").then(function (p) {
+        if (p) { refreshCard(); pushNow(true); }
+      });
+    };
+    panel.querySelector("#cloud-btn-toggle").onclick = function () {
+      meta.enabled = !meta.enabled; saveMeta();
+      A.toast(meta.enabled ? "自动同步已开启" : "自动同步已关闭（仍可手动上传/恢复）", "ok");
+      refreshCard();
+    };
+  }
+  function refreshCard() {
+    if (A.state && A.state.view === "data") A.switchView("data");
+  }
+
+  /* ---------- 启动：注入卡片、挂钩自动上传、开机与云端对表 ---------- */
+  function boot() {
+    if (A.VIEWS && A.VIEWS.data && !A.VIEWS.data._cloudWrapped) {
+      var origRender = A.VIEWS.data.render;
+      A.VIEWS.data.render = function (root) { origRender(root); renderCard(root); };
+      A.VIEWS.data._cloudWrapped = true;
+    }
+    hookMutators();
+    pullNow({});
+  }
 })();
 
 </script>
