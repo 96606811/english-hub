@@ -5417,16 +5417,21 @@ window.TW_CAL_SEED = null;
     return String(v).slice(0, 4) + "……";
   }
 
+  var _pendingConfirmCancel = null;
   function confirmDialog(title, message, onOk, onCancel) {
+    // 同一弹窗复用：重新打开前先结算上一张未处理的确认框（触发其取消回调），避免悬挂
+    if (_pendingConfirmCancel) { var pc = _pendingConfirmCancel; _pendingConfirmCancel = null; pc(); }
     var overlay = $("#tw-confirm");
     $("#confirm-title").textContent = title;
     $("#confirm-msg").textContent = message;
     overlay.classList.add("show");
     var ok = $("#confirm-ok"), cancel = $("#confirm-cancel");
-    function close() { overlay.classList.remove("show"); ok.onclick = null; cancel.onclick = null; }
+    function close() { overlay.classList.remove("show"); ok.onclick = null; cancel.onclick = null; _pendingConfirmCancel = null; }
+    function doCancel() { close(); if (onCancel) onCancel(); }
     ok.onclick = function () { close(); onOk(); };
-    cancel.onclick = function () { close(); if (onCancel) onCancel(); };
-    overlay.onclick = function (e) { if (e.target === overlay) { close(); if (onCancel) onCancel(); } };
+    cancel.onclick = doCancel;
+    overlay.onclick = function (e) { if (e.target === overlay) doCancel(); };
+    _pendingConfirmCancel = doCancel;
   }
 
   function modalOpen(id) { $("#" + id).classList.add("show"); }
@@ -17224,10 +17229,21 @@ var qrcode = function() {
   }
 
   /* ---------- 载入云端 / 首次接管 ---------- */
-  function doImport(plain, row) {
+  function doImport(plain, row, confirmed) {
     var payload;
     try { payload = JSON.parse(plain); } catch (e) { return Promise.reject(new Error("云端数据解析失败")); }
     if (!payload || payload.app !== "teacher-workbench") return Promise.reject(new Error("云端数据不是本工作台的备份"));
+    // 安全保险：云端学生数明显少于本机时，载入会丢失本机数据，必须二次确认
+    var cloudN = (payload.students || []).length;
+    var localN = (TWDB.cache.students || []).length;
+    if (!confirmed && cloudN < localN) {
+      return new Promise(function (resolve, reject) {
+        A.confirmDialog("⚠️ 覆盖警告",
+          "云端只有 " + cloudN + " 名学生，本机有 " + localN + " 名学生。载入云端将丢失本机多出来的 " + (localN - cloudN) + " 名学生的档案和成绩（云端可能是空快照或旧数据）。若要保留本机新数据，请先在数据管理页点「输入同步密码」上传。",
+        function () { doImport(plain, row, true).then(function () { resolve(); }, reject); },
+        function () { reject(new Error("已取消：云端数据比本机少，未载入，本机数据未改动")); });
+      });
+    }
     return TWDB.importBackup(payload).then(function () {
       if (row && row.updated_at) meta.lastCloudUpdatedAt = row.updated_at;
       if (row && row.info) { try { meta.cloudInfo = JSON.parse(row.info); } catch (e) { } }
@@ -17287,8 +17303,9 @@ var qrcode = function() {
         }, function () { resolve("declined"); });
       });
     }).catch(function (e) {
-      meta.lastError = (e && e.message) || "云端连接失败"; saveMeta();
-      if (opts.interactive) { A.toast("云端：" + meta.lastError, "warn"); refreshCard(); }
+      var msg = (e && e.message) || "云端连接失败";
+      if (!/^已取消/.test(msg)) { meta.lastError = msg; saveMeta(); }
+      if (opts.interactive) { A.toast("云端：" + msg, "warn"); refreshCard(); }
       return "error";
     }).then(function (r) { pullBusy = false; return r; });
   }
