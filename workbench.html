@@ -9348,7 +9348,7 @@ var qrcode = function() {
     root.innerHTML =
       '<div class="page-head row-between">' +
         '<div><h2>成绩管理</h2><p class="subtitle">选择考试后逐格录入或批改，保存后班级排名自动重算</p></div>' +
-        '<div class="head-actions"><button class="btn primary" id="btn-import-scores">⇪ 一键导入成绩</button><button class="btn ghost" id="btn-new-exam">＋ 新增考试</button><button class="btn danger" id="btn-del-exam">🗑 删除考试</button></div>' +
+        '<div class="head-actions"><button class="btn primary" id="btn-import-scores">⇪ 一键导入成绩</button><button class="btn ghost" id="btn-new-exam">＋ 新增考试</button><button class="btn ghost" id="btn-rename-exam">✎ 修改考试名称</button><button class="btn danger" id="btn-del-exam">🗑 删除考试</button></div>' +
       '</div>' +
       '<div class="toolbar">' +
         '<label class="toolbar-label">考试</label>' +
@@ -9464,6 +9464,7 @@ var qrcode = function() {
     };
 
     $("#btn-new-exam").onclick = openNewExamForm;
+    $("#btn-rename-exam").onclick = openRenameExamForm;
     var bi = $("#btn-import-scores");
     if (bi) bi.onclick = function () { if (A.openImportPicker) A.openImportPicker(); };
 
@@ -9798,6 +9799,65 @@ var qrcode = function() {
         A.toast("已创建考试：" + label);
         A.switchView("scores");
       });
+    };
+  }
+
+  // 修改当前选中考试的名称（同步 meta.exams 与成绩/评语里的 examLabel 快照）
+  function openRenameExamForm() {
+    var exams = TWDB.exams();
+    var examId = state.scoreExamId;
+    var exam = exams.filter(function (e) { return e.id === examId; })[0];
+    if (!exam) { A.toast("请先选择要改名的考试", "warn"); return; }
+    $("#modal-title").textContent = "修改考试名称";
+    $("#modal-body").innerHTML =
+      '<form id="rename-form" class="form-grid">' +
+        '<label class="field required"><span>考试名称</span><input class="input" id="rename-label" value="' + A.escAttr(exam.label || "") + '" placeholder="如：高二上期第一次月考"></label>' +
+      '</form>' +
+      '<p class="hint">当前完整显示：' + A.esc(examLabel(exam)) + '。日期后缀自动附加，改名称不影响考试时间、分数线与成绩。</p>';
+    $("#modal-actions").innerHTML = '<button class="btn ghost" id="m-cancel">取消</button><button class="btn primary" id="m-save">保存名称</button>';
+    A.modalOpen("tw-modal");
+    var inp = $("#rename-label");
+    setTimeout(function () { inp.focus(); inp.select(); }, 30);
+    $("#m-cancel").onclick = function () { A.modalClose("tw-modal"); };
+    $("#m-save").onclick = function () {
+      var newLabel = inp.value.trim();
+      if (!newLabel) { A.toast("考试名称不能为空", "error"); return; }
+      if (newLabel === exam.label) { A.modalClose("tw-modal"); return; }
+      var m = Object.assign({}, TWDB.meta());
+      var yr = String(exam.date || "").slice(0, 4);
+      if ((m.exams || []).some(function (e) {
+        return e.id !== examId && e.label === newLabel && String(e.date || "").slice(0, 4) === yr;
+      })) { A.toast("同年已存在同名考试：" + newLabel, "error"); return; }
+      var list = (m.exams || []).map(function (e) {
+        return e.id === examId ? Object.assign({}, e, { label: newLabel }) : e;
+      });
+      // 若该考试来自成绩记录兜底（meta.exams 中无此节点），补入后再改名
+      if (!list.some(function (e) { return e.id === examId; })) {
+        list.push(Object.assign({}, exam, { label: newLabel }));
+        TWDB.renumberExamList(list);
+      }
+      m.exams = list;
+      TWDB.saveMeta(m).then(function () {
+        // 同步成绩/评语中冗余的 examLabel 快照
+        var chain = Promise.resolve();
+        var sc = (TWDB.cache.scores || []).filter(function (r) { return r.examId === examId && r.examLabel; });
+        if (sc.length) {
+          sc.forEach(function (r) { r.examLabel = newLabel; });
+          chain = chain.then(function () { return TWDB.saveScores(sc, true); });
+        }
+        var cm = (TWDB.cache.comments || []).filter(function (c) {
+          return c.examId === examId && (c.type || "exam") === "exam" && c.examLabel;
+        });
+        if (cm.length) {
+          cm.forEach(function (c) { c.examLabel = newLabel; });
+          chain = chain.then(function () { return TWDB.saveComments(cm); });
+        }
+        return chain;
+      }).then(function () {
+        A.modalClose("tw-modal");
+        A.toast("已修改考试名称：" + examLabel({ label: newLabel, date: exam.date }));
+        A.switchView("scores");
+      }).catch(function (e) { A.toast("修改失败：" + (e.message || e), "error"); });
     };
   }
 
